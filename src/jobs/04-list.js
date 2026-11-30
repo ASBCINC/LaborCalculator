@@ -5,6 +5,7 @@ async function showList() {
   if (ME.role === 'tech') docs = await quick(() => db.collection('quotes').where('schedule.techs', 'array-contains', ME.email).get().then(x => x.docs), () => restQuery('schedule.techs', 'ARRAY_CONTAINS', ME.email), 'job list');
   else if (ME.role === 'rep' && !ME.allQuotes) docs = (await db.collection('quotes').where('project.salesManagerName', '==', ME.name).get()).docs;
   else docs = (await db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted', 'closed']).get()).docs;
+  window.ASBCDiag && ASBCDiag.stage('job list received (' + docs.length + ')');  // v11.13.0
   const dated = q => ((q.schedule || {}).dates || []).length > 0;
   const jobs = docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => q.status && q.status !== 'draft' && !q.jobDeleted && !q.mergedInto && !(q.jobHidden && !dated(q)) && !(ME.role !== 'admin' && (q.schedule || {}).dtoolsMissing && !q.job));  // v10.9.0 merged quotes and installs removed from D-Tools stay out  // removed undated jobs come back once they get dates; deleted jobs come back only if re-scheduled from the Quote Log
   const first = q => ((q.schedule && q.schedule.dates) || []).slice().sort()[0] || '';

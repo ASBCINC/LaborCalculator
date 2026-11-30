@@ -42,6 +42,7 @@ document.addEventListener('keydown', e => {
 })();
 
 firebase.auth().onAuthStateChanged(async (u) => {
+  window.ASBCDiag && ASBCDiag.stage('signed in');  // v11.13.0
   if (!u || !u.emailVerified) { window.ASBCDiag && ASBCDiag.ready('signed out'); app().innerHTML = '<div class="empty">Sign in (and confirm your email) on the <a href="./" style="text-decoration:underline">calculator</a> first, then reopen Jobs.</div>'; return; }
  try { if (!(await u.getIdTokenResult()).claims.email_verified) { await u.reload(); await u.getIdToken(true); } } catch (e) {}  // v8.28.1: refresh a sign-in token issued before the email was confirmed
   window.ASBCDiag && ASBCDiag.stage('loading users and catalog');
@@ -52,6 +53,7 @@ firebase.auth().onAuthStateChanged(async (u) => {
   const p = USERS[email] || (email === 'a.ward@asbc.us' ? { name: 'Anthony Ward', role: 'admin' } : null);
   if (!p) { app().innerHTML = '<div class="empty">' + esc(email) + ' is not approved yet. Ask Anthony.</div>'; return; }
   ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email) };
+  window.ASBCDiag && ASBCDiag.stage('users and catalog loaded');
   if (!ASBCRoles.can(ME.access, 'recaps')) return ASBCRoles.deny('recaps', app());  // v8.29.0 roles
   if (['admin', 'management'].includes(ME.access)) { try { const st = await db.collection('config').doc('settings').get(); SETTINGS = (st.exists && st.data()) || {}; } catch (e) {} }  // v10.0.0 rates for revenue/loss
     window.ASBCDiag && ASBCDiag.stage(qid ? 'opening job' : 'loading job list');

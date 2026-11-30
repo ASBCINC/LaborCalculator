@@ -11,7 +11,7 @@
   if (window.ASBCDiag) return;
   const T0 = 0, SLOW_MS = 10000, MAX = 6;  // times count from when the page was opened
   const page = (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '') || 'index';
-  let sent = 0, ready = false, slowLogged = false;
+  let sent = 0, ready = false, slowLogged = false; const trail = [];  // v11.13.0 ["step @secs"] for slow/late entries
   const seen = new Set(), queue = [];
   const secs = () => Math.round((performance.now() - T0) / 100) / 10;
   function base() {
@@ -46,11 +46,11 @@
   window.addEventListener('offline', () => { if (!ready) log('offline', 'phone went offline while the page was loading'); });
   // pages that call ASBCDiag.ready() get the 10-second check
   let watch = null;
-  function arm() { if (watch || ready) return; watch = setTimeout(() => { if (!ready && document.visibilityState === 'visible') { slowLogged = true; log('slow', 'not ready after ' + SLOW_MS / 1000 + ' s', { stage: window.ASBCDiagStage || '' }); } }, Math.max(0, SLOW_MS - performance.now())); }
+  function arm() { if (watch || ready) return; watch = setTimeout(() => { if (!ready && document.visibilityState === 'visible') { slowLogged = true; log('slow', 'not ready after ' + SLOW_MS / 1000 + ' s', { stage: window.ASBCDiagStage || '', trail: trail.join(' → ').slice(0, 400) }); } }, Math.max(0, SLOW_MS - performance.now())); }
   window.ASBCDiag = {
     track() { arm(); },                                  // call early on pages that will call ready()
-    stage(s) { window.ASBCDiagStage = String(s).slice(0, 60); },
-    ready(what) { if (ready) return; ready = true; clearTimeout(watch); if (slowLogged) log('late', 'ready after ' + secs() + ' s', { stage: what || '' }); },
+    stage(s) { window.ASBCDiagStage = String(s).slice(0, 60); trail.push(window.ASBCDiagStage + ' @' + secs() + 's'); },  // v11.13.0 timing trail
+    ready(what) { if (ready) return; ready = true; clearTimeout(watch); if (slowLogged) log('late', 'ready after ' + secs() + ' s', { stage: what || '', trail: trail.concat([(what || 'ready') + ' @' + secs() + 's']).join(' → ').slice(0, 400) }); },
     fail(msg) { ready = true; clearTimeout(watch); log('failed', msg); },
     flush
   };

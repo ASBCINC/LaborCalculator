@@ -1,6 +1,6 @@
-// ASBC Labor Calculator service worker (v11.12.0): offline-ready, network-first.
-const CACHE_NAME = 'asbc-tools-v11.12.0';
-// update marker for app copies older than v11.11.1 (their update check only looks for this name): asbc-calc-v11.12.0
+// ASBC Labor Calculator service worker (v11.13.0): offline-ready, network-first.
+const CACHE_NAME = 'asbc-tools-v11.13.0';
+// update marker for app copies older than v11.11.1 (their update check only looks for this name): asbc-calc-v11.13.0
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -59,11 +59,18 @@ self.addEventListener('install', (event) => {
   );
 });
 
+// v11.13.0 when a NEW version takes over (an older cache existed), app pages sitting in the background reload themselves, so a
+// phone that keeps the installed app open for days (old copies never asked to update) is current the next time it's opened.
+// Pages on screen are left alone (they get the "Update available" button); job reports save as they're typed.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim())
+      .then((keys) => { const old = keys.filter((key) => key !== CACHE_NAME); return Promise.all(old.map((key) => caches.delete(key))).then(() => old.length); })
+      .then((hadOld) => self.clients.claim().then(() => hadOld))
+      .then((hadOld) => hadOld ? self.clients.matchAll({ type: 'window' }).then((list) => Promise.all(list
+        .filter((c) => c.visibilityState === 'hidden' && c.url.startsWith(self.registration.scope) && typeof c.navigate === 'function')
+        .map((c) => c.navigate(c.url).catch(() => null)))) : null)
+      .catch(() => null)
   );
 });
 

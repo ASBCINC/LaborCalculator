@@ -3,6 +3,7 @@ let Q = null, REF = null;
 async function showJob(id) {
   REF = db.collection('quotes').doc(id);
   const s = await quick(() => REF.get(), () => restDoc('quotes/' + id), 'job');
+  window.ASBCDiag && ASBCDiag.stage('job received');  // v11.13.0
   if (!s.exists) { app().innerHTML = '<div class="empty">Job not found.</div>'; return; }
   Q = s.data();
   const assigned = ((Q.schedule || {}).techs || []).includes(ME.email);

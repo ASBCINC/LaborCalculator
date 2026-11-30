@@ -405,3 +405,14 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - Uses the existing attachQuote(jobId, pick, {open:true}): no report yet -> the quote takes over the job (schedule, D-Tools links) and
   the placeholder is removed; report exists -> items copied in, laborQuote set, quote hidden (mergedInto). Changing: the old quote's
   mergedInto is cleared (back to the Quote Log only). Tested with Playwright.
+
+## v11.13.0 Background auto-update + load-timing trail (Nov 30, 2026)
+- sw.js activate: when a new version replaces an older cache, every app page in the BACKGROUND (client.visibilityState hidden)
+  is navigated to itself, so installed apps left open for days come back current (Eugene's iPhone was on v10.9.8 / v11.4.1 on
+  Nov 30). Pages on screen are never reloaded (they show "Update available"). First install reloads nothing. Unit-tested.
+- update-check.js: when it sees a newer version it also calls registration.update(), so the new service worker installs right away.
+- diag.js: ASBCDiag.stage() keeps a timing trail; slow/late log entries carry `trail` ("signed in @0.4s → users and catalog
+  loaded @1.2s → job list received (12) @9.8s → list @10.3s"). Jobs page marks: signed in, users and catalog loaded, job list
+  received (n), job received. Use it to find which step is slow on a given phone.
+- Nov 30 log reading: Eugene's slow loads on v11.4.1 were ~11 s at "loading job list" / "opening job"; old v10.9.x ones stuck at
+  "loading users and catalog" (fixed since by the quick() server fallback).

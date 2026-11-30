@@ -263,6 +263,7 @@ async function showList() {
   if (ME.role === 'tech') docs = await quick(() => db.collection('quotes').where('schedule.techs', 'array-contains', ME.email).get().then(x => x.docs), () => restQuery('schedule.techs', 'ARRAY_CONTAINS', ME.email), 'job list');
   else if (ME.role === 'rep' && !ME.allQuotes) docs = (await db.collection('quotes').where('project.salesManagerName', '==', ME.name).get()).docs;
   else docs = (await db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted', 'closed']).get()).docs;
+  window.ASBCDiag && ASBCDiag.stage('job list received (' + docs.length + ')');  // v11.13.0
   const dated = q => ((q.schedule || {}).dates || []).length > 0;
   const jobs = docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => q.status && q.status !== 'draft' && !q.jobDeleted && !q.mergedInto && !(q.jobHidden && !dated(q)) && !(ME.role !== 'admin' && (q.schedule || {}).dtoolsMissing && !q.job));  // v10.9.0 merged quotes and installs removed from D-Tools stay out  // removed undated jobs come back once they get dates; deleted jobs come back only if re-scheduled from the Quote Log
   const first = q => ((q.schedule && q.schedule.dates) || []).slice().sort()[0] || '';
@@ -556,6 +557,7 @@ let Q = null, REF = null;
 async function showJob(id) {
   REF = db.collection('quotes').doc(id);
   const s = await quick(() => REF.get(), () => restDoc('quotes/' + id), 'job');
+  window.ASBCDiag && ASBCDiag.stage('job received');  // v11.13.0
   if (!s.exists) { app().innerHTML = '<div class="empty">Job not found.</div>'; return; }
   Q = s.data();
   const assigned = ((Q.schedule || {}).techs || []).includes(ME.email);
@@ -969,6 +971,7 @@ document.addEventListener('keydown', e => {
 })();
 
 firebase.auth().onAuthStateChanged(async (u) => {
+  window.ASBCDiag && ASBCDiag.stage('signed in');  // v11.13.0
   if (!u || !u.emailVerified) { window.ASBCDiag && ASBCDiag.ready('signed out'); app().innerHTML = '<div class="empty">Sign in (and confirm your email) on the <a href="./" style="text-decoration:underline">calculator</a> first, then reopen Jobs.</div>'; return; }
  try { if (!(await u.getIdTokenResult()).claims.email_verified) { await u.reload(); await u.getIdToken(true); } } catch (e) {}  // v8.28.1: refresh a sign-in token issued before the email was confirmed
   window.ASBCDiag && ASBCDiag.stage('loading users and catalog');
@@ -979,6 +982,7 @@ firebase.auth().onAuthStateChanged(async (u) => {
   const p = USERS[email] || (email === 'a.ward@asbc.us' ? { name: 'Anthony Ward', role: 'admin' } : null);
   if (!p) { app().innerHTML = '<div class="empty">' + esc(email) + ' is not approved yet. Ask Anthony.</div>'; return; }
   ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email) };
+  window.ASBCDiag && ASBCDiag.stage('users and catalog loaded');
   if (!ASBCRoles.can(ME.access, 'recaps')) return ASBCRoles.deny('recaps', app());  // v8.29.0 roles
   if (['admin', 'management'].includes(ME.access)) { try { const st = await db.collection('config').doc('settings').get(); SETTINGS = (st.exists && st.data()) || {}; } catch (e) {} }  // v10.0.0 rates for revenue/loss
     window.ASBCDiag && ASBCDiag.stage(qid ? 'opening job' : 'loading job list');
