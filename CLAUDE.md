@@ -416,3 +416,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
   received (n), job received. Use it to find which step is slow on a given phone.
 - Nov 30 log reading: Eugene's slow loads on v11.4.1 were ~11 s at "loading job list" / "opening job"; old v10.9.x ones stuck at
   "loading users and catalog" (fixed since by the quick() server fallback).
+
+## v11.13.1 (Nov 30, 2026)
+- Calculator total bar: Save/Print was bg-white with no border (white on white after the v11.9.0 light theme); now an outlined blue button (bg-card border border-accent text-accent hv-tint).
