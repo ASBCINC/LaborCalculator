@@ -433,3 +433,9 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - .actbar is now a floating card the width of the other cards (border, radius, shadow; sticky 8px above the bottom). It used to be
   a full-bleed strip with negative margins (-14px sides, -60px bottom) that ran past the card edges and slid over the Expenses card.
 - The Expenses card is inserted above the bar; Back is display:none on step 1 (was an empty gap).
+
+## v11.17.0 Jobs polish (Dec 1, 2026)
+- Job header meta joins client / D-Tools # / Rep with no stray leading dot.
+- Time on Site hours box: .stp input min-width 64px, #logT .stp min-width 180px (was one digit wide on computers).
+- Expenses receipt picker is a styled button ("📎 Choose photo or PDF", shows the file name) instead of the browser default.
+- Step 4 tab reads "Sign-off" on screens <= 520px (no "sign- / off" wrap).

@@ -407,8 +407,8 @@ async function hideJob(id) {
 
 // ---------- v8.24.0: steps, missing-field sheet, steppers, autosave, edit & resubmit ----------
 let STEP = 1, EDIT = false, SAVE_T = null, ADD_DAY = false;  // v10.1.0 ADD_DAY: edit opened from "Log another day"
-const STEP_NAMES = ['Time', 'Products', 'Recap', 'Photos & sign-off'];
-function stepNav(hasItems) { return `<div class="steps no-print">${STEP_NAMES.map((t, i) => `<button type="button" data-go="${i + 1}"><b>${i + 1}</b>${t}</button>`).join('')}</div>`; }
+const STEP_NAMES = ['Time', 'Products', 'Recap', 'Photos &amp; sign-off'];  // v11.17.0 the long name shortens on phones (jobs.css .sn)
+function stepNav(hasItems) { return `<div class="steps no-print">${STEP_NAMES.map((t, i) => `<button type="button" data-go="${i + 1}"><b>${i + 1}</b>${i === 3 ? '<span class="sn-l">' + t + '</span><span class="sn-s">Sign-off</span>' : t}</button>`).join('')}</div>`; }
 function goStep(n) {
   const secs = document.querySelectorAll('.step'); if (!secs.length) return;
   STEP = Math.max(1, Math.min(secs.length, n));
@@ -570,7 +570,7 @@ async function showJob(id) {
   document.getElementById('pageTitle').textContent = label(Q);
   const st = Q.status || 'draft';
   let html = `<div class="card"><div class="qtop"><div><div class="qname">${esc(label(Q))} ${stBadge(st)} ${jsBadge((Q.job || {}).jobStatus)}</div>
-    <div class="qmeta">${esc((Q.project || {}).dtoolsClientName || '')}${(Q.project || {}).dtoolsOppNumber ? ' · D-Tools #' + esc(Q.project.dtoolsOppNumber) : ''} · Rep: ${esc((Q.project || {}).salesManagerName || '—')}</div>
+    <div class="qmeta">${esc([(Q.project || {}).dtoolsClientName || '', (Q.project || {}).dtoolsOppNumber ? 'D-Tools #' + Q.project.dtoolsOppNumber : '', 'Rep: ' + ((Q.project || {}).salesManagerName || '—')].filter(Boolean).join(' · '))}</div>
     ${subLabel(Q) ? `<div class="qmeta">${esc(subLabel(Q))}</div>` : ''}${quoteLine(Q)}${ME.role === 'admin' && (!(Q.items || []).length || Q.laborQuote) ? `<div class="no-print" style="margin-top:4px"><button class="qbtn" id="linkQuote" type="button" style="padding:4px 10px;font-size:13px">${Q.laborQuote ? 'Change linked quote' : 'Link a calculator quote'}</button></div>` : ''}${phoneLine(Q)}<div class="qmeta">Dates: ${esc(dayWins(Q.schedule || {}) || '—')} · Techs: ${esc(((Q.schedule || {}).techs || []).map(nameOf).join(', ') || '—')}</div>${(Q.schedule || {}).address ? `<div class="qmeta">Address: <a href="https://maps.google.com/?q=${encodeURIComponent(Q.schedule.address)}" target="_blank" rel="noopener" style="color:#1F6FD1">${esc(Q.schedule.address)}</a></div>` : ''}${((Q.schedule || {}).notes || []).length ? `<div class="qmeta" style="white-space:pre-wrap;color:#374151">D-Tools notes: ${esc(Q.schedule.notes.join('\n'))}</div>` : ''}${(Q.project || {}).proposalPdf ? `<div class="qmeta"><a href="${esc(Q.project.proposalPdf)}" target="_blank" rel="noopener" style="color:#1F6FD1">Open proposal PDF</a></div>` : ''}${((Q.project || {}).files || []).filter(f => f.url !== (Q.project || {}).proposalPdf).map(f => `<div class="qmeta"><a href="${esc(f.url)}" target="_blank" rel="noopener" style="color:#1F6FD1">${esc(f.name)}</a></div>`).join('')}${Q.parts && Q.parts.total ? `<div class="qmeta" style="color:${Q.parts.ready >= Q.parts.total ? '#0E7A4D' : '#B42318'}">Parts: ${Q.parts.ready >= Q.parts.total ? 'all ' + Q.parts.total + ' staged' : (Q.parts.total - Q.parts.ready) + ' of ' + Q.parts.total + ' not staged' + ((Q.parts.notReady || []).length ? ' (' + esc(Q.parts.notReady.join(', ')) + ')' : '')}</div>` : ''}</div></div>
     ${Q.job && Q.job.reviewNote && st === 'scheduled' ? `<div class="qmeta" style="color:#A1440B;margin-top:6px">Sent back by ${esc(nameOf(Q.job.reviewedBy))}: ${esc(Q.job.reviewNote)}</div>` : ''}</div>`;
   if (ME.role === 'admin') html += scheduleCard(st);
@@ -595,7 +595,7 @@ function expensesCard(canAdd) {
       <span style="white-space:nowrap">${usd(e.amount)} ${ME.role === 'admin' ? `<button class="qbtn no-print" data-rmx="${esc(e.id || e.pid || '')}" title="Not this job" style="padding:0 6px;min-height:0;height:22px">✕</button> ` : ''}${e.status === 'pending' ? '<span class="st" style="color:#8A5A00">WAITING FOR CHARGE</span>' : `<span class="st st-closed">IN RAMP${e.receipt ? ' · RECEIPT' : ''}</span>`}</span></div>`).join('') || '<div class="qmeta">No expenses on this job yet.</div>'}
     ${canAdd ? `<div class="no-print" style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
       <div class="qmeta">Add a receipt: it's attached to your Ramp charge with this project in the memo. If the charge hasn't posted yet, it's matched automatically when it does.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center"><input type="file" id="rcFile" accept="image/*,application/pdf" style="max-width:230px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center"><label class="qbtn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;max-width:260px;overflow:hidden"><input type="file" id="rcFile" accept="image/*,application/pdf" style="position:absolute;width:1px;height:1px;opacity:0" onchange="document.getElementById('rcName').textContent = this.files[0] ? this.files[0].name : 'Choose photo or PDF'">📎 <span id="rcName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Choose photo or PDF</span></label>
       <input type="number" id="rcAmt" min="0" step="0.01" placeholder="Total $" style="width:110px"><input type="date" id="rcDate" value="${new Date().toISOString().slice(0, 10)}" style="width:150px">
       <button class="qbtn gold" id="rcSave">Add receipt</button><span class="qmeta" id="rcMsg"></span></div></div>` : ''}</div>`;
 }

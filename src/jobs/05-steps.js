@@ -1,7 +1,7 @@
 // ---------- v8.24.0: steps, missing-field sheet, steppers, autosave, edit & resubmit ----------
 let STEP = 1, EDIT = false, SAVE_T = null, ADD_DAY = false;  // v10.1.0 ADD_DAY: edit opened from "Log another day"
-const STEP_NAMES = ['Time', 'Products', 'Recap', 'Photos & sign-off'];
-function stepNav(hasItems) { return `<div class="steps no-print">${STEP_NAMES.map((t, i) => `<button type="button" data-go="${i + 1}"><b>${i + 1}</b>${t}</button>`).join('')}</div>`; }
+const STEP_NAMES = ['Time', 'Products', 'Recap', 'Photos &amp; sign-off'];  // v11.17.0 the long name shortens on phones (jobs.css .sn)
+function stepNav(hasItems) { return `<div class="steps no-print">${STEP_NAMES.map((t, i) => `<button type="button" data-go="${i + 1}"><b>${i + 1}</b>${i === 3 ? '<span class="sn-l">' + t + '</span><span class="sn-s">Sign-off</span>' : t}</button>`).join('')}</div>`; }
 function goStep(n) {
   const secs = document.querySelectorAll('.step'); if (!secs.length) return;
   STEP = Math.max(1, Math.min(secs.length, n));

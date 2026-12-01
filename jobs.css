@@ -85,7 +85,9 @@ input, select, textarea { font-size:16px; }
 #saveState { position:absolute; left:14px; top:-18px; font-size:11px; color:var(--muted); }
 .miss, .miss:focus { outline:2px solid #ff6b6b !important; outline-offset:2px; border-radius:10px; }
 .stp { display:flex; align-items:center; gap:4px; }
-.stp input { text-align:center; }
+.stp input { text-align:center; min-width:0; flex:1 1 48px; }
+@media (min-width:641px) { .stp input { min-width:64px; } #logT .stp { min-width:180px; } }  /* v11.17.0 hours box was squeezed to one digit on computers */
+.steps .sn-s { display:none; } @media (max-width:520px) { .steps .sn-l { display:none; } .steps .sn-s { display:inline; } }  /* v11.17.0 step 4 label */
 .stp button { flex:0 0 40px; height:40px; border-radius:10px; border:1px solid var(--line); background:#FFFFFF; color:#1F2937; font-size:20px; font-weight:700; padding:0; }
 .sheetbg { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:100; display:flex; align-items:flex-end; justify-content:center; }
 .sheet { background:#FFFFFF; border:1px solid var(--line); border-bottom:0; border-radius:18px 18px 0 0; width:100%; max-width:560px; max-height:85vh; overflow:auto; padding:16px 16px calc(16px + env(safe-area-inset-bottom)); animation:sheetup .18s ease-out; }
