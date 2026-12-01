@@ -419,3 +419,8 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.13.1 (Nov 30, 2026)
 - Calculator total bar: Save/Print was bg-white with no border (white on white after the v11.9.0 light theme); now an outlined blue button (bg-card border border-accent text-accent hv-tint).
+
+## v11.14.0 D-Tools number on Project Expenses (Dec 1, 2026)
+- Finance and operations go by the D-Tools number (e.g. NS-P-381-01783, pipeline project `number`): shown under each project in the
+  Project Expenses list and as "D-Tools # ..." in the project heading; searchable; Ramp charges added from that page get
+  "<project name> <number>" in front of their Ramp memo (memo matching in ramp.js already reads the trailing 5 digits).

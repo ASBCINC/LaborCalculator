@@ -122,9 +122,9 @@ function render() {
     <div class="kpi"><div class="l">This month</div><div class="v">${usd(all.filter(e => String(e.date).startsWith(month)).reduce((a, e) => a + (Number(e.amount) || 0), 0))}</div></div>
     <div class="kpi"><div class="l">Projects with expenses</div><div class="v">${PROJ.filter(p => p.ex.length).length} / ${PROJ.length}</div></div>
     <div class="kpi"><div class="l">Receipts waiting for a charge</div><div class="v">${all.filter(e => e.status === 'pending').length}</div></div></div>
-    <div class="grid"><div class="panel"><div style="display:flex;gap:6px"><input id="q" placeholder="Search project, client, rep" value="${esc(Q)}" style="flex:1">
+    <div class="grid"><div class="panel"><div style="display:flex;gap:6px"><input id="q" placeholder="Search project, D-Tools #, client, rep" value="${esc(Q)}" style="flex:1">
       <button class="btn${ONLY ? ' gold' : ''}" id="only" title="Only projects with expenses">With $</button></div>
-      <div class="list">${list.map(p => `<div class="pr${p.key === SEL ? ' on' : ''}" data-p="${esc(p.key)}"><div><div class="nm">${esc(p.name)}</div><div class="sub">${esc([p.client, p.rep, p.stage].filter(Boolean).join(' · '))}</div></div>
+      <div class="list">${list.map(p => `<div class="pr${p.key === SEL ? ' on' : ''}" data-p="${esc(p.key)}"><div><div class="nm">${esc(p.name)}</div>${p.number ? `<div class="sub" style="font-weight:700;color:var(--ink,#1F2937)">${esc(p.number)}</div>` : ''}<div class="sub">${esc([p.client, p.rep, p.stage].filter(Boolean).join(' · '))}</div></div>
         <div class="amt">${p.total ? usd(p.total) : '—'}<span>${p.ex.length ? p.ex.length + ' item' + (p.ex.length > 1 ? 's' : '') : ''}</span></div></div>`).join('') || '<div class="empty">No projects match.</div>'}</div></div>
     <div class="panel" id="detail">${detail(PROJ.find(p => p.key === SEL))}</div></div>`;
   document.getElementById('q').oninput = e => { Q = e.target.value; const pos = e.target.selectionStart; render(); const i = document.getElementById('q'); i.focus(); i.setSelectionRange(pos, pos); };
@@ -142,7 +142,7 @@ function detail(p) {
   const by = {}; p.ex.forEach(e => { const k = personOf(e); (by[k] = by[k] || { n: 0, t: 0 }); by[k].n++; by[k].t += Number(e.amount) || 0; });
   const cats = {}; p.ex.forEach(e => { const k = e.cat || 'Uncategorized'; cats[k] = (cats[k] || 0) + (Number(e.amount) || 0); });
   return `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><div style="font-size:17px;font-weight:800">${esc(p.name)}</div>
-      <div class="muted">${esc([p.client, p.number, p.rep ? 'Rep: ' + p.rep : '', p.stage].filter(Boolean).join(' · '))}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--gold)">Open in D-Tools</a>` : ''}</div></div>
+      ${p.number ? `<div style="font-size:14px;font-weight:700;margin:2px 0">D-Tools # ${esc(p.number)}</div>` : ''}<div class="muted">${esc([p.client, p.rep ? 'Rep: ' + p.rep : '', p.stage].filter(Boolean).join(' · '))}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--gold)">Open in D-Tools</a>` : ''}</div></div>
       <div style="text-align:right"><div class="muted">Total</div><div style="font-size:22px;font-weight:800">${usd(p.total)}</div></div></div>
     ${admin ? `<div class="row" style="flex-wrap:wrap"><button class="btn gold" id="addRamp" style="flex:0 0 auto">+ Add from my Ramp charges</button><button class="btn" id="addManual" style="flex:0 0 auto">+ Add expense not in Ramp</button></div>` : ''}
     ${p.ex.length ? `<div class="sect">By person</div><div class="people">${Object.entries(by).sort((a, b) => b[1].t - a[1].t).map(([k, v]) => `<div class="person"><span>${esc(k)}</span><b>${usd(v.t)}</b><span>${v.n} item${v.n > 1 ? 's' : ''}</span></div>`).join('')}</div>
@@ -171,7 +171,7 @@ async function addRamp(p) {
   const ranks = { installer: 0, lead: 0, manager: 2, director: 2, management: 2, admin: 1 };
   const people = Object.entries(USERS).filter(([, u]) => u && u.name).map(([e, u]) => ({ e, n: u.name, r: ranks[ASBCRoles.accessOf(u, e)] ?? 3, lbl: ASBCRoles.DEFS[ASBCRoles.accessOf(u, e)] ? ASBCRoles.DEFS[ASBCRoles.accessOf(u, e)].label : '' }))
     .sort((a, b) => a.r - b.r || a.n.localeCompare(b.n));
-  const bg = modal(`<h3>Add Ramp charges to ${esc(p.name)}</h3><div class="muted">Pick whose card and how far back. Charges already on a project are hidden. Each charge you add gets "${esc(p.name)}" in front of its Ramp memo.</div>
+  const bg = modal(`<h3>Add Ramp charges to ${esc(p.name)}</h3><div class="muted">Pick whose card and how far back. Charges already on a project are hidden. Each charge you add gets "${esc(p.name + (p.number ? ' ' + p.number : ''))}" in front of its Ramp memo.</div>
     <div class="row"><select id="who">${people.map(x => `<option value="${esc(x.e)}" ${x.e === ME.email ? 'selected' : ''}>${esc(x.n)}${x.lbl ? ' · ' + esc(x.lbl) : ''}</option>`).join('')}</select>
       <select id="days" style="flex:0 0 130px">${[[30, 'Last 30 days'], [60, 'Last 60 days'], [90, 'Last 90 days'], [180, 'Last 6 months'], [365, 'Last 12 months']].map(([d, t]) => `<option value="${d}" ${d === 90 ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div id="chs" class="muted" style="margin-top:10px"></div>`);
@@ -205,7 +205,7 @@ async function addRamp(p) {
     const sel = list.filter(t => picked.has(t.id)), out = [], f = sel.length === 1 ? (bg.querySelector('#rf').files || [])[0] : null;
     try { const image = f ? await asbcRamp.shrink(f) : '';
       for (const [i, t] of sel.entries()) { msg(`Updating Ramp ${i + 1} of ${sel.length}…`);
-        let r = {}; try { r = await asbcRamp.call('attach', { txn: t.id, image, title: p.name }); } catch (e) { r = { memoErr: e.message }; }
+        let r = {}; try { r = await asbcRamp.call('attach', { txn: t.id, image, title: p.name + (p.number ? ' ' + p.number : '') })  /* v11.14.0 finance uses the D-Tools number */; } catch (e) { r = { memoErr: e.message }; }
         out.push({ id: t.id, amount: t.amount, date: t.date, merchant: t.merchant, who: t.who, email: t.email, cat: t.cat || guessCat(t.merchant), memo: r.memoText || t.memo || '', receipt: !!r.receipt || t.receipts > 0, status: 'ramp', src: 'page', by: ME.email, at: new Date().toISOString(),
           note: [r.receiptErr ? 'Receipt upload failed: ' + r.receiptErr : '', r.memoErr ? 'Memo not set: ' + r.memoErr : ''].filter(Boolean).join(' · ') }); }
       await save(p, out); bg.remove();
