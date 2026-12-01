@@ -13,7 +13,8 @@ h1 span, .ict span { color: #1F6FD1 !important; }
 #asbcSide { position: fixed; left: 0; top: 0; bottom: 0; width: 236px; z-index: 60; background: #2F7FD1; color: #FFFFFF;
   display: flex; flex-direction: column; gap: 4px; padding: 16px 0; overflow-y: auto; box-sizing: border-box; }
 #asbcSide a { color: #FFFFFF; text-decoration: none; }
-#asbcSide .brand { display: flex; align-items: center; gap: 10px; padding: 0 18px 16px; font-weight: 700; font-size: 15px; line-height: 1.15; }
+#asbcSide .brand { display: flex; align-items: center; gap: 10px; padding: 0 18px 6px; font-weight: 700; font-size: 15px; line-height: 1.15; }
+#asbcSide .ver { padding: 0 18px 14px; font-size: 11px; opacity: .8; letter-spacing: .02em; }  /* v11.15.0 version + last update under the logo */
 #asbcSide nav { display: flex; flex-direction: column; gap: 2px; }
 #asbcSide .it { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; margin: 0 8px; border-radius: 8px; font-weight: 600; font-size: 14px; }
 #asbcSide .it:hover { background: #2A72BD; }

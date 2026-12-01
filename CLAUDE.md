@@ -424,3 +424,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - Finance and operations go by the D-Tools number (e.g. NS-P-381-01783, pipeline project `number`): shown under each project in the
   Project Expenses list and as "D-Tools # ..." in the project heading; searchable; Ramp charges added from that page get
   "<project name> <number>" in front of their Ramp memo (memo matching in ramp.js already reads the trailing 5 digits).
+
+## v11.15.0 Version under the logo (Dec 1, 2026)
+- sidebar.js shows "v<version> · Updated <date>" under the ASBC Tools logo (desktop sidebar and the phone menu). APP_VER / APP_DATE in
+  sidebar.js are set by release.py bump with everything else.

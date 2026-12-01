@@ -66,6 +66,10 @@ def bump(v):
     u = rd("update-check.js")
     u, n4 = re.subn(r"const ASBC_VERSION = '[\d.]+';", f"const ASBC_VERSION = '{v}';", u, 1)
     if n4 != 1: sys.exit("bump failed: ASBC_VERSION in update-check.js")
+    sb = rd("sidebar.js")
+    sb, n5 = re.subn(r"const APP_VER = '[\d.]+', APP_DATE = '[\d-]+';", f"const APP_VER = '{v}', APP_DATE = '{today}';", sb, 1)
+    if n5 != 1: sys.exit("bump failed: APP_VER in sidebar.js")
+    wr("sidebar.js", sb)  # v11.15.0 version under the logo
     wr(SETUP, s); wr("sw.js", w); wr("update-check.js", u); build(True); print(f"bumped to v{v} ({today})")
 
 def lint():

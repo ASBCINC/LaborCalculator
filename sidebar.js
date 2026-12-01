@@ -3,6 +3,7 @@
 // The old top-menu links (nav.js / the calculator header) are hidden by tools.css; buttons marked data-keep stay in the page header.
 (function () {
   if (window.ASBCSidebar) return;
+  const APP_VER = '11.15.0', APP_DATE = '2026-12-01';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
   const LINKS = [
     ['home', 'Dashboard', './home.html?dash=1', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
     ['calculator', 'Calculator', './index.html?calc=1', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>'],
@@ -40,6 +41,7 @@
     const links = access ? LINKS.filter(([k]) => k === 'home' || ASBCRoles.can(access, k)) : [LINKS[0]];
     const roleTxt = { admin: 'Admin', management: 'Management', director: 'Director', manager: 'Sales', lead: 'Lead tech', installer: 'Installer' }[access] || '';
     side.innerHTML = `<a class="brand" href="./home.html">${LOGO}<span>ASBC<br>Tools</span></a>
+      <div class="ver" title="App version and the date it was last updated">v${APP_VER} · Updated ${new Date(APP_DATE + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
       <nav>${links.map(([k, t, h, p]) => `<a class="it${k === PAGE ? ' on' : ''}" href="${h}"${k === PAGE ? ' aria-current="page"' : ''}>${icon(p)}<span>${t}</span></a>`).join('')}</nav>
       ${name !== undefined ? `<div class="me"><div class="nm">${esc(name || '')}</div><div class="rl">${esc(roleTxt)}</div><button type="button" id="asbcSideOut">Sign out</button></div>` : ''}`;
     const out = document.getElementById('asbcSideOut');
