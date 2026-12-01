@@ -312,7 +312,8 @@ function techList(jobs, archived) {
   const row = (q, d) => `<a class="trow" href="?quote=${encodeURIComponent(q._id)}"><div><div class="n">${esc(label(q))}</div><div class="qmeta">${esc(dayWin(q, d))}${(q.schedule || {}).address ? ' · ' + esc(q.schedule.address) : ''}</div></div><div class="d">${esc(fmtDate(d))} ›</div></a>`;
   const nextD = q => ds(q).find(d => d > t);
   if (window.ASBC_TOOLS && window.asbcDashboard) setTimeout(() => asbcDashboard({ access: ME.access, email: ME.email, name: ME.name, users: USERS }).then(d => { const b = document.getElementById('techAlerts'); if (b) b.innerHTML = asbcAlertStrip(d.alerts); }).catch(() => {}), 0);  // v11.0.0
-  app().innerHTML = `<div id="techAlerts"></div><div class="hello">Hi <b>${esc(first || 'there')}</b> · ${esc(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/Los_Angeles' }))}</div>
+  setTimeout(() => geoListCheck(todayJobs), 0);  // v11.18.0
+  app().innerHTML = `<div id="techAlerts"></div><div id="geoList"></div><div class="hello">Hi <b>${esc(first || 'there')}</b> · ${esc(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/Los_Angeles' }))}</div>
     <div class="tsec">Today</div>${todayJobs.length ? todayJobs.map(q => big(q, 'today')).join('') : '<div class="trow" style="color:var(--muted)">No jobs scheduled for you today.</div>'}
     ${late.length ? `<div class="tsec warn">Needs your report (${late.length})</div>${late.map(q => big(q, 'late')).join('')}` : ''}
     ${soon.length ? `<div class="tsec dim">Coming up</div>${soon.map(q => row(q, nextD(q))).join('')}` : ''}
@@ -582,7 +583,7 @@ async function showJob(id) {
     html = at >= 0 ? html.slice(0, at) + ex + html.slice(at) : html + ex; }  // v11.16.0 Expenses above the Save / Next bar, never under it
   app().innerHTML = html;
   steppers(); if (document.querySelector('.step')) { goStep(STEP); saveState(EDIT && Q.jobDraft ? 'Unsent edits restored' : ''); }
-  wire(); projectVisits();
+  wire(); projectVisits(); geoCheck();  // v11.18.0
 }
 // v9.6.0 Expenses: receipts go to the matching Ramp charge (photo + project title in the memo); charges whose Ramp memo
 // names this project are added by the hourly sync. Waiting = the charge hasn't posted in Ramp yet; it's matched automatically.
@@ -688,10 +689,10 @@ function logForm() {
   const tOpts = sel => techs().map(t => `<option value="${esc(t.email)}" ${t.email === sel ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   const clock = ((j.clocks || {})[ME.email]) || null;
   const extras = (j.extras && j.extras.length) ? j.extras : [{ desc: '', hours: '' }];
-  const timer = `<div class="card no-print"><div class="sect" style="margin-top:0">Day timer</div>
+  const timer = `<div class="card no-print"><div class="sect" style="margin-top:0">Day timer</div><div id="geoHint"></div>
     ${clock ? `<div class="qmeta">Clocked in at <b>${esc(new Date(clock.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}</b> (${esc(new Date(clock.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}).</div>
       <div class="qactions"><button class="qbtn gold" id="clockOut">End day</button><button class="qbtn" id="clockCancel">Cancel timer</button></div>`
-    : `<div class="qmeta">Tap Start when you arrive; tap End when you leave. Your hours are added to the time log below.</div><div class="qactions"><button class="qbtn gold" id="clockIn">Start day</button></div>`}</div>`;
+    : `<div class="qmeta">Tap Start when you arrive; tap End when you leave. Your hours are added to the time log below.</div><div class="qmeta" style="font-size:12px">📍 Start and End note whether you were at the job site (distance only, nothing else is tracked).</div><div class="qactions"><button class="qbtn gold" id="clockIn">Start day</button></div>`}</div>`;
   const parent = Q.returnFor ? `<div class="card" style="border-color:#E0B860"><div class="sect" style="margin-top:0;color:#8A5A00">Return visit</div><div class="qmeta">For: ${esc(Q.returnFor.label || '')}</div><div style="white-space:pre-wrap;margin-top:6px">${esc(Q.returnFor.openItems || '')}</div></div>` : '';
   const extrasCard = `<div class="card"><div class="sect" style="margin-top:0">Unplanned / extra work</div>
     <div class="qmeta">Anything done that was NOT on the quote (possible change order). Anthony and the sales rep are flagged.</div>
@@ -724,7 +725,7 @@ function dtoolsMarks(j) {
 function report(admin, canEdit) {
   const j = Q.job || {}, show = admin || ME.access === 'management';
   const daily = () => `    <div class="card"><div class="sect" style="margin-top:0">Time on site by day</div><table><tr><th>Date</th><th class="right">Hours on site</th><th>Techs</th><th class="right">Labor hrs</th></tr>
-    ${crewRows(j.log).map(r => `<tr><td>${esc(fmtDate(r.date))}</td><td class="right">${hrs(r.hours)}</td><td>${esc(rowTechs(r).map(nameOf).join(', ') || '—')}</td><td class="right">${hrs(rowLabor(r))}</td></tr>`).join('') || '<tr><td colspan=4>—</td></tr>'}</table></div>`;
+    ${crewRows(j.log).map(r => `<tr><td>${esc(fmtDate(r.date))}</td><td class="right">${hrs(r.hours)}</td><td>${esc(rowTechs(r).map(nameOf).join(', ') || '—')}</td><td class="right">${hrs(rowLabor(r))}</td></tr>`).join('') || '<tr><td colspan=4>—</td></tr>'}</table>${geoReport(j)}</div>`;
   const recapCard = () => `    <div class="card"><div class="sect" style="margin-top:0">Recap ${jsBadge(j.jobStatus)}</div>${[['work', 'Work completed'], ['issues', 'Problems / what took longer'], ['followups', 'Open items / return visit'], ['client', 'Client feedback']].map(([k, t]) => `<div class="qmeta" style="margin-top:6px">${t}</div><div style="white-space:pre-wrap">${esc((j.recap || {})[k] || '—')}</div>`).join('')}
     <div class="qmeta" style="margin-top:10px">Submitted by ${esc(nameOf(j.submittedBy))}${j.submittedAt ? ' · ' + esc(new Date(j.submittedAt).toLocaleString('en-US')) : ''}${j.reviewedAt && (Q.status === 'closed') ? ' · Approved by ' + esc(nameOf(j.reviewedBy)) + ' ' + esc(new Date(j.reviewedAt).toLocaleDateString('en-US')) : ''}</div></div>`;
   const actions = revisionsCard() + `<div class="qactions no-print"><button class="qbtn" id="pdfJob">Export PDF</button><a class="qbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="${ipHref(REF && REF.id)}">${ipDevs(Q).length ? 'IP plan' : '+ IP / VLAN plan'}</a>${canEdit ? '<button class="qbtn gold" id="addDayJob">+ Log another day</button><button class="qbtn" id="editJob">Edit &amp; resubmit</button>' : ''}${canEdit && (Q.project || {}).dtoolsOpportunityId ? `<a class="qbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="?new=1&opp=${encodeURIComponent(Q.project.dtoolsOpportunityId)}&rep=${encodeURIComponent(Q.project.salesManagerName || '')}">+ Another report for this project</a>` : ''}<button class="qbtn" onclick="window.print()">Print / Save PDF</button>
@@ -736,6 +737,45 @@ function report(admin, canEdit) {
     <table><tr><th>What was done</th><th class="right">Hours</th><th>Who</th></tr>${ex.map(x => `<tr><td>${esc(x.desc)}</td><td class="right">${hrs(x.hours)}</td><td>${esc(techLabel(x.by))}</td></tr>`).join('')}</table></div>` : '';
   const parentCard = Q.returnFor ? `<div class="card"><div class="qmeta">Return visit for <b>${esc(Q.returnFor.label || '')}</b>. Open items were:</div><div style="white-space:pre-wrap">${esc(Q.returnFor.openItems || '')}</div></div>` : '';
   return parentCard + moneyCard(j, show) + productsReport(j) + extrasCard + daily() + recapCard() + punchCard(admin || canEdit) + photoReport(Q) + ipPlanCard(Q) + signoffReport(Q) + actions;
+}
+
+// ---------- v11.18.0 location check for the day timer ----------
+// The site's position (schedule.geo) is looked up from the job address by the hourly GitHub sync (scripts/daily_alerts.py).
+// Only while the tech has the job open: offers Start day at the site and End day after leaving; Start/End store the DISTANCE
+// from the site (never coordinates, never a trail). Anthony, Dec 1 2026: prompts (tech confirms) + show on the report.
+const ONSITE_FT = 1000, LEFT_FT = 2000;
+function geoPos(ms) {
+  return new Promise(res => { if (!navigator.geolocation) return res(null); let done = false;
+    const t = setTimeout(() => { done = true; res(null); }, ms || 8000);
+    navigator.geolocation.getCurrentPosition(p => { if (done) return; done = true; clearTimeout(t); res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy * 3.281) }); },
+      () => { if (done) return; done = true; clearTimeout(t); res(null); }, { enableHighAccuracy: true, maximumAge: 60000, timeout: ms || 8000 }); });
+}
+function feetTo(a, g) { const R = 20902231, r = x => x * Math.PI / 180, dLa = r(g.lat - a.lat), dLo = r(g.lng - a.lng);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(g.lat)) * Math.sin(dLo / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); }
+function geoStamp(p, q) { const g = ((q || Q).schedule || {}).geo; if (!p) return { at: new Date().toISOString(), off: true };
+  return g && g.lat ? { at: new Date().toISOString(), ft: feetTo(p, g), acc: p.acc } : { at: new Date().toISOString(), noSite: true }; }
+function geoText(s) { if (!s || s.off) return 'location off'; if (s.noSite) return 'site not mapped';
+  return s.ft <= Math.max(ONSITE_FT, s.acc || 0) ? 'on site' : s.ft < 5280 ? s.ft.toLocaleString() + ' ft away' : (s.ft / 5280).toFixed(1) + ' mi away'; }
+function geoReport(j) { const L = (j.geoLog || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date))); if (!L.length) return '';
+  return `<div class="qmeta" style="margin-top:8px">📍 ${L.map(x => esc(fmtDate(x.date) + ' · ' + nameOf(x.tech).split(' ')[0] + ': started ' + geoText(x.start) + ', ended ' + geoText(x.end))).join('<br>📍 ')}</div>`; }
+async function geoCheck() {
+  const el = document.getElementById('geoHint'), sc = Q.schedule || {}, g = sc.geo; if (!el || !g || !g.lat || !(sc.techs || []).includes(ME.email)) return;
+  const clock = ((Q.job || {}).clocks || {})[ME.email], today = TODAY();
+  if (!clock && !(sc.dates || []).includes(today)) return;
+  const key = 'geoNo-' + qid + '-' + today + '-' + (clock ? 'end' : 'start'); try { if (sessionStorage.getItem(key)) return; } catch (e) {}
+  const p = await geoPos(8000); if (!p || !document.body.contains(el)) return; const ft = feetTo(p, g);
+  const no = '<button class="qbtn" type="button" data-geono>' + (clock ? 'Still working' : 'Not now') + '</button>';
+  if (!clock && ft <= Math.max(ONSITE_FT, p.acc)) el.innerHTML = `<div class="geo">📍 You're at <b>${esc(label(Q))}</b>. Start your day?<div class="qactions"><button class="qbtn gold" type="button" data-geogo="clockIn">Start day</button>${no}</div></div>`;
+  else if (clock && ft > LEFT_FT && ft > p.acc) el.innerHTML = `<div class="geo">📍 You've left <b>${esc(label(Q))}</b> (${esc(geoText({ ft }))}). End your day?<div class="qactions"><button class="qbtn gold" type="button" data-geogo="clockOut">End day</button>${no}</div></div>`;
+  el.onclick = e => { const go = e.target.closest('[data-geogo]'); if (go) { const b = document.getElementById(go.dataset.geogo); if (b) b.click(); return; }
+    if (e.target.closest('[data-geono]')) { try { sessionStorage.setItem(key, '1'); } catch (x) {} el.innerHTML = ''; } };
+}
+// My Jobs: a tech standing at one of today's sites gets a shortcut to it
+async function geoListCheck(jobs) {
+  const box = document.getElementById('geoList'), mine = (jobs || []).filter(q => ((q.schedule || {}).geo || {}).lat && !(((q.job || {}).clocks || {})[ME.email]));
+  if (!box || !mine.length) return; const p = await geoPos(8000); if (!p || !document.body.contains(box)) return;
+  const hit = mine.map(q => ({ q, ft: feetTo(p, q.schedule.geo) })).filter(x => x.ft <= Math.max(ONSITE_FT, p.acc)).sort((a, b) => a.ft - b.ft)[0];
+  if (hit) box.innerHTML = `<div class="geo">📍 You're at <b>${esc(label(hit.q))}</b>. <a class="qbtn gold" style="display:inline-flex;align-items:center;text-decoration:none" href="?quote=${encodeURIComponent(hit.q._id)}">Open job &amp; start day</a></div>`;
 }
 function wire() {
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
@@ -752,7 +792,9 @@ function wire() {
   });
   on('addEx', () => { const tr = document.querySelector('#exT tr:last-child').cloneNode(true); tr.querySelectorAll('input').forEach(i => i.value = ''); document.getElementById('exT').appendChild(tr); });
   on('clockIn', async () => {
-    const clocks = Object.assign({}, (Q.job || {}).clocks, { [ME.email]: { start: new Date().toISOString() } });
+    const b = document.getElementById('clockIn'); if (b) { b.disabled = true; b.textContent = 'Starting…'; }
+    const stamp = geoStamp(await geoPos(6000));  // v11.18.0 distance from the site at Start
+    const clocks = Object.assign({}, (Q.job || {}).clocks, { [ME.email]: { start: new Date().toISOString(), geo: stamp } });
     await save(REF, { job: Object.assign({}, collectJob(), { clocks }) }); showJob(qid);
   });
   on('clockCancel', async () => {
@@ -762,8 +804,10 @@ function wire() {
   });
   on('clockOut', async () => {
     const c = ((Q.job || {}).clocks || {})[ME.email]; if (!c) return;
+    const posP = geoPos(6000);  // v11.18.0 distance from the site at End (asked while the confirm is open)
     const h = Math.max(0.25, Math.round((Date.now() - new Date(c.start).getTime()) / 3600000 * 4) / 4);
     if (!confirm('End day: ' + h.toFixed(2) + ' hours on site. Add to the time log?')) return;
+    const endStamp = geoStamp(await posP);
     const job = collectJob();
     const day = new Date(c.start); const d = day.getFullYear() + '-' + String(day.getMonth() + 1).padStart(2, '0') + '-' + String(day.getDate()).padStart(2, '0');
     const row = (job.log || []).find(r => r.date === d);
@@ -771,6 +815,7 @@ function wire() {
     else job.log = (job.log || []).concat([{ date: d, hours: h, techs: [ME.email] }]);
     job.siteHours = siteHours(job.log); job.laborHours = laborHours(job.log);
     job.clocks = Object.assign({}, job.clocks); delete job.clocks[ME.email];
+    job.geoLog = ((Q.job || {}).geoLog || []).concat([{ date: d, tech: ME.email, start: c.geo || null, end: endStamp }]).slice(-60);
     await save(REF, { job }); showJob(qid);
   });
   on('makeReturn', async () => {

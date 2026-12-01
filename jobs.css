@@ -115,3 +115,7 @@ input, select, textarea { font-size:16px; }
   .card { background:#fff; border:1px solid #bbb; color:#000; break-inside:avoid; } th { color:#444; } td, th { border-bottom:1px solid #ddd; }
   .pos { color:#0a7a3a; } .neg { color:#b00020; } h1 span { color:#000; } .sect { color:#444; }
 }
+
+/* v11.18.0 location prompts */
+.geo { background:#E8F1FC; border:1px solid #1F6FD1; border-radius:12px; padding:10px 12px; margin:6px 0 10px; font-size:15px; }
+.geo .qactions { margin-top:8px; }

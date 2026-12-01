@@ -439,3 +439,16 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - Time on Site hours box: .stp input min-width 64px, #logT .stp min-width 180px (was one digit wide on computers).
 - Expenses receipt picker is a styled button ("📎 Choose photo or PDF", shows the file name) instead of the browser default.
 - Step 4 tab reads "Sign-off" on screens <= 520px (no "sign- / off" wrap).
+
+## v11.18.0 Location check for the day timer (Dec 1, 2026)
+- Anthony chose: prompts the tech confirms (no auto start/stop) + show on the report. Web apps only get location while the
+  job is open (no background tracking).
+- scripts/daily_alerts.py geocode_jobs(): every hourly run (weekends too) sets quotes.schedule.geo {lat,lng,addr,src,at} for
+  scheduled jobs with an upcoming date whose address changed; US Census geocoder, Nominatim fallback; max 25 per run.
+  importSchedule keeps sc.geo (schedule is merged) and a new address re-geocodes (geo.addr differs).
+- Jobs page (src/jobs/06-job-view.js geo*): tech assigned + job today + site mapped -> "You're at <job>. Start your day?" within
+  1,000 ft (or the GPS accuracy); while clocked in and > 2,000 ft away -> "You've left… End your day?". Not now / Still working
+  hides it for that job, day and prompt (sessionStorage). My Jobs shows "Open job & start day" when at one of today's sites.
+- Start/End store DISTANCE only: job.clocks[email].geo and job.geoLog [{date, tech, start:{ft,acc,at}|{off}|{noSite}, end}] (last 60);
+  report "Time on site by day" lists "started on site, ended 3.4 mi away" per tech/day. Never coordinates, never a trail.
+- Tested with Playwright geolocation (arrive -> prompt -> start 46 ft; move 3.4 mi -> end prompt -> geoLog).

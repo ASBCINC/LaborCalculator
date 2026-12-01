@@ -13,7 +13,9 @@ function wire() {
   });
   on('addEx', () => { const tr = document.querySelector('#exT tr:last-child').cloneNode(true); tr.querySelectorAll('input').forEach(i => i.value = ''); document.getElementById('exT').appendChild(tr); });
   on('clockIn', async () => {
-    const clocks = Object.assign({}, (Q.job || {}).clocks, { [ME.email]: { start: new Date().toISOString() } });
+    const b = document.getElementById('clockIn'); if (b) { b.disabled = true; b.textContent = 'Starting…'; }
+    const stamp = geoStamp(await geoPos(6000));  // v11.18.0 distance from the site at Start
+    const clocks = Object.assign({}, (Q.job || {}).clocks, { [ME.email]: { start: new Date().toISOString(), geo: stamp } });
     await save(REF, { job: Object.assign({}, collectJob(), { clocks }) }); showJob(qid);
   });
   on('clockCancel', async () => {
@@ -23,8 +25,10 @@ function wire() {
   });
   on('clockOut', async () => {
     const c = ((Q.job || {}).clocks || {})[ME.email]; if (!c) return;
+    const posP = geoPos(6000);  // v11.18.0 distance from the site at End (asked while the confirm is open)
     const h = Math.max(0.25, Math.round((Date.now() - new Date(c.start).getTime()) / 3600000 * 4) / 4);
     if (!confirm('End day: ' + h.toFixed(2) + ' hours on site. Add to the time log?')) return;
+    const endStamp = geoStamp(await posP);
     const job = collectJob();
     const day = new Date(c.start); const d = day.getFullYear() + '-' + String(day.getMonth() + 1).padStart(2, '0') + '-' + String(day.getDate()).padStart(2, '0');
     const row = (job.log || []).find(r => r.date === d);
@@ -32,6 +36,7 @@ function wire() {
     else job.log = (job.log || []).concat([{ date: d, hours: h, techs: [ME.email] }]);
     job.siteHours = siteHours(job.log); job.laborHours = laborHours(job.log);
     job.clocks = Object.assign({}, job.clocks); delete job.clocks[ME.email];
+    job.geoLog = ((Q.job || {}).geoLog || []).concat([{ date: d, tech: ME.email, start: c.geo || null, end: endStamp }]).slice(-60);
     await save(REF, { job }); showJob(qid);
   });
   on('makeReturn', async () => {

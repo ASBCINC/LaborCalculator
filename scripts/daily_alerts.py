@@ -8,7 +8,7 @@ and remembers what it sent, so extra or late runs never send twice:
            (26 h, 74 h on Mondays), naming the problem a scheduled run recorded (config/syncStatus) if any.
 Messages go through the relay's /notify with an OAuth token for the FIREBASE_SA service account (the relay checks it with Google).
 """
-import json, os, re, sys, unicodedata, urllib.request, urllib.error
+import json, os, re, sys, time, unicodedata, urllib.request, urllib.error
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import fs
@@ -115,12 +115,50 @@ def stale(tok, now, today, wd):
     if st == 200: setf('config/syncAlert', {'sent': today, 'at': now.isoformat()})
     print('  stale alert', st)
 
+def geo_lookup(addr):
+    """US Census geocoder (free, no key), then OpenStreetMap Nominatim as a fallback. -> (lat, lng, source) or None"""
+    import urllib.parse
+    tries = [('census', 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?' + urllib.parse.urlencode({'address': addr, 'benchmark': 'Public_AR_Current', 'format': 'json'})),
+             ('osm', 'https://nominatim.openstreetmap.org/search?' + urllib.parse.urlencode({'q': addr, 'format': 'json', 'limit': 1, 'countrycodes': 'us'}))]
+    for src, url in tries:
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'ASBC-Tools/1.0 (github.com/ASBCINC/LaborCalculator)', 'Accept': 'application/json'})
+            with urllib.request.urlopen(req, timeout=20) as r: j = json.loads(r.read().decode())
+            if src == 'census':
+                m = ((j.get('result') or {}).get('addressMatches') or [])
+                if m: c = m[0]['coordinates']; return float(c['y']), float(c['x']), src
+            elif j: return float(j[0]['lat']), float(j[0]['lon']), src
+        except Exception as e:
+            print('  geocode', src, 'failed:', str(e)[:80])
+        time.sleep(1.1)
+    return None
+
+def geocode_jobs(today):
+    """v11.18.0 site position for the Jobs page location check: schedule.geo = {lat, lng, addr, src} for upcoming jobs."""
+    n = 0
+    for qid, q in scheduled():
+        sc = q.get('schedule') or {}; addr = str(sc.get('address') or '').strip()
+        if not addr or not any(d >= today for d in sc.get('dates') or []): continue
+        g = sc.get('geo') or {}
+        if g.get('addr') == addr: continue
+        hit = geo_lookup(addr)
+        geo = {'addr': addr, 'at': datetime.now(timezone.utc).isoformat()}
+        if hit: geo.update({'lat': hit[0], 'lng': hit[1], 'src': hit[2]})
+        else: geo['src'] = 'not found'
+        fs.call('quotes/' + qid, 'PATCH', {'fields': {'schedule': {'mapValue': {'fields': {'geo': {'mapValue': {'fields': {k: fs.typed(v) for k, v in geo.items()}}}}}}}},
+                params={'updateMask.fieldPaths': 'schedule.geo'})
+        print('  geo', (q.get('project') or {}).get('dtoolsProjectName') or q.get('label'), geo.get('src')); n += 1
+        if n >= 25: break
+
 def main():
     if not os.environ.get('FIREBASE_SA'): print('FIREBASE_SA not set: skipped'); return
     now = datetime.now(timezone.utc); lt = now.astimezone(PT); today, wd, hr = lt.date().isoformat(), lt.weekday(), lt.hour
     only = (sys.argv[1:] or [''])[0]   # optional: prep | nudge | stale (manual runs)
-    if wd > 4 and not only: print('weekend: nothing to do'); return
     tok = token()
+    if only in ('', 'geo'):
+        try: print('job site locations'); geocode_jobs(today)
+        except Exception as e: print('::warning::geocode failed:', e)
+    if only == 'geo' or (wd > 4 and not only): print('weekend: nothing else to do' if wd > 4 else 'done'); return
     if only == 'prep' or (not only and 7 <= hr < 12): print('prep reminders'); prep(tok, today, wd)
     if only == 'nudge' or (not only and 17 <= hr < 21): print('recap nudges'); nudge(tok, today)
     if only == 'stale' or (not only and 8 <= hr < 18): print('calendar sync check'); stale(tok, now, today, wd)
