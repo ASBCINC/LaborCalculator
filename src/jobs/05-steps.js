@@ -8,7 +8,7 @@ function goStep(n) {
   secs.forEach(x => x.classList.toggle('on', Number(x.dataset.step) === STEP));
   document.querySelectorAll('.steps button').forEach(b => b.classList.toggle('on', Number(b.dataset.go) === STEP));
   const back = document.getElementById('stepBack'), next = document.getElementById('stepNext'), sub = document.getElementById('submitJob');
-  if (back) back.style.visibility = STEP > 1 ? 'visible' : 'hidden';
+  if (back) back.style.display = STEP > 1 ? '' : 'none';  // v11.16.0 no empty gap on step 1
   if (next) next.style.display = STEP < secs.length ? '' : 'none';
   if (sub) sub.style.display = STEP < secs.length ? 'none' : '';
   window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -428,3 +428,8 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 ## v11.15.0 Version under the logo (Dec 1, 2026)
 - sidebar.js shows "v<version> · Updated <date>" under the ASBC Tools logo (desktop sidebar and the phone menu). APP_VER / APP_DATE in
   sidebar.js are set by release.py bump with everything else.
+
+## v11.16.0 Jobs Save / Next bar (Dec 1, 2026)
+- .actbar is now a floating card the width of the other cards (border, radius, shadow; sticky 8px above the bottom). It used to be
+  a full-bleed strip with negative margins (-14px sides, -60px bottom) that ran past the card edges and slid over the Expenses card.
+- The Expenses card is inserted above the bar; Back is display:none on step 1 (was an empty gap).

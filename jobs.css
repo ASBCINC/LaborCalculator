@@ -78,7 +78,8 @@ input, select, textarea { font-size:16px; }
 .steps button.on { border-color:var(--gold); color:var(--gold); }
 .steps button.bad { color:#B42318; border-color:#F1A9A0; }
 .step { display:none; } .step.on { display:block; }
-.actbar { position:sticky; bottom:0; z-index:6; display:flex; gap:8px; align-items:center; background:rgba(255,255,255,.97); border-top:1px solid var(--line); margin:12px -14px -60px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); }
+/* v11.16.0 a floating card the same width as the cards above (was a full-bleed strip with negative margins that ran past the card edges and covered the Expenses card) */
+.actbar { position:sticky; bottom:calc(8px + env(safe-area-inset-bottom)); z-index:6; display:flex; gap:8px; align-items:center; background:#FFFFFF; border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 18px rgba(15,23,42,.12); margin:12px 0; padding:8px; }
 .actbar .qbtn { height:48px; min-height:48px; font-size:15px; border-radius:12px; flex:1; padding:0 10px; }
 .actbar .qbtn.slim { flex:0 0 auto; }
 #saveState { position:absolute; left:14px; top:-18px; font-size:11px; color:var(--muted); }
@@ -104,7 +105,7 @@ input, select, textarea { font-size:16px; }
   .qbtn { min-height:44px; font-size:13px; } .qactions { flex-wrap:wrap; }
   .item { grid-template-columns:1fr; } .item .stp { max-width:220px; }
   .row2 { grid-template-columns:1fr; }
-  .actbar { margin:12px -12px -60px; padding-left:12px; padding-right:12px; }
+  .actbar { margin:12px 0; padding:8px; }
 }
 @media print {
   body { background:#fff; color:#000; } .wrap { max-width:none; padding:0; }

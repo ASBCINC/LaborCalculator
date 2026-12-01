@@ -24,7 +24,8 @@ async function showJob(id) {
   if (EDIT) html += `<div class="card no-print" style="border-color:#E0B860"><div style="color:#8A5A00;font-weight:700">Editing rev ${Q._live.revision || 1} of this report</div><div class="qmeta" style="font-size:12px">Changes save as you go but stay private until you tap Resubmit to PM.</div></div>` + logForm();
   else if (st === 'scheduled' && (assigned || ME.role === 'admin')) html += logForm();
   else if (st === 'submitted' || st === 'closed') html += report(ME.role === 'admin', canEdit);
-  if (['scheduled', 'submitted', 'closed'].includes(st)) html += expensesCard(assigned || ME.role === 'admin');  // v9.6.0
+  if (['scheduled', 'submitted', 'closed'].includes(st)) { const ex = expensesCard(assigned || ME.role === 'admin'), at = html.lastIndexOf('<div class="actbar');  // v9.6.0
+    html = at >= 0 ? html.slice(0, at) + ex + html.slice(at) : html + ex; }  // v11.16.0 Expenses above the Save / Next bar, never under it
   app().innerHTML = html;
   steppers(); if (document.querySelector('.step')) { goStep(STEP); saveState(EDIT && Q.jobDraft ? 'Unsent edits restored' : ''); }
   wire(); projectVisits();
