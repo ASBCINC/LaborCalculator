@@ -1,0 +1,18 @@
+name: D-Tools stage check
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet google-auth
+      - run: python3 scripts/dtools_stage_check.py
+        env:
+          DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
