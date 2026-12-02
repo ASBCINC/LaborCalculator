@@ -5,7 +5,7 @@ labor on EVERY store's D-Tools projects (all project managers, archived/complete
 Writes pipeline/laborRevenue, field `json` = {projects: {id: {name, number, rep, won, completed, installHrs, installAmt,
 progHrs, progAmt, flatAmt, price, modified}}, generatedAt}. Store comes from the rep on the page (User Roles), month from `won`.
 Amounts are the proposal's line prices (quantity x unit price) of accepted, non-optional lines; flatAmt = older proposals'
-"Labor (Flat Rate)" allowance lines. Detail calls only for projects not seen before or modified since (max 120 per run).
+"Labor (Flat Rate)" allowance lines. Detail calls only for projects not seen before or modified since (max 200 per run).
 """
 import json, os, sys, datetime
 sys.path.insert(0, os.path.dirname(__file__))
@@ -18,7 +18,8 @@ def amounts(items):
     for i in items or []:
         if not line_ok(i): continue
         txt = ' '.join(str(i.get(k) or '') for k in ('name', 'shortName', 'partNumber', 'model')).upper()
-        q, price = float(i.get('quantity') or 0), float(i.get('unitPrice') or 0)
+        q = float(i.get('quantity') or 0)
+        price = float(i.get('unitLaborPrice') if i.get('type') == 'Labor' and i.get('unitLaborPrice') is not None else (i.get('unitPrice') or i.get('unitLaborPrice') or 0))  # v11.20.1 labor lines carry their price in unitLaborPrice (unitPrice is null)
         hrs = q * float(i.get('unitLaborTime') or 3600) / 3600
         if 'INSTALL_SERVICE' in txt: out['installHrs'] += hrs; out['installAmt'] += q * price
         elif 'SRV-PROG' in txt: out['progHrs'] += hrs; out['progAmt'] += q * price
@@ -48,8 +49,8 @@ def main():
         pid, mod = p['id'], sp.utc(p.get('modifiedDate'))
         o = old.get(pid)
         price = sp.money(p.get('price'))  # v11.20.0 contract value (incl. accepted change orders and tax), refreshed every run
-        if o and o.get('modified') == mod: out[pid] = dict(o, price=price); continue
-        if fetched >= 120:
+        if o and o.get('modified') == mod and o.get('v') == 2: out[pid] = dict(o, price=price); continue
+        if fetched >= 200:
             if o: out[pid] = dict(o, price=price)
             continue
         try: d = sp.api('Projects/GetProject', {'id': pid}); fetched += 1
@@ -58,7 +59,7 @@ def main():
             if o: out[pid] = o
             continue
         rec = {'name': p.get('name'), 'number': p.get('number'), 'rep': d.get('salesperson') or '', 'won': sp.utc(d.get('opportunityWonDate')) or sp.utc(p.get('createdDate')),
-               'completed': sp.utc(d.get('completedDate') or p.get('completedDate')), 'stage': p.get('stage'), 'modified': mod, 'price': price}
+               'completed': sp.utc(d.get('completedDate') or p.get('completedDate')), 'stage': p.get('stage'), 'modified': mod, 'price': price, 'v': 2}
         rec.update(amounts(d.get('items')))
         out[pid] = rec
     data = {'projects': out}
