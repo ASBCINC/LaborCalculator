@@ -97,6 +97,7 @@ tr.tot td { font-weight:800; border-top:1px solid var(--line); }
   .panel { height:auto; } .split { grid-template-columns:1fr; height:auto; }
   .tabs { overflow-x:auto; max-width:100%; }
 }
+/* v11.20.0 rep sales vs labor */ table.rs td, table.rs th { white-space:nowrap; } table.rs .rs-n { vertical-align:top; font-weight:700; } table.rs .rs-l { font-size:12px; } table.rs tr.rs-top td { border-top:2px solid var(--line); } .rs-best { background:#E3F5EC; color:#0E7A4D; font-weight:700; border-radius:4px; }
 </style>
 <script>window.ASBC_TOOLS = true;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -262,7 +263,7 @@ function viewRevenue(P, O) {
     ${rows.map(r => tr(r)).join('')}${tr(T, true)}</table>${lsku}
     <div class="muted" style="margin-top:8px">To collect = contract − collected on active projects. Due 30 days = unpaid payment terms due in the next 30 days (incl. overdue). Weighted opps = open opportunities × D-Tools probability (blank probability counts as 0). Projected = to collect + weighted opps. Store = the sales rep's store in User Roles. <span style="color:var(--good)">■</span> to collect <span style="color:var(--gold)">■</span> weighted pipeline</div></div>
     <div class="panel"><div class="sect" style="margin-top:0">By sales rep</div><table><tr><th>Rep</th><th class="r">Jobs</th><th class="r">Contract</th><th class="r">To collect</th><th class="r">Weighted opps</th></tr>
-    ${reps.map(r => `<tr><td>${stTag(r.k)} ${esc(r.n)}</td><td class="r">${r.j}</td><td class="r">${usd0(r.c)}</td><td class="r">${usd0(r.due)}</td><td class="r">${usd0(r.w)}</td></tr>`).join('') || '<tr><td colspan=5 class="empty">None</td></tr>'}</table>${lp}</div></div>`;
+    ${reps.map(r => `<tr><td>${stTag(r.k)} ${esc(r.n)}</td><td class="r">${r.j}</td><td class="r">${usd0(r.c)}</td><td class="r">${usd0(r.due)}</td><td class="r">${usd0(r.w)}</td></tr>`).join('') || '<tr><td colspan=5 class="empty">None</td></tr>'}</table>${lp}</div></div><div class="panel" style="margin-top:12px;height:auto;min-height:0;max-height:none">${repSales()}</div>`;  // v11.20.0 full width
 }
 // v11.19.0 install (INSTALL_SERVICE) and programming (SRV-PROG) labor on every store's D-Tools projects, per store per month.
 // Data: pipeline/laborRevenue (scripts/labor_revenue.py, hourly). Store = the rep's store in User Roles; month = sold (won) or completed.
@@ -288,6 +289,34 @@ function laborSku() {
     <div class="muted" style="margin-top:6px">All stores' D-Tools projects (any PM), from the accepted proposal: INSTALL_SERVICE (install) and SRV-PROG (programming) lines, quantity × price; optional lines not chosen are left out. Store = the sales rep's store in User Roles. Hover a store row to see its projects. Updated ${esc(LREV.generatedAt ? new Date(LREV.generatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—')}.</div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-lmode]'); if (b) { LMODE = b.dataset.lmode; render(); } });
+// v11.20.0 every sales rep, month by month: all sales (contract value of projects sold that month), labor SKU revenue
+// (install + programming + older flat-rate labor) and labor's share of their sales. Same data and month toggle as above.
+function repSales() {
+  const all = Object.values((LREV || {}).projects || {}); if (!LREV) return '';
+  const mon = p => String((LMODE === 'won' ? p.won : p.completed) || '').slice(0, 7);
+  const L = all.filter(p => mon(p) && (!F.store || storeOfRep(p.rep) === F.store));
+  const months = [...new Set(L.map(mon))].sort().reverse().slice(0, 12).reverse();
+  if (!months.length) return '<div class="sect">Sales reps: sales vs labor by month</div><div class="muted">No projects in the last 12 months.</div>';
+  const ml = m => new Date(m + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+  const lab = p => (Number(p.installAmt) || 0) + (Number(p.progAmt) || 0) + (Number(p.flatAmt) || 0);
+  const cell = xs => { const s = xs.reduce((a, p) => a + (Number(p.price) || 0), 0), l = xs.reduce((a, p) => a + lab(p), 0); return { s, l }; };
+  const k = v => v >= 1000 ? '$' + (Math.round(v / 100) / 10).toLocaleString('en-US') + 'k' : usd0(v);
+  const pct = c => c.s ? Math.round(c.l / c.s * 100) + '%' : '—';
+  const In = months.map(m => L.filter(p => mon(p) === m));
+  const reps = [...new Set(L.map(p => p.rep || '(no rep)'))].map(n => { const mine = L.filter(p => (p.rep || '(no rep)') === n);
+    return { n, k: storeOfRep(n), cells: months.map(m => cell(mine.filter(p => mon(p) === m))), tot: cell(mine.filter(p => months.includes(mon(p)))), cnt: mine.length }; })
+    .sort((a, b) => b.tot.l - a.tot.l || b.tot.s - a.tot.s);
+  const tc = months.map((m, i) => cell(In[i])), TT = cell(L.filter(p => months.includes(mon(p))));
+  const bestL = months.map((m, i) => Math.max(0, ...reps.map(r => r.cells[i].l)));
+  const block = (name, cells, tot, cls, best) => `
+    <tr class="${cls || ''} rs-top"><td rowspan="3" class="rs-n">${name}</td><td class="rs-l">Sales</td>${cells.map(c => `<td class="r">${c.s ? k(c.s) : '—'}</td>`).join('')}<td class="r"><b>${usd0(tot.s)}</b></td></tr>
+    <tr class="${cls || ''}"><td class="rs-l">Labor SKUs</td>${cells.map((c, i) => `<td class="r${best && c.l && c.l === best[i] ? ' rs-best' : ''}">${c.l ? k(c.l) : '—'}</td>`).join('')}<td class="r"><b>${usd0(tot.l)}</b></td></tr>
+    <tr class="${cls || ''}"><td class="rs-l muted">Labor %</td>${cells.map(c => `<td class="r muted">${pct(c)}</td>`).join('')}<td class="r"><b>${pct(tot)}</b></td></tr>`;
+  return `<div class="sect">Sales reps: sales vs labor by month (${LMODE === 'won' ? 'month sold' : 'month completed'})</div>
+    <div style="overflow-x:auto"><table class="rs"><tr><th>Rep</th><th></th>${months.map(m => `<th class="r">${esc(ml(m))}</th>`).join('')}<th class="r">${months.length}-mo total</th></tr>
+    ${reps.map(r => block(`${stTag(r.k)} ${esc(r.n)}`, r.cells, r.tot, '', bestL)).join('')}${block('<b>All reps</b>', tc, TT, 'tot')}</table></div>
+    <div class="muted" style="margin-top:6px">Sales = D-Tools contract value of the projects sold (or completed) that month, incl. accepted change orders and tax. Labor SKUs = install (INSTALL_SERVICE) + programming (SRV-PROG) + older flat-rate labor lines on those projects. Labor % = labor SKUs ÷ sales. <span class="rs-best" style="padding:0 4px">Green</span> = the rep who sold the most labor that month. Reps are sorted by labor sold over the period.</div>`;
+}
 function viewOpps(O) {
   const groups = [['Proposal', o => /proposal|quote/i.test(o.stage || '')], ['On hold', o => /hold/i.test(o.stage || '')], ['Lead / new', () => true]];
   const used = new Set(); const cols = groups.map(([t, f]) => { const l = O.filter(o => !used.has(o.id) && f(o)); l.forEach(o => used.add(o.id)); return [t, l]; });

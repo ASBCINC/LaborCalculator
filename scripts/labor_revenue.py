@@ -3,7 +3,7 @@
 labor on EVERY store's D-Tools projects (all project managers, archived/completed included) sold in the last 15 months.
 
 Writes pipeline/laborRevenue, field `json` = {projects: {id: {name, number, rep, won, completed, installHrs, installAmt,
-progHrs, progAmt, flatAmt, modified}}, generatedAt}. Store comes from the rep on the page (User Roles), month from `won`.
+progHrs, progAmt, flatAmt, price, modified}}, generatedAt}. Store comes from the rep on the page (User Roles), month from `won`.
 Amounts are the proposal's line prices (quantity x unit price) of accepted, non-optional lines; flatAmt = older proposals'
 "Labor (Flat Rate)" allowance lines. Detail calls only for projects not seen before or modified since (max 120 per run).
 """
@@ -47,9 +47,10 @@ def main():
         if (sp.utc(p.get('createdDate')) or '')[:10] < cutoff: continue
         pid, mod = p['id'], sp.utc(p.get('modifiedDate'))
         o = old.get(pid)
-        if o and o.get('modified') == mod: out[pid] = o; continue
+        price = sp.money(p.get('price'))  # v11.20.0 contract value (incl. accepted change orders and tax), refreshed every run
+        if o and o.get('modified') == mod: out[pid] = dict(o, price=price); continue
         if fetched >= 120:
-            if o: out[pid] = o
+            if o: out[pid] = dict(o, price=price)
             continue
         try: d = sp.api('Projects/GetProject', {'id': pid}); fetched += 1
         except Exception as e:
@@ -57,7 +58,7 @@ def main():
             if o: out[pid] = o
             continue
         rec = {'name': p.get('name'), 'number': p.get('number'), 'rep': d.get('salesperson') or '', 'won': sp.utc(d.get('opportunityWonDate')) or sp.utc(p.get('createdDate')),
-               'completed': sp.utc(d.get('completedDate') or p.get('completedDate')), 'stage': p.get('stage'), 'modified': mod}
+               'completed': sp.utc(d.get('completedDate') or p.get('completedDate')), 'stage': p.get('stage'), 'modified': mod, 'price': price}
         rec.update(amounts(d.get('items')))
         out[pid] = rec
     data = {'projects': out}

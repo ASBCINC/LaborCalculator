@@ -461,3 +461,10 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - pipeline.html laborSku(): table under "Projected revenue by store": month rows (last 12) with a sub-row per store
   (store = rep's store in User Roles), hours and $ for install and programming, flat-rate column only when present, total row.
   Toggle Month sold / Month completed (LMODE). Respects the store filter chips.
+
+## v11.20.0 Sales reps: sales vs labor by month (Dec 2, 2026)
+- labor_revenue.py also stores each project's contract value (price from GetProjects, refreshed every run).
+- pipeline.html repSales(): full-width panel under the Revenue view. Every rep with projects in the last 12 months, 3 lines each:
+  Sales (contract value of projects sold/completed that month), Labor SKUs (install + programming + flat-rate labor), Labor %;
+  12 month columns + period total; All reps total block; green = top labor seller each month; reps sorted by labor sold.
+  Same Month sold / Month completed toggle and store filter as the Labor SKUs table.
