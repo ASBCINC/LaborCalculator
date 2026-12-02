@@ -235,7 +235,7 @@
     "id": "bang-and-olufsen-audio--beosound-premiere",
     "category": "Bang & Olufsen Audio",
     "installHours": 2,
-    "addons": "Wall mounted / SMI|1.00|0.00;Rotating floor stand (STB)|0.50|0.00;Pull & Rotate wall mount (STB)|1.50|0.00;Single or double pole adapter (STB)|0.50|0.00;Horizon / Avant stand adapter (STB)|0.50|0.00",
+    "addons": "Wall mounted / SMI|1.00|0.00;STB Floor stand + TV|2.25|0.50;STB Table mount + TV|2.25|0.50;STB Complete high stand + TV|2.50|0.50;STB GYRO wall bracket + TV|5.00|0.50;STB Pull & Rotate wall bracket + TV|3.50|0.50;STB Single pole adapter + TV|2.00|0.50;STB Double pole adapter + TV|2.00|0.50;STB Horizon stand adapter + TV|2.00|0.50;STB BeoVision Avant 55 stand + TV|2.25|0.50;STB Stage floor stand converter + TV|2.00|0.50",
     "programmingHours": 1,
     "name": "Beosound Premiere"
   },
@@ -265,14 +265,14 @@
   },
   {
     "category": "Bang & Olufsen Audio",
-    "addons": "Wall mounted / SMI|0.50|0.00;Floor stand converter (STB)|0.50|0.00",
+    "addons": "Wall mounted / SMI|0.50|0.00;STB Rotating floor stand + TV|2.25|0.50;STB Table mount + TV|2.25|0.50;STB Table stand (Stage only)|0.25|0.00;STB Mounts for B&O stands (BeoVision 7 stand) + TV|2.00|0.50;STB BeoVision 7 32/40/55 stand adapter + TV|2.25|0.50;STB BeoVision 10/11/14 stand adapter + TV|2.25|0.50;STB GYRO wall bracket (LG OLED + Stage) + TV|5.00|0.50;STB Pull & Rotate wall bracket (LG C + Stage) + TV|3.50|0.50",
     "name": "Beosound Stage",
     "installHours": 1.5,
     "programmingHours": 0.5,
     "id": "bang-and-olufsen-audio--beosound-stage"
   },
   {
-    "addons": "Wall mounted / SMI|0.50|0.00;Motorized Mount w/ TV|5.00|0.00;motorized Floor stand|2.00|0.25;Table stand (STB)|0.50|0.00;Accessory / decoder mount (STB)|0.25|0.00",
+    "addons": "Wall mounted / SMI|0.50|0.00;Motorized Mount w/ TV|5.00|0.00;motorized Floor stand|2.00|0.25;STB Pull & Rotate manual wall bracket (up to 65\") + TV|3.50|0.50;STB Manual wall bracket 77\"/83\" (twin pole) + TV|5.00|0.50;STB GYRO wall bracket + TV|5.00|0.50;STB High stand + TV|2.50|0.50;STB BeoVision 7 40/55 stand adapter + TV|2.25|0.50;STB BeoVision Avant stand adapter + TV|2.25|0.50;STB Accessory / decoder mount|0.25|0.00;STB Beoconnect Core mount|0.25|0.00",
     "installHours": 3,
     "name": "Beosound Theatre",
     "programmingHours": 1,
