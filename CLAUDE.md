@@ -452,3 +452,12 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - Start/End store DISTANCE only: job.clocks[email].geo and job.geoLog [{date, tech, start:{ft,acc,at}|{off}|{noSite}, end}] (last 60);
   report "Time on site by day" lists "started on site, ended 3.4 mi away" per tech/day. Never coordinates, never a trail.
 - Tested with Playwright geolocation (arrive -> prompt -> start 46 ft; move 3.4 mi -> end prompt -> geoLog).
+
+## v11.19.0 Labor SKUs by store & month on Pipeline > Revenue (Dec 2, 2026)
+- scripts/labor_revenue.py (hourly sync step): every store's D-Tools projects (any PM, archived included) created in the last
+  ~15 months; GetProject only for new/modified ones (max 120 per run). Per project: installHrs/installAmt (INSTALL_SERVICE),
+  progHrs/progAmt (SRV-PROG), flatAmt (older Labor (Flat Rate) lines), quantity x unitPrice, skipping optional lines not chosen;
+  rep (salesperson), won (opportunityWonDate), completed. Writes pipeline/laborRevenue {json}.
+- pipeline.html laborSku(): table under "Projected revenue by store": month rows (last 12) with a sub-row per store
+  (store = rep's store in User Roles), hours and $ for install and programming, flat-rate column only when present, total row.
+  Toggle Month sold / Month completed (LMODE). Respects the store filter chips.

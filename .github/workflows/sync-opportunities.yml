@@ -31,6 +31,12 @@ jobs:
         env:
           DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+      - name: Labor SKU revenue by store and month (v11.19.0)
+        continue-on-error: true
+        run: python3 scripts/labor_revenue.py
+        env:
+          DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
       - name: Sign-in status for User Roles (v11.1.0)
         continue-on-error: true
         run: python3 scripts/auth_status.py
