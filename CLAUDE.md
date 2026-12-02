@@ -468,3 +468,4 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
   Sales (contract value of projects sold/completed that month), Labor SKUs (install + programming + flat-rate labor), Labor %;
   12 month columns + period total; All reps total block; green = top labor seller each month; reps sorted by labor sold.
   Same Month sold / Month completed toggle and store filter as the Labor SKUs table.
+- Dec 2: GitHub Pages build #232 for v11.20.0 failed on GitHub's side ("Docker pull failed" for ghcr.io/actions/jekyll-build-pages); that run type can't be re-run, so a new push redeploys.
