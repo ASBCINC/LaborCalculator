@@ -225,7 +225,7 @@ function renderCrew() {
   const box = document.getElementById('cal'); if (!WEEK) { const d = new Date(); d.setDate(d.getDate() - d.getDay() + 1); WEEK = ymd(d); }
   const days = [...Array(7)].map((_, i) => { const d = new Date(WEEK + 'T12:00:00'); d.setDate(d.getDate() + i); return ymd(d); });
   const techs = Object.entries(USERS).filter(([e, u]) => ['lead', 'installer'].includes(ASBCRoles.accessOf(u, e))).map(([e, u]) => ({ e, n: u.name }))
-    .filter(t => !(ME.role === 'tech' && !ME.allQuotes) || t.e === ME.email).sort((a, b) => a.n.localeCompare(b.n));
+    .sort((a, b) => a.n.localeCompare(b.n));
   const cell = (t, d) => { const l = ALLEV.filter(x => x.date === d && (x.techs || []).includes(t.e)); const uniq = []; l.forEach(x => { if (!uniq.some(u => u.name === x.name)) uniq.push(x); });
     const h = uniq.reduce((a, x) => a + hrsOf(x), 0), c = CONF.some(x => x.tech === t.e && x.date === d);
     const wk = !workday(d);
@@ -347,14 +347,14 @@ firebase.auth().onAuthStateChanged(async u => {
   if (!ASBCRoles.can(ME.access, 'calendar')) return ASBCRoles.deny('calendar', document.getElementById('cal'));
   let docs;
   if (ME.role === 'tech' && !ME.allQuotes) docs = (await db.collection('quotes').where('schedule.techs', 'array-contains', ME.email).get()).docs;
-  else if (ME.role === 'rep' && !ME.allQuotes) docs = (await db.collection('quotes').where('project.salesManagerName', '==', ME.name).get()).docs;
+  // v11.22.0 sales managers see every install (all reps), so they can plan around the crews' schedule
   else docs = (await db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted', 'closed']).get()).docs;
   JOBS = docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.jobDeleted && !q.isTemplate && ((q.schedule || {}).dates || []).length);
   // v8.32.0: D-Tools calendar events that are not a calculator job (other PMs' installs, finished projects), refreshed hourly by the D-Tools pull
-  if (!(ME.role === 'rep' && !ME.allQuotes)) try { const ev = await db.collection('config').doc('dtoolsEvents').get(); const jobIds = new Set(JOBS.map(q => q._id));
+  try { const ev = await db.collection('config').doc('dtoolsEvents').get(); const jobIds = new Set(JOBS.map(q => q._id));
     HOLIDAYS = Object.fromEntries(((ev.exists && ev.data().holidays) || []).map(h => [h.date, h.name]));
     ALLEV = (ev.exists && ev.data().events) || [];
-    EVENTS = ((ev.exists && ev.data().events) || []).filter(e => !e.job || !jobIds.has(e.job)).filter(e => !(ME.role === 'tech' && !ME.allQuotes) || (e.techs || []).includes(ME.email)); } catch (e) {}
+    EVENTS = ((ev.exists && ev.data().events) || []).filter(e => !e.job || !jobIds.has(e.job)); } catch (e) {}  // v11.22.0 everyone sees every crew's installs (installers' own jobs come from their quotes, the rest from the D-Tools calendar)
   try { CONF = window.asbcConflicts ? asbcConflicts(ALLEV.filter(e => e.date >= ymd(new Date())), USERS) : []; } catch (e) { CONF = []; }  // v9.3.0
   if (['admin', 'management', 'director'].includes(ME.access)) try { const pd = await db.collection('pipeline').doc('data').get(); PIPE = pd.exists ? (JSON.parse(pd.data().json || '{}').projects || {}) : {}; Object.values(PIPE).forEach(p => { if (p.url) PURL[pfold(p.name)] = p.url; }); } catch (e) {}  // v10.3.0
   if (ME.access === 'admin') { document.getElementById('syncBtn').style.display = ''; if (location.hash.startsWith('#dtsync=')) setTimeout(importFromHash, 50); }

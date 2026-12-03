@@ -477,3 +477,9 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
   The pages themselves refresh the token first; the sidebar now does too, retries once more (fresh token, then after 4 s), and
   remembers the last profile per device (localStorage asbcSideMe:<email>) so the menu shows at once.
 - v11.21.1: auth_status.py merges several Firebase accounts with the same email (verified if any is; last sign-in = latest of lastLoginAt / lastRefreshAt across them; accounts = count). Gabe showed "Signed up, not verified, last sign-in Nov 17" while using the app.
+
+## v11.22.0 Everyone sees every install on the Calendar (Dec 3, 2026)
+- Anthony: all roles see all projects on the Calendar so they can plan around the schedule. Sales managers now load every job
+  (same query as admins; rules allow non-installers to read quotes). Installers still load only their own job docs (rules), but
+  every other crew's install shows from config/dtoolsEvents, and Crew / who's free lists all techs. Job report links stay
+  role-limited (recaps permission).
