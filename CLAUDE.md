@@ -476,3 +476,4 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
   sign-in token from before his email was confirmed (rules need email_verified), the read failed silently, so access = none.
   The pages themselves refresh the token first; the sidebar now does too, retries once more (fresh token, then after 4 s), and
   remembers the last profile per device (localStorage asbcSideMe:<email>) so the menu shows at once.
+- v11.21.1: auth_status.py merges several Firebase accounts with the same email (verified if any is; last sign-in = latest of lastLoginAt / lastRefreshAt across them; accounts = count). Gabe showed "Signed up, not verified, last sign-in Nov 17" while using the app.
