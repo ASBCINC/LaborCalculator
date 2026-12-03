@@ -470,3 +470,9 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
   Same Month sold / Month completed toggle and store filter as the Labor SKUs table.
 - Dec 2: GitHub Pages build #232 for v11.20.0 failed on GitHub's side ("Docker pull failed" for ghcr.io/actions/jekyll-build-pages); that run type can't be re-run, so a new push redeploys.
 - v11.20.1: D-Tools labor lines (type "Labor") have unitPrice null; their price is unitLaborPrice (e.g. INSTALL_SERVICE 4 h = 800). labor_revenue.py now uses it; records carry v:2 so every project is re-read once (cap 200 per run).
+
+## v11.21.0 Sidebar menu for people with an old sign-in token (Dec 3, 2026)
+- Gabe Clark (Sales Manager, v11.20.1) saw only "Dashboard" and his email under the logo: sidebar.js read config/users with a
+  sign-in token from before his email was confirmed (rules need email_verified), the read failed silently, so access = none.
+  The pages themselves refresh the token first; the sidebar now does too, retries once more (fresh token, then after 4 s), and
+  remembers the last profile per device (localStorage asbcSideMe:<email>) so the menu shows at once.

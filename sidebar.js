@@ -3,7 +3,7 @@
 // The old top-menu links (nav.js / the calculator header) are hidden by tools.css; buttons marked data-keep stay in the page header.
 (function () {
   if (window.ASBCSidebar) return;
-  const APP_VER = '11.20.1', APP_DATE = '2026-12-02';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
+  const APP_VER = '11.21.0', APP_DATE = '2026-12-03';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
   const LINKS = [
     ['home', 'Dashboard', './home.html?dash=1', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
     ['calculator', 'Calculator', './index.html?calc=1', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>'],
@@ -53,8 +53,17 @@
     firebase.auth().onAuthStateChanged(async u => {
       if (!u) return render(null);
       const email = (u.email || '').toLowerCase();
-      let p = null;
-      try { const s = await firebase.firestore().collection('config').doc('users').get(); p = ((s.exists && s.data().users) || {})[email] || null; } catch (e) {}
+      // v11.21.0 the User Roles read can be refused while the page still holds a sign-in token from before the email was
+      // confirmed (Gabe's menu showed only Dashboard). Use the last profile this device saw at once, then retry with a fresh token.
+      const KEY = 'asbcSideMe:' + email;
+      let p = null; try { p = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+      if (p) render(ASBCRoles.accessOf(p, email), p.name || email);
+      const read = async () => { const s = await firebase.firestore().collection('config').doc('users').get(); return ((s.exists && s.data().users) || {})[email] || null; };
+      try { if (!(await u.getIdTokenResult()).claims.email_verified) { await u.reload(); await u.getIdToken(true); } } catch (e) {}  // same refresh the pages do
+      let got;
+      try { got = await read(); }
+      catch (e) { try { await u.reload(); await u.getIdToken(true); got = await read(); } catch (e2) { await new Promise(r => setTimeout(r, 4000)); try { got = await read(); } catch (e3) { got = undefined; } } }
+      if (got !== undefined) { p = got; try { if (p) localStorage.setItem(KEY, JSON.stringify({ name: p.name, access: p.access, role: p.role, allQuotes: p.allQuotes })); else localStorage.removeItem(KEY); } catch (e) {} }
       render(ASBCRoles.accessOf(p, email), (p && p.name) || (email === ASBCRoles.OWNER ? 'Anthony Ward' : email));
     });
   }
