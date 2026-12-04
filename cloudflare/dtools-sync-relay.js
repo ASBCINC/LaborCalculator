@@ -459,6 +459,19 @@ async function photoGet(path, env) {
   if (!v) return new Response('Not found', { status: 404, headers: { 'Access-Control-Allow-Origin': APP_ORIGIN, 'Cache-Control': 'no-store' } });
   return new Response(v, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': APP_ORIGIN } });
 }
+// v11.28.0 Outlook subscription feeds: GET /ics/{token}.ics serves icsFeeds/{token} (built hourly by scripts/ics_feeds.py).
+// The Firestore rules let anyone get a feed by its exact token (no listing), so no credentials are needed here.
+const ICS_EMPTY = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ASBC Tools//EN\r\nX-WR-CALNAME:ASBC Tools\r\nREFRESH-INTERVAL;VALUE=DURATION:PT1H\r\nEND:VCALENDAR\r\n';
+async function icsGet(path) {
+  const tok = path.slice(5).replace(/\.ics$/i, '');
+  if (!/^[a-f0-9]{40,80}$/.test(tok)) return new Response('Not found', { status: 404 });
+  const r = await fetch('https://firestore.googleapis.com/v1/projects/asbc-calculator/databases/(default)/documents/icsFeeds/' + tok + '?key=AIzaSyCSf560VkBf2esIH5rC-_Vcx349o7iIC-0');
+  let body = ICS_EMPTY;
+  if (r.ok) { const j = await r.json(); body = (((j.fields || {}).ics || {}).stringValue) || ICS_EMPTY; }
+  else if (r.status !== 404 && r.status !== 403) return new Response('Calendar temporarily unavailable', { status: 503 });
+  return new Response(body, { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'max-age=600', 'Content-Disposition': 'inline; filename="asbc-tools.ics"' } });
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
@@ -483,6 +496,7 @@ export default {
       return new Response('Not found', { status: 404 });
     }
     if (path.startsWith('/photo/') && request.method === 'GET') return photoGet(path, env);
+    if (path.startsWith('/ics/') && (request.method === 'GET' || request.method === 'HEAD')) return icsGet(path);
     if (path === '/recap') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return recap(request, env);

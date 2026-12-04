@@ -56,6 +56,9 @@ service cloud.firestore {
        || (resource.data.kind == 'swap' && resource.data.to == em() && resource.data.status == 'pending' && request.resource.data.status in ['accepted', 'declined'])
        || (storeBoss(resource.data.store) && (admin() || (resource.data.from != em() && users().get(resource.data.from, {}).get('access', '') != 'director'))));  // v11.25.0 nobody approves their own time off; a Store Director's goes to an admin
     }
+    // v11.28.0 Outlook feeds: each person's private link token; the feed itself is readable by exact token only (Outlook can't sign in)
+    match /icsTokens/{email} { allow read, write: if approved() && (email == em() || admin()); }
+    match /icsFeeds/{tok} { allow get: if true; allow list, write: if false; }
     match /storeSettings/{store} {
       allow read: if approved();
       allow write: if storeBoss(store);

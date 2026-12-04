@@ -91,6 +91,7 @@ select { background:#FFFFFF; border:1px solid var(--line); color:#1F2937; border
     <button class="btn" id="next" aria-label="Next month">›</button>
     <button class="btn" id="today">Today</button>
     <button class="btn" id="crewBtn" title="Who is booked or free each day">Crew / who's free</button>
+    <button class="btn" id="olBtn" title="See your installs and store shifts in Outlook" onclick="window.ASBCOutlook && ASBCOutlook.open()">Add to Outlook</button>
     <button class="btn" id="syncBtn" style="display:none" title="Pull the D-Tools calendar into the app right now">Sync from D-Tools</button>
     <select id="teamF" aria-label="Filter by team"><option value="">All teams</option><option value="SF">SF Team</option><option value="LA">LA Team</option></select>
     <div class="legend"><span><i style="background:var(--sf)"></i>SF Team (Joseph, Eugene)</span><span><i style="background:var(--la)"></i>LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><b style="color:#0F766E;font-size:10px">Holiday</b></span><span><b style="color:#1F6FD1;font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
@@ -363,6 +364,7 @@ firebase.auth().onAuthStateChanged(async u => {
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 </script>
+<script src="./outlook-feed.js" defer></script>
 <script src="./sidebar.js" defer></script>
 </body>
 </html>

@@ -512,3 +512,8 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.27.0 Bigger notes (Dec 4, 2026)
 - Note boxes are textareas: day notes 1000 chars, shift/swap/time-off notes and deny reasons 500. Grid shows 2 lines; tapping a note (day header, shift, Vacation/Sick marker) opens the full text for everyone (viewDialog). Directors still get the edit dialog.
+
+## v11.28.0 Add to Outlook (Dec 4, 2026)
+- outlook-feed.js (Store + Install Calendar "Add to Outlook"): private token in icsTokens/{email}; link = relay /ics/{token}.ics (Outlook web subscribe link, webcal:// link, copy box, "Make a new link").
+- scripts/ics_feeds.py (hourly workflow step) writes icsFeeds/{token}: own shifts, approved time off (all-day), installs as tech or sold rep (salesManagerName == name); from 30 days back; only writes on change; deletes replaced tokens.
+- Rules: icsTokens owner/admin; icsFeeds get-by-token public, no list/write. Relay icsGet reads it with the web API key.

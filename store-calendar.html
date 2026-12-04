@@ -160,7 +160,7 @@ function render() {
   const role = e => ({ director: 'Store Director', assistant: 'Assistant Store Director' })[ASBCRoles.accessOf(USERS[e], e)] || ((USERS[e] || {}).store !== STORE ? 'Covering from ' + ((USERS[e] || {}).store || '—') : 'Sales');
   app().innerHTML = `<div class="bar"><select id="store">${STORES.map(s => `<option ${s === STORE ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
       <button class="btn" id="prev" title="Previous week">‹</button><span class="wk">Week of ${esc(dayLbl(WEEK, { weekday: undefined }))}</span><button class="btn" id="next" title="Next week">›</button><button class="btn" id="thisWk">This week</button>
-      <span style="flex:1"></span><button class="btn blue" id="offBtn">Request time off</button>
+      <span style="flex:1"></span><button class="btn blue" id="offBtn">Request time off</button><button class="btn" id="olBtn" title="See your shifts and installs in Outlook">Add to Outlook</button>
       ${BOSS ? '<button class="btn" id="copyBtn">Copy last week</button><button class="btn" id="presetBtn">Shift times</button><button class="btn go" id="pubBtn">Notify staff</button>' : ''}</div>
     <div class="card gridwrap"><table class="sc"><tr><th class="nm">${esc(STORE)}</th>${D.map(d => `<th class="${d === t ? 'today' : ''}${BOSS ? ' can' : ''}" data-dn="${d}">${esc(dayLbl(d))}${NOTES[d] ? `<div class="dn">${esc(NOTES[d])}</div>` : BOSS ? '<div class="dn add">+ note</div>' : ''}</th>`).join('')}</tr>
       ${S.map(e => `<tr class="${e === ME.email ? 'me' : ''}"><td class="nm">${esc(nameOf(e))}<span class="role">${esc(role(e))}</span></td>${D.map(d => cell(e, d)).join('')}</tr>`).join('') || `<tr><td colspan="8" class="muted">Nobody has ${esc(STORE)} as their store in User Roles yet.</td></tr>`}
@@ -315,6 +315,7 @@ document.addEventListener('click', e => {
   if (t.closest('#next')) { WEEK = addD(WEEK, 7); return go(); }
   if (t.closest('#thisWk')) { WEEK = monday(today()); return go(); }
   if (t.closest('#offBtn')) return offDialog();
+  if (t.closest('#olBtn')) return window.ASBCOutlook && ASBCOutlook.open();
   if (t.closest('#copyBtn')) return copyLastWeek();
   if (t.closest('#presetBtn')) return presetDialog();
   if (t.closest('#pubBtn')) return publish();
@@ -351,6 +352,7 @@ firebase.auth().onAuthStateChanged(async u => {
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 </script>
+<script src="./outlook-feed.js" defer></script>
 <script src="./sidebar.js" defer></script>
 </body>
 </html>
