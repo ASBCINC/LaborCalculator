@@ -6,12 +6,13 @@
   const DEFS = {
     admin:     { label: 'Admin',          pages: ['calendar', 'calculator', 'recaps', 'pipeline', 'expenses', 'leaderboard', 'quotes', 'users', 'storecal', 'design', 'knowledge', 'laborreview'], quotes: 'all',  recaps: 'all' },
     management:{ label: 'Management',     pages: ['calendar', 'calculator', 'recaps', 'pipeline', 'expenses', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'], quotes: 'all',  recaps: 'all-view' },  // v9.5.0 non-store managers: see everything read-only, no User Roles
-    director:  { label: 'Sales Director', pages: ['calendar', 'calculator', 'pipeline', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'],                    quotes: 'all',  recaps: 'none' },
+    director:  { label: 'Store Director', pages: ['calendar', 'calculator', 'pipeline', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'],                    quotes: 'all',  recaps: 'none' },
+    assistant: { label: 'Assistant Store Director', pages: ['calendar', 'calculator', 'pipeline', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'],          quotes: 'all',  recaps: 'none' },  // v11.25.0 same rights as Store Director
     manager:   { label: 'Sales Manager',  pages: ['calendar', 'calculator', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'],                                quotes: 'own',  recaps: 'none' },
     lead:      { label: 'Team Lead',      pages: ['calendar', 'calculator', 'recaps', 'quotes', 'storecal', 'design', 'knowledge'],                                     quotes: 'all',  recaps: 'assigned' },
     installer: { label: 'Installer',      pages: ['calendar', 'recaps', 'storecal', 'design', 'knowledge'],                                                             quotes: 'none', recaps: 'assigned' }
   };
-  const ORDER = ['admin', 'management', 'director', 'manager', 'lead', 'installer'];
+  const ORDER = ['admin', 'management', 'director', 'assistant', 'manager', 'lead', 'installer'];
   const PAGES = {
     calendar:    { label: 'Install Calendar',   href: './calendar.html' },
     calculator:  { label: 'Labor Calculator',   href: './index.html?calc=1' },
@@ -27,7 +28,7 @@
     laborreview: { label: 'Labor Review',       href: './labor-review.html' }
   };
   // The fields older code reads (role: admin | rep | tech, allQuotes) for each role.
-  const LEGACY = { admin: { role: 'admin', allQuotes: true }, management: { role: 'rep', allQuotes: true }, director: { role: 'rep', allQuotes: true }, manager: { role: 'rep', allQuotes: false },
+  const LEGACY = { admin: { role: 'admin', allQuotes: true }, management: { role: 'rep', allQuotes: true }, director: { role: 'rep', allQuotes: true }, assistant: { role: 'rep', allQuotes: true }, manager: { role: 'rep', allQuotes: false },
                    lead: { role: 'tech', allQuotes: true }, installer: { role: 'tech', allQuotes: false } };
   const OWNER = 'a.ward@asbc.us';
   function accessOf(p, email) {
@@ -38,6 +39,7 @@
     if (p.role === 'tech') return p.allQuotes ? 'lead' : 'installer';
     return p.allQuotes ? 'director' : 'manager';
   }
+  const isDirector = a => a === 'director' || a === 'assistant';  // v11.25.0 Store Director or Assistant Store Director
   const can = (access, page) => !!(DEFS[access] && DEFS[access].pages.includes(page));
   function deny(page, el) {
     const box = el || document.body;
@@ -46,7 +48,7 @@
       <div style="margin-top:8px;font-size:14px">Ask Anthony if you need access.</div>
       <a href="./home.html" style="display:inline-block;margin-top:16px;padding:10px 16px;border-radius:10px;background:#1F6FD1;color:#FFFFFF;font-weight:700;text-decoration:none">Back to Home</a></div>`;
   }
-  window.ASBCRoles = { DEFS, ORDER, PAGES, LEGACY, OWNER, accessOf, can, deny };
+  window.ASBCRoles = { DEFS, ORDER, PAGES, LEGACY, OWNER, accessOf, can, deny, isDirector };
   // v8.33.0 install teams by the assigned techs' first names: SF Team = Joseph, Eugene (orange); LA Team = Ivan, Mina (blue)
   const TEAMS = { SF: ['joseph', 'eugene'], LA: ['ivan', 'mina'] };
   function ofNames(names) { const f = (names || []).map(n => String(n || '').trim().split(/[\s@.]+/)[0].toLowerCase());

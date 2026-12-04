@@ -112,7 +112,7 @@ async function render() {
   const admin = ME.role === 'admin';
   const reps = B.ranked(await totalsFor(period), USERS);
   // everyone on the approved list shows up, even with 0
-  Object.entries(USERS).forEach(([e, u]) => { if (['manager', 'director'].includes(ASBCRoles.accessOf(u, e)) && B.storeOf(u.name, USERS) !== 'none' && !reps.find(r => r.name === u.name)) reps.push({ name: u.name, quotes: 0, total: 0, jobs: 0, accPts: 0, score: 0, variance: null, store: B.storeOf(u.name, USERS) }); });
+  Object.entries(USERS).forEach(([e, u]) => { if (['manager', 'director', 'assistant'].includes(ASBCRoles.accessOf(u, e)) && B.storeOf(u.name, USERS) !== 'none' && !reps.find(r => r.name === u.name)) reps.push({ name: u.name, quotes: 0, total: 0, jobs: 0, accPts: 0, score: 0, variance: null, store: B.storeOf(u.name, USERS) }); });
   reps.forEach(r => r.cov = coverage(r.name));
   // personal card
   const meRow = reps.find(r => r.name === ME.name); const meIdx = reps.findIndex(r => r.name === ME.name);

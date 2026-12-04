@@ -356,7 +356,7 @@ firebase.auth().onAuthStateChanged(async u => {
     ALLEV = (ev.exists && ev.data().events) || [];
     EVENTS = ((ev.exists && ev.data().events) || []).filter(e => !e.job || !jobIds.has(e.job)); } catch (e) {}  // v11.22.0 everyone sees every crew's installs (installers' own jobs come from their quotes, the rest from the D-Tools calendar)
   try { CONF = window.asbcConflicts ? asbcConflicts(ALLEV.filter(e => e.date >= ymd(new Date())), USERS) : []; } catch (e) { CONF = []; }  // v9.3.0
-  if (['admin', 'management', 'director'].includes(ME.access)) try { const pd = await db.collection('pipeline').doc('data').get(); PIPE = pd.exists ? (JSON.parse(pd.data().json || '{}').projects || {}) : {}; Object.values(PIPE).forEach(p => { if (p.url) PURL[pfold(p.name)] = p.url; }); } catch (e) {}  // v10.3.0
+  if (['admin', 'management', 'director', 'assistant'].includes(ME.access)) try { const pd = await db.collection('pipeline').doc('data').get(); PIPE = pd.exists ? (JSON.parse(pd.data().json || '{}').projects || {}) : {}; Object.values(PIPE).forEach(p => { if (p.url) PURL[pfold(p.name)] = p.url; }); } catch (e) {}  // v10.3.0
   if (ME.access === 'admin') { document.getElementById('syncBtn').style.display = ''; if (location.hash.startsWith('#dtsync=')) setTimeout(importFromHash, 50); }
   render();
   if (ME.access === 'admin' && window.asbcRamp) asbcRamp.sync().then(r => console.log('ramp sync', r)).catch(e => console.warn('ramp sync', e.message));  // v9.6.0 hourly at most

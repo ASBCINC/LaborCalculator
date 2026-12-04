@@ -79,7 +79,7 @@ table.sc tr.me td.nm { color:var(--blue); }
   <div id="app"><div class="muted">Loading…</div></div>
 </div>
 <script>
-// v11.23.0 Store Sales Calendar (Anthony, Dec 4 2026). Everyone views; the store's Sales Director (and admins) schedule;
+// v11.23.0 Store Sales Calendar (Anthony, Dec 4 2026). Everyone views; the store's Store Director / Assistant Store Director (and admins) schedule;
 // sales staff ask for days off (director approves) and swap or hand over shifts with a coworker (done when the coworker
 // accepts). Teams messages go through the relay (/notify kind shift / shiftWeek), built there from Firestore.
 // Data: shifts/{id} {store, week (Monday), date, email, start, end, note, updatedBy, updatedAt, swapRef?}
@@ -107,20 +107,20 @@ const hrs = s => { const [a, b] = [s.start, s.end].map(t => { const [h, m] = (t 
 const nameOf = e => (USERS[e] || {}).name || e;
 const first = e => nameOf(e).split(' ')[0];
 const app = () => document.getElementById('app');
-const isBoss = store => ME.access === 'admin' || (ME.access === 'director' && ME.store === store);
+const isBoss = store => ME.access === 'admin' || (ASBCRoles.isDirector(ME.access) && ME.store === store);
 async function notify(body) {
   try { const t = await firebase.auth().currentUser.getIdToken();
     const r = await fetch(RELAY + '/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) });
     return r.status; } catch (e) { return 0; }
 }
 function staff() {  // the store's sales staff, plus anyone with a shift here this week (cover)
-  const base = Object.entries(USERS).filter(([e, u]) => u && u.store === STORE && ['manager', 'director'].includes(ASBCRoles.accessOf(u, e))).map(([e]) => e);
+  const base = Object.entries(USERS).filter(([e, u]) => u && u.store === STORE && ['manager', 'director', 'assistant'].includes(ASBCRoles.accessOf(u, e))).map(([e]) => e);
   const extra = SHIFTS.map(s => s.email).filter(e => !base.includes(e));
-  const rank = e => ASBCRoles.accessOf(USERS[e], e) === 'director' ? 0 : 1;
+  const rank = e => ({ director: 0, assistant: 1 })[ASBCRoles.accessOf(USERS[e], e)] ?? 2;
   return [...new Set(base.concat(extra))].sort((a, b) => rank(a) - rank(b) || nameOf(a).localeCompare(nameOf(b)));
 }
 const offLbl = r => r.type === 'sick' ? 'Sick' : r.type === 'vacation' ? 'Vacation' : 'Day off';
-const approverLbl = () => ME.store && ME.access !== 'director' ? 'your ' + ME.store + ' director' : 'an admin';
+const approverLbl = () => !ME.store || ME.access === 'director' ? 'an admin' : 'your ' + ME.store + ' Store Director';
 function offOn(e, d) { return REQS.find(r => r.kind === 'off' && r.from === e && (r.dates || []).includes(d) && ['approved', 'pending'].includes(r.status)); }
 async function load() {
   const [sh, rq, mine, set] = await Promise.all([
@@ -148,7 +148,7 @@ function render() {
     return `<td class="day${BOSS ? ' can' : ''}" data-e="${esc(e)}" data-d="${d}">${mine.map(s => `<span class="sh${e === ME.email ? ' mine' : ''}" data-s="${esc(s.id)}">${esc(win(s))}${s.note ? `<small>${esc(s.note)}</small>` : ''}</span>`).join('')}${off ? `<span class="off${off.status === 'pending' ? ' req' : ''}${off.type === 'sick' ? '' : ' vac'}">${esc(offLbl(off))}${off.status === 'pending' ? ' requested' : ''}</span>` : ''}</td>`;
   };
   const count = d => { const xs = SHIFTS.filter(s => s.date === d); return xs.length ? `${new Set(xs.map(s => s.email)).size} on · ${Math.round(xs.reduce((a, s) => a + hrs(s), 0) * 10) / 10} h` : '—'; };
-  const role = e => ASBCRoles.accessOf(USERS[e], e) === 'director' ? 'Sales Director' : (USERS[e] || {}).store !== STORE ? 'Covering from ' + ((USERS[e] || {}).store || '—') : 'Sales';
+  const role = e => ({ director: 'Store Director', assistant: 'Assistant Store Director' })[ASBCRoles.accessOf(USERS[e], e)] || ((USERS[e] || {}).store !== STORE ? 'Covering from ' + ((USERS[e] || {}).store || '—') : 'Sales');
   app().innerHTML = `<div class="bar"><select id="store">${STORES.map(s => `<option ${s === STORE ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
       <button class="btn" id="prev" title="Previous week">‹</button><span class="wk">Week of ${esc(dayLbl(WEEK, { weekday: undefined }))}</span><button class="btn" id="next" title="Next week">›</button><button class="btn" id="thisWk">This week</button>
       <span style="flex:1"></span><button class="btn blue" id="offBtn">Request time off</button>
@@ -162,7 +162,7 @@ function render() {
 function requestsHtml() {
   const R = REQS.concat(MYREQS.filter(m => !REQS.some(r => r.id === m.id)));
   const toMe = R.filter(r => r.kind === 'swap' && r.to === ME.email && r.status === 'pending');
-  const boss = BOSS || ME.access === 'admin' ? REQS.filter(r => r.kind === 'off' && r.status === 'pending' && (ME.access === 'admin' ? (r.store === STORE || !r.store || ASBCRoles.accessOf(USERS[r.from], r.from) === 'director') : r.from !== ME.email)) : [];
+  const boss = BOSS || ME.access === 'admin' ? REQS.filter(r => r.kind === 'off' && r.status === 'pending' && (ME.access === 'admin' ? (r.store === STORE || !r.store || ASBCRoles.accessOf(USERS[r.from], r.from) === 'director') : r.from !== ME.email && ASBCRoles.accessOf(USERS[r.from], r.from) !== 'director')) : [];
   const mine = R.filter(r => r.from === ME.email).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 15);
   const other = BOSS ? REQS.filter(r => r.store === STORE && r.from !== ME.email && !(r.kind === 'off' && r.status === 'pending')).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 15) : [];
   const desc = r => r.kind === 'off' ? `${esc(first(r.from))}: ${esc(offLbl(r).toLowerCase())} time off ${esc((r.dates || []).map(d => dayLbl(d)).join(', '))}${r.store ? '' : ' (no store)'}` : `${esc(first(r.from))} → ${esc(first(r.to))}: shift ${esc(dayLbl(r.date))}${r.timeA ? ' (' + esc(r.timeA) + ')' : ''}${r.dateB ? ' for ' + esc(first(r.to)) + "'s " + esc(dayLbl(r.dateB)) : ' (cover)'}`;

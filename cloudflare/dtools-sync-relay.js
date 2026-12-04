@@ -145,7 +145,7 @@ async function recap(request, env) {
     if (work(to) && !admins.includes(to) && to !== repEmail) sent.store = await postTeams(env, to, card); else sent.store = to ? 'skipped (same person)' : 'no store manager for ' + (store || 'unknown store');
     // v10.9.7 also the store director(s) for that store (User Roles: access "director" + store)
     let cd = {}; try { cd = (await getDoc('config/settings', token)).completionDirectors || {}; } catch (e) {}  // extra store -> director(s), e.g. Costa Mesa -> Troy Ikeda
-    const dirs = [...new Set(Object.keys(users).filter(e => (users[e] || {}).access === 'director' && (users[e] || {}).store === store)
+    const dirs = [...new Set(Object.keys(users).filter(e => ['director', 'assistant'].includes((users[e] || {}).access) && (users[e] || {}).store === store)
       .concat([].concat(cd[store] || [])).map(e => String(e).trim().toLowerCase()))].filter(work);
     for (const d of dirs) sent['director ' + d.split('@')[0]] = (admins.includes(d) || d === repEmail || d === to) ? 'skipped (already sent)' : await postTeams(env, d, card);
     if (!dirs.length) sent.director = 'no director for ' + (store || 'unknown store'); }
@@ -180,12 +180,12 @@ async function notifyShift(token, b, env, json) {
   if (!users[caller] && !isAdmin) return json({ error: 'not approved' }, 403);
   const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
   const nm = e => (users[e] || {}).name || e;
-  const dirs = store => Object.keys(users).filter(e => (users[e] || {}).access === 'director' && (users[e] || {}).store === store);
+  const dirs = store => Object.keys(users).filter(e => ['director', 'assistant'].includes((users[e] || {}).access) && (users[e] || {}).store === store);
   const day = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; } };
   let to = [], title = '', lines = [], url = STORE_URL;
   if (b.kind === 'shiftWeek') {
     const store = String(b.store || ''), week = String(b.week || '');
-    if (!isAdmin && !(me.access === 'director' && me.store === store)) return json({ error: 'store director only' }, 403);
+    if (!isAdmin && !(['director', 'assistant'].includes(me.access) && me.store === store)) return json({ error: 'store director only' }, 403);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return json({ error: 'bad week' }, 400);
     to = Object.keys(users).filter(e => (users[e] || {}).store === store && e !== caller);
     title = store + ' schedule is ready: week of ' + day(week);
@@ -204,8 +204,8 @@ async function notifyShift(token, b, env, json) {
       // v11.24.0 time off for everyone: Vacation or Sick. Goes to the requester's store director(s); no store, or a director's own request, goes to the admin(s).
       const tl = r.type === 'sick' ? 'Sick' : 'Vacation';
       const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
-      if (r.status === 'pending' && caller === r.from) { to = r.store ? dirs(r.store).filter(e => e !== r.from) : []; if (!to.length) to = admins; title = tl + ' time off request from ' + nm(r.from); lines = [nm(r.from) + (r.store ? ' (' + r.store + ')' : '') + ' asks for ' + tl.toLowerCase() + ' time off: ' + when + '.', r.note ? 'Note: ' + r.note : '', 'Open the store calendar to approve or deny it.']; url = STORE_URL + (r.store ? '?store=' + encodeURIComponent(r.store) : ''); }
-      else if (['approved', 'denied'].includes(r.status) && (isAdmin || (me.access === 'director' && r.store && me.store === r.store))) { to = [r.from]; title = tl + ' time off ' + r.status + ': ' + when; lines = [nm(caller) + ' ' + r.status + ' your ' + tl.toLowerCase() + ' time off request for ' + when + '.', r.reply ? 'Reply: ' + r.reply : '']; }
+      if (r.status === 'pending' && caller === r.from) { to = r.store && (users[r.from] || {}).access !== 'director' ? dirs(r.store).filter(e => e !== r.from) : []; if (!to.length) to = admins; title = tl + ' time off request from ' + nm(r.from); lines = [nm(r.from) + (r.store ? ' (' + r.store + ')' : '') + ' asks for ' + tl.toLowerCase() + ' time off: ' + when + '.', r.note ? 'Note: ' + r.note : '', 'Open the store calendar to approve or deny it.']; url = STORE_URL + (r.store ? '?store=' + encodeURIComponent(r.store) : ''); }
+      else if (['approved', 'denied'].includes(r.status) && (isAdmin || (['director', 'assistant'].includes(me.access) && r.store && me.store === r.store))) { to = [r.from]; title = tl + ' time off ' + r.status + ': ' + when; lines = [nm(caller) + ' ' + r.status + ' your ' + tl.toLowerCase() + ' time off request for ' + when + '.', r.reply ? 'Reply: ' + r.reply : '']; }
     }
     if (!to.length) return json({ error: 'nothing to send for this request' }, 400);
   }

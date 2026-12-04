@@ -123,10 +123,10 @@
             if (ask && !window.confirm('Sign out ' + (currentUserProfile ? currentUserProfile.name : '') + ' on this device?')) return;
             if (fbAuth) await fbAuth.signOut();
         }
-        // v8.33.0: the sales rep list follows User Roles (Admin, Sales Director, Sales Manager), so new reps appear without a code change
+        // v8.33.0: the sales rep list follows User Roles (Admin, Store Director, Assistant Store Director, Sales Manager), so new reps appear without a code change
         function syncRepOptions(users) {
             try { const sel = document.getElementById('salesManagerName'); const have = new Set(Array.from(sel.options).map(o => o.value));
-                Object.entries(users || {}).filter(([e, u]) => u && u.name && ['admin', 'director', 'manager'].includes(ASBCRoles.accessOf(u, e)) && !have.has(u.name)).map(([, u]) => u.name).sort()
+                Object.entries(users || {}).filter(([e, u]) => u && u.name && ['admin', 'director', 'assistant', 'manager'].includes(ASBCRoles.accessOf(u, e)) && !have.has(u.name)).map(([, u]) => u.name).sort()
                     .forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); } catch (e) {}
         }
         async function loadApprovedUsers() {

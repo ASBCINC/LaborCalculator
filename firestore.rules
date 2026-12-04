@@ -16,7 +16,7 @@ service cloud.firestore {
     function me() { return users()[em()]; }
     function installer() { return !isOwner() && me().get('role', 'rep') == 'tech' && me().get('allQuotes', false) != true; }
     function management() { return approved() && !isOwner() && me().get('access', '') == 'management'; }  // v9.5.0
-    function director() { return approved() && !isOwner() && (me().get('access', '') == 'director' || (me().get('access', '') == '' && me().get('role', 'rep') == 'rep' && me().get('allQuotes', false) == true)); }
+    function director() { return approved() && !isOwner() && (me().get('access', '') in ['director', 'assistant'] || (me().get('access', '') == '' && me().get('role', 'rep') == 'rep' && me().get('allQuotes', false) == true)); }
 
     // Approved users list: an approved person can read it (the app needs names and roles); only admins change it.
     match /config/users {
@@ -28,7 +28,7 @@ service cloud.firestore {
       allow read: if approved();
       allow write: if admin();
     }
-    // v11.23.0 Store Sales Calendar (store-calendar.html). Everyone approved reads. Admins and the store's Sales Director
+    // v11.23.0 Store Sales Calendar (store-calendar.html). Everyone approved reads. Admins and the store's Store Director / Assistant Store Director
     // write shifts and store settings. A shift swap is applied by the coworker who accepts it, in the same batch that marks
     // the request accepted (getAfter), and may only hand each of the two shifts to the other person.
     function myStore() { return me().get('store', ''); }
@@ -54,7 +54,7 @@ service cloud.firestore {
       allow update: if approved() && (
           (resource.data.from == em() && request.resource.data.status == 'cancelled')
        || (resource.data.kind == 'swap' && resource.data.to == em() && resource.data.status == 'pending' && request.resource.data.status in ['accepted', 'declined'])
-       || (storeBoss(resource.data.store) && (admin() || resource.data.from != em())));  // v11.24.0 directors can't approve their own time off
+       || (storeBoss(resource.data.store) && (admin() || (resource.data.from != em() && users().get(resource.data.from, {}).get('access', '') != 'director'))));  // v11.25.0 nobody approves their own time off; a Store Director's goes to an admin
     }
     match /storeSettings/{store} {
       allow read: if approved();

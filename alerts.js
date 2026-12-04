@@ -53,7 +53,7 @@
       cards.push({ label: 'Your upcoming installs', value: String(upcoming(me).length), sub: 'next 7 days', href: './calendar.html' });
       return { alerts, cards };
     }
-    if (ctx.access === 'management' || ctx.access === 'director') {
+    if (ctx.access === 'management' || ctx.access === 'director' || ctx.access === 'assistant') {
       const sj = jobs.filter(inStore), recent = q => (q.job || {}).submittedAt && Date.now() - Date.parse(q.job.submittedAt) < 30 * 864e5;
       add('high', '{n} completed job(s) with client concerns' + (ctx.store && ctx.store !== 'none' ? ' at ' + ctx.store : ''), sj.filter(q => recent(q) && (q.signoff || {}).concerns), './jobs.html', jobHref);
       add('medium', '{n} job(s) ran more than 25% over the quoted time (last 30 days)', sj.filter(q => recent(q) && q.actuals && q.actuals.totalEstHours > 0 && q.actuals.totalActualHours > 1.25 * q.actuals.totalEstHours), './jobs.html', jobHref);

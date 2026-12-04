@@ -497,3 +497,8 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - "Request time off" on the Store Calendar for every role, type Vacation or Sick (`type` on shiftRequests kind 'off'; sick can go back 14 days).
 - Approver: the requester's store director(s); requests with no store (installers, office) or from a director go to the admin(s). Rules: directors can't approve their own; storeBoss('') = admin only.
 - Teams: request → approver(s), approve/deny → requester (relay notifyShift).
+
+## v11.25.0 Store Director roles (Dec 4, 2026)
+- "Sales Director" renamed "Store Director" (access key stays `director`). New `assistant` = Assistant Store Director, same pages/rights as director.
+- Checks updated: roles.js (ASBCRoles.isDirector), firestore.rules director(), relay dirs()/shiftWeek, alerts.js, calendar.html, health.js, leaderboard.html, src/calculator/06-auth.js, store-calendar.html.
+- Time off: an Assistant's request goes to the Store Director; a Store Director's goes to the admin(s). Nobody approves their own (rules).
