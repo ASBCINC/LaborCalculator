@@ -40,7 +40,9 @@ table.sc th.today { color:var(--blue); }
 table.sc td.nm, table.sc th.nm { position:sticky; left:0; background:#FFFFFF; z-index:1; width:160px; font-weight:700; overflow-wrap:anywhere; }
 table.sc th.nm { background:#F8FAFC; }
 table.sc td.day { height:96px; overflow:hidden; }
-table.sc td.day.can { cursor:pointer; } table.sc td.day.can:hover { background:#F2F7FE; }
+table.sc td.day.can { cursor:pointer; }
+.paste { position:sticky; top:8px; z-index:5; display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; background:#E3F5EC; border:1px solid #9BD3B4; color:#14532D; border-radius:12px; padding:8px 12px; margin-bottom:10px; font-size:14px; }
+.pasting table.sc td.day.can { cursor:copy; } .pasting table.sc td.day.can:hover { background:#E3F5EC; } table.sc td.day.can:hover { background:#F2F7FE; }
 table.sc tr.me td.nm { color:var(--blue); }
 .sh { display:block; background:#E8F1FC; color:#16529C; border-radius:7px; padding:4px 6px; margin-bottom:4px; font-weight:700; font-size:12px; cursor:pointer; }
 .sh.mine { background:#1F6FD1; color:#FFFFFF; }
@@ -97,6 +99,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev';
 const STORES = ['San Francisco', 'Palo Alto', 'West Hollywood', 'Costa Mesa'];
 const DEF_PRESETS = [{ name: 'Open', start: '10:00', end: '18:00' }, { name: 'Mid', start: '11:00', end: '19:00' }, { name: 'Close', start: '12:00', end: '20:00' }];
+let CLIP = null;  // v11.29.0 copied shift {start, end, note}: tap days to paste it
 let NOTES = {};  // v11.26.0 store day notes {date: text} in storeSettings/{store}.notes
 let ME = null, USERS = {}, STORE = '', WEEK = '', SHIFTS = [], REQS = [], MYREQS = [], PRESETS = DEF_PRESETS, BOSS = false;
 const pad = n => String(n).padStart(2, '0');
@@ -162,7 +165,8 @@ function render() {
       <button class="btn" id="prev" title="Previous week">‹</button><span class="wk">Week of ${esc(dayLbl(WEEK, { weekday: undefined }))}</span><button class="btn" id="next" title="Next week">›</button><button class="btn" id="thisWk">This week</button>
       <span style="flex:1"></span><button class="btn blue" id="offBtn">Request time off</button><button class="btn" id="olBtn" title="See your shifts and installs in Outlook">Add to Outlook</button>
       ${BOSS ? '<button class="btn" id="copyBtn">Copy last week</button><button class="btn" id="presetBtn">Shift times</button><button class="btn go" id="pubBtn">Notify staff</button>' : ''}</div>
-    <div class="card gridwrap"><table class="sc"><tr><th class="nm">${esc(STORE)}</th>${D.map(d => `<th class="${d === t ? 'today' : ''}${BOSS ? ' can' : ''}" data-dn="${d}">${esc(dayLbl(d))}${NOTES[d] ? `<div class="dn">${esc(NOTES[d])}</div>` : BOSS ? '<div class="dn add">+ note</div>' : ''}</th>`).join('')}</tr>
+    ${CLIP && BOSS ? `<div class="paste"><span>Pasting <b>${esc(win(CLIP))}</b>${CLIP.note ? ' · ' + esc(CLIP.note.slice(0, 40)) : ''}: tap any day on anyone's row to add it. Tap again to undo.</span><button class="btn go" id="pasteDone">Done</button></div>` : ''}
+    <div class="card gridwrap${CLIP && BOSS ? ' pasting' : ''}"><table class="sc"><tr><th class="nm">${esc(STORE)}</th>${D.map(d => `<th class="${d === t ? 'today' : ''}${BOSS ? ' can' : ''}" data-dn="${d}">${esc(dayLbl(d))}${NOTES[d] ? `<div class="dn">${esc(NOTES[d])}</div>` : BOSS ? '<div class="dn add">+ note</div>' : ''}</th>`).join('')}</tr>
       ${S.map(e => `<tr class="${e === ME.email ? 'me' : ''}"><td class="nm">${esc(nameOf(e))}<span class="role">${esc(role(e))}</span></td>${D.map(d => cell(e, d)).join('')}</tr>`).join('') || `<tr><td colspan="8" class="muted">Nobody has ${esc(STORE)} as their store in User Roles yet.</td></tr>`}
       <tr class="cnt"><td class="nm">On the floor</td>${D.map(d => `<td>${count(d)}</td>`).join('')}</tr></table>
       <div class="muted" style="margin-top:8px">${BOSS ? 'Tap a day to add a shift; tap a shift to change or remove it.' : 'Tap one of your shifts (dark blue) to swap it or hand it to a coworker.'}${!SHIFTS.length ? ' No shifts scheduled this week yet.' : ''}</div></div>
@@ -187,13 +191,22 @@ function requestsHtml() {
 // ---------- dialogs ----------
 function modal(html) { document.querySelectorAll('.bg').forEach(x => x.remove()); const bg = document.createElement('div'); bg.className = 'bg'; bg.innerHTML = `<div class="md">${html}</div>`;
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); }); document.body.appendChild(bg); return bg; }
+async function pasteShift(email, date) {  // v11.29.0 quick fill: add the copied shift; tapping the same day again removes it
+  const same = SHIFTS.find(x => x.email === email && x.date === date && x.start === CLIP.start && x.end === CLIP.end);
+  try {
+    if (same) { SHIFTS = SHIFTS.filter(x => x !== same); render(); await db.collection('shifts').doc(same.id).delete(); return; }
+    const ref = db.collection('shifts').doc(), data = { store: STORE, week: monday(date), date, email, start: CLIP.start, end: CLIP.end, note: CLIP.note || '', updatedBy: ME.email, updatedAt: new Date().toISOString() };
+    SHIFTS.push({ id: ref.id, ...data }); render(); await ref.set(data);
+  } catch (e) { alert('Could not paste: ' + (e.code || e.message)); load(); }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && CLIP && !document.querySelector('.bg')) { CLIP = null; render(); } });
 function shiftDialog(email, date, s) {
   const p0 = PRESETS[0] || { start: '10:00', end: '18:00' };
   const bg = modal(`<h3>${s ? 'Change shift' : 'Add shift'}: ${esc(nameOf(email))}</h3><div class="muted">${esc(dayLbl(date))} · ${esc(STORE)}</div>
     <div class="pre">${PRESETS.map((p, i) => `<button class="btn" data-pre="${i}">${esc(p.name)} ${esc(t12(p.start))}–${esc(t12(p.end))}</button>`).join('')}</div>
     <div class="row"><label>Start<input type="time" id="sS" value="${esc(s ? s.start : p0.start)}"></label><label>End<input type="time" id="sE" value="${esc(s ? s.end : p0.end)}"></label></div>
     <label>Note (optional)<textarea id="sN" rows="4" maxlength="500" placeholder="e.g. opening, training, client appointment at 2">${esc(s ? s.note || '' : '')}</textarea></label><div class="msg" id="sM"></div>
-    <div class="end">${s ? '<button class="btn red" id="sDel">Remove shift</button>' : ''}<button class="btn" data-x>Cancel</button><button class="btn go" id="sSave">Save</button></div>`);
+    <div class="end">${s ? '<button class="btn red" id="sDel">Remove shift</button><button class="btn blue" id="sCopy" title="Copy this shift, then tap other days or people to paste it">Copy shift</button>' : ''}<button class="btn" data-x>Cancel</button><button class="btn go" id="sSave">Save</button></div>`);
   bg.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.pre]; bg.querySelector('#sS').value = p.start; bg.querySelector('#sE').value = p.end; });
   bg.querySelector('#sSave').onclick = async () => {
     const start = bg.querySelector('#sS').value, end = bg.querySelector('#sE').value, note = bg.querySelector('#sN').value.trim().slice(0, 500);
@@ -201,6 +214,9 @@ function shiftDialog(email, date, s) {
     const data = { store: STORE, week: monday(date), date, email, start, end, note, updatedBy: ME.email, updatedAt: new Date().toISOString() };
     try { if (s) await db.collection('shifts').doc(s.id).set(data); else await db.collection('shifts').add(data); bg.remove(); load(); } catch (e) { bg.querySelector('#sM').textContent = 'Could not save: ' + (e.code || e.message); }
   };
+  if (s) bg.querySelector('#sCopy').onclick = () => { const start = bg.querySelector('#sS').value, end = bg.querySelector('#sE').value;
+    if (!start || !end || end <= start) return bg.querySelector('#sM').textContent = 'End must be after start.';
+    CLIP = { start, end, note: bg.querySelector('#sN').value.trim().slice(0, 500) }; bg.remove(); render(); };
   if (s) bg.querySelector('#sDel').onclick = async () => { if (!confirm('Remove this shift?')) return; try { await db.collection('shifts').doc(s.id).delete(); bg.remove(); load(); } catch (e) { bg.querySelector('#sM').textContent = 'Could not remove: ' + (e.code || e.message); } };
 }
 async function swapDialog(s) {
@@ -311,6 +327,8 @@ document.addEventListener('click', e => {
   const t = e.target, by = a => { const x = t.closest('[' + a + ']'); return x ? x.getAttribute(a) : null; };
   const find = id => REQS.concat(MYREQS).find(r => r.id === id);
   if (t.closest('.bg')) return;
+  if (t.closest('#pasteDone')) { CLIP = null; return render(); }
+  const ptd = CLIP && BOSS && t.closest('td.day.can'); if (ptd) return pasteShift(ptd.dataset.e, ptd.dataset.d);
   if (t.closest('#prev')) { WEEK = addD(WEEK, -7); return go(); }
   if (t.closest('#next')) { WEEK = addD(WEEK, 7); return go(); }
   if (t.closest('#thisWk')) { WEEK = monday(today()); return go(); }

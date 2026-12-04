@@ -520,3 +520,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.28.1 (Dec 4, 2026)
 - Store Calendar grid: table-layout fixed (name column 160px, equal day columns), day cells 96px tall, notes show up to 4 lines before "…" (tap for full text).
+
+## v11.29.0 Copy / paste shifts (Dec 4, 2026)
+- Shift dialog "Copy shift" (directors/assistants/admins) puts {start,end,note} in CLIP; a green "Pasting" bar shows and tapping any day cell adds that shift (tap again = undo, same times). Done or Esc ends. Works across weeks and people; writes immediately.
