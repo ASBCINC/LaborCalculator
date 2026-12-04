@@ -492,3 +492,8 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - Swaps finish when the coworker accepts (batch moves shift emails; rules `swapOk` checks the accepted request via getAfter).
 - Day off: director approves (removes the rep's shifts on those dates) or denies with a reason.
 - Teams alerts: relay /notify kinds `shift` (by request id) and `shiftWeek` (Notify staff button).
+
+## v11.24.0 Time off for everyone (Dec 4, 2026)
+- "Request time off" on the Store Calendar for every role, type Vacation or Sick (`type` on shiftRequests kind 'off'; sick can go back 14 days).
+- Approver: the requester's store director(s); requests with no store (installers, office) or from a director go to the admin(s). Rules: directors can't approve their own; storeBoss('') = admin only.
+- Teams: request → approver(s), approve/deny → requester (relay notifyShift).

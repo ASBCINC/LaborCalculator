@@ -201,8 +201,11 @@ async function notifyShift(token, b, env, json) {
       else if (r.status === 'accepted' && caller === r.to) { to = [r.from].concat(dirs(r.store)); title = 'Shift swap done: ' + nm(r.from) + ' ↔ ' + nm(r.to); lines = [nm(r.to) + ' took ' + nm(r.from) + "'s shift on " + day(r.date) + (r.dateB ? ', and ' + nm(r.from) + ' took theirs on ' + day(r.dateB) : '') + '. The schedule is updated.']; }
       else if (r.status === 'declined' && caller === r.to) { to = [r.from]; title = 'Shift swap declined by ' + nm(r.to); lines = [nm(r.to) + " can't take your shift on " + day(r.date) + '.']; }
     } else if (r.kind === 'off') {
-      if (r.status === 'pending' && caller === r.from) { to = dirs(r.store); title = 'Day off request from ' + nm(r.from); lines = [nm(r.from) + ' (' + r.store + ') asks for ' + when + ' off.', r.note ? 'Note: ' + r.note : '']; }
-      else if (['approved', 'denied'].includes(r.status) && (isAdmin || (me.access === 'director' && me.store === r.store))) { to = [r.from]; title = 'Day off ' + r.status + ': ' + when; lines = [nm(caller) + ' ' + r.status + ' your request for ' + when + ' off.' + (r.reply ? ' ' + r.reply : '')]; }
+      // v11.24.0 time off for everyone: Vacation or Sick. Goes to the requester's store director(s); no store, or a director's own request, goes to the admin(s).
+      const tl = r.type === 'sick' ? 'Sick' : 'Vacation';
+      const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
+      if (r.status === 'pending' && caller === r.from) { to = r.store ? dirs(r.store).filter(e => e !== r.from) : []; if (!to.length) to = admins; title = tl + ' time off request from ' + nm(r.from); lines = [nm(r.from) + (r.store ? ' (' + r.store + ')' : '') + ' asks for ' + tl.toLowerCase() + ' time off: ' + when + '.', r.note ? 'Note: ' + r.note : '', 'Open the store calendar to approve or deny it.']; url = STORE_URL + (r.store ? '?store=' + encodeURIComponent(r.store) : ''); }
+      else if (['approved', 'denied'].includes(r.status) && (isAdmin || (me.access === 'director' && r.store && me.store === r.store))) { to = [r.from]; title = tl + ' time off ' + r.status + ': ' + when; lines = [nm(caller) + ' ' + r.status + ' your ' + tl.toLowerCase() + ' time off request for ' + when + '.', r.reply ? 'Reply: ' + r.reply : '']; }
     }
     if (!to.length) return json({ error: 'nothing to send for this request' }, 400);
   }
