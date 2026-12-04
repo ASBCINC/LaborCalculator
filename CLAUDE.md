@@ -509,3 +509,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 ## v11.26.0 Store Calendar notes (Dec 4, 2026)
 - Store day notes: directors/assistants tap a date header; saved in storeSettings/{store}.notes {date: text} (mergeFields so removals stick; keeps 60 days). Shown under the date for everyone.
 - Time-off notes show on the Vacation/Sick marker; pending swaps show "Swap pending with X" + note on the shift.
+
+## v11.27.0 Bigger notes (Dec 4, 2026)
+- Note boxes are textareas: day notes 1000 chars, shift/swap/time-off notes and deny reasons 500. Grid shows 2 lines; tapping a note (day header, shift, Vacation/Sick marker) opens the full text for everyone (viewDialog). Directors still get the edit dialog.

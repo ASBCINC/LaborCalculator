@@ -45,7 +45,9 @@ table.sc tr.me td.nm { color:var(--blue); }
 .sh { display:block; background:#E8F1FC; color:#16529C; border-radius:7px; padding:4px 6px; margin-bottom:4px; font-weight:700; font-size:12px; cursor:pointer; }
 .sh.mine { background:#1F6FD1; color:#FFFFFF; }
 .sh small { display:block; font-weight:500; opacity:.85; }
-.sh small.sw { font-style:italic; } .off small { display:block; font-weight:500; }
+.sh small.sw { font-style:italic; } .off small { display:block; font-weight:500; } .off[data-r] { cursor:pointer; }
+.sh small, .off small, .dn { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word; }
+th[data-dn] .dn:not(.add) { cursor:pointer; } .full { white-space:pre-wrap; word-break:break-word; font-size:15px; line-height:1.45; background:#F7F9FC; border:1px solid #E3E8EF; border-radius:10px; padding:10px 12px; max-height:55vh; overflow:auto; }
 .dn { margin-top:4px; font-size:11px; font-weight:600; color:#9A5B00; background:#FFF4E0; border-radius:6px; padding:2px 5px; white-space:normal; line-height:1.25; }
 .dn.add { background:none; color:var(--muted); font-weight:500; } th.can { cursor:pointer; }
 .off { display:block; background:#FDECEC; color:var(--bad); border-radius:7px; padding:4px 6px; margin-bottom:4px; font-weight:700; font-size:12px; }
@@ -152,7 +154,7 @@ function render() {
   const cell = (e, d) => {
     const mine = SHIFTS.filter(s => s.email === e && s.date === d).sort((a, b) => a.start.localeCompare(b.start));
     const off = offOn(e, d);
-    return `<td class="day${BOSS ? ' can' : ''}" data-e="${esc(e)}" data-d="${d}">${mine.map(s => `<span class="sh${e === ME.email ? ' mine' : ''}" data-s="${esc(s.id)}">${esc(win(s))}${s.note ? `<small>${esc(s.note)}</small>` : ''}${swapNote(s)}</span>`).join('')}${off ? `<span class="off${off.status === 'pending' ? ' pend' : ''}${off.type === 'sick' ? '' : ' vac'}">${esc(offLbl(off))}${off.status === 'pending' ? ' requested' : ''}${off.note ? `<small>${esc(off.note)}</small>` : ''}</span>` : ''}</td>`;
+    return `<td class="day${BOSS ? ' can' : ''}" data-e="${esc(e)}" data-d="${d}">${mine.map(s => `<span class="sh${e === ME.email ? ' mine' : ''}" data-s="${esc(s.id)}">${esc(win(s))}${s.note ? `<small>${esc(s.note)}</small>` : ''}${swapNote(s)}</span>`).join('')}${off ? `<span data-r="${esc(off.id)}" class="off${off.status === 'pending' ? ' pend' : ''}${off.type === 'sick' ? '' : ' vac'}">${esc(offLbl(off))}${off.status === 'pending' ? ' requested' : ''}${off.note ? `<small>${esc(off.note)}</small>` : ''}</span>` : ''}</td>`;
   };
   const count = d => { const xs = SHIFTS.filter(s => s.date === d); return xs.length ? `${new Set(xs.map(s => s.email)).size} on · ${Math.round(xs.reduce((a, s) => a + hrs(s), 0) * 10) / 10} h` : '—'; };
   const role = e => ({ director: 'Store Director', assistant: 'Assistant Store Director' })[ASBCRoles.accessOf(USERS[e], e)] || ((USERS[e] || {}).store !== STORE ? 'Covering from ' + ((USERS[e] || {}).store || '—') : 'Sales');
@@ -190,11 +192,11 @@ function shiftDialog(email, date, s) {
   const bg = modal(`<h3>${s ? 'Change shift' : 'Add shift'}: ${esc(nameOf(email))}</h3><div class="muted">${esc(dayLbl(date))} · ${esc(STORE)}</div>
     <div class="pre">${PRESETS.map((p, i) => `<button class="btn" data-pre="${i}">${esc(p.name)} ${esc(t12(p.start))}–${esc(t12(p.end))}</button>`).join('')}</div>
     <div class="row"><label>Start<input type="time" id="sS" value="${esc(s ? s.start : p0.start)}"></label><label>End<input type="time" id="sE" value="${esc(s ? s.end : p0.end)}"></label></div>
-    <label>Note (optional)<input id="sN" maxlength="60" value="${esc(s ? s.note || '' : '')}" placeholder="e.g. opening, training, event"></label><div class="msg" id="sM"></div>
+    <label>Note (optional)<textarea id="sN" rows="4" maxlength="500" placeholder="e.g. opening, training, client appointment at 2">${esc(s ? s.note || '' : '')}</textarea></label><div class="msg" id="sM"></div>
     <div class="end">${s ? '<button class="btn red" id="sDel">Remove shift</button>' : ''}<button class="btn" data-x>Cancel</button><button class="btn go" id="sSave">Save</button></div>`);
   bg.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.pre]; bg.querySelector('#sS').value = p.start; bg.querySelector('#sE').value = p.end; });
   bg.querySelector('#sSave').onclick = async () => {
-    const start = bg.querySelector('#sS').value, end = bg.querySelector('#sE').value, note = bg.querySelector('#sN').value.trim().slice(0, 60);
+    const start = bg.querySelector('#sS').value, end = bg.querySelector('#sE').value, note = bg.querySelector('#sN').value.trim().slice(0, 500);
     if (!start || !end || end <= start) return bg.querySelector('#sM').textContent = 'End must be after start.';
     const data = { store: STORE, week: monday(date), date, email, start, end, note, updatedBy: ME.email, updatedAt: new Date().toISOString() };
     try { if (s) await db.collection('shifts').doc(s.id).set(data); else await db.collection('shifts').add(data); bg.remove(); load(); } catch (e) { bg.querySelector('#sM').textContent = 'Could not save: ' + (e.code || e.message); }
@@ -209,14 +211,14 @@ async function swapDialog(s) {
   const bg = modal(`<h3>Swap or hand over your shift</h3><div class="muted">${esc(dayLbl(s.date))} · ${esc(win(s))} · ${esc(STORE)}</div>
     <label>Coworker<select id="wTo">${mates.map(e => `<option value="${esc(e)}">${esc(nameOf(e))}</option>`).join('')}</select></label>
     <label>In return, you take their shift (optional)<select id="wB"></select></label>
-    <label>Note (optional)<input id="wN" maxlength="120" placeholder="e.g. doctor's appointment"></label><div class="msg" id="wM"></div>
+    <label>Note (optional)<textarea id="wN" rows="3" maxlength="500" placeholder="e.g. doctor's appointment"></textarea></label><div class="msg" id="wM"></div>
     <div class="muted">They get a Teams message. The swap happens as soon as they accept; your director is told.</div>
     <div class="end"><button class="btn" data-x>Cancel</button><button class="btn go" id="wSend">Send request</button></div>`);
   const fillB = () => { const to = bg.querySelector('#wTo').value; bg.querySelector('#wB').innerHTML = '<option value="">Nothing (they cover my shift)</option>' + up.filter(x => x.email === to).map(x => `<option value="${esc(x.id)}">${esc(dayLbl(x.date))} · ${esc(win(x))}</option>`).join(''); };
   bg.querySelector('#wTo').onchange = fillB; fillB();
   bg.querySelector('#wSend').onclick = async () => {
     const to = bg.querySelector('#wTo').value, bId = bg.querySelector('#wB').value, b = up.find(x => x.id === bId);
-    const r = { kind: 'swap', store: STORE, from: ME.email, to, shiftA: s.id, date: s.date, timeA: win(s), status: 'pending', note: bg.querySelector('#wN').value.trim().slice(0, 120), at: new Date().toISOString() };
+    const r = { kind: 'swap', store: STORE, from: ME.email, to, shiftA: s.id, date: s.date, timeA: win(s), status: 'pending', note: bg.querySelector('#wN').value.trim().slice(0, 500), at: new Date().toISOString() };
     if (b) Object.assign(r, { shiftB: b.id, dateB: b.date, timeB: win(b) });
     try { const ref = await db.collection('shiftRequests').add(r); bg.remove(); const st = await notify({ kind: 'shift', req: ref.id }); if (st !== 200) alert('Request saved, but the Teams message did not send. Let ' + first(to) + ' know.'); load(); }
     catch (e) { bg.querySelector('#wM').textContent = 'Could not send: ' + (e.code || e.message); }
@@ -227,7 +229,7 @@ function offDialog() {
   const bg = modal(`<h3>Request time off</h3><div class="muted">${esc(ME.store || 'No store set')} · ${esc(approverLbl())} gets a Teams message to approve it, and you get one back with the answer.</div>
     <div class="pre"><button class="btn go" data-ty="vacation">Vacation</button><button class="btn" data-ty="sick">Sick</button></div>
     <div class="row"><label>From<input type="date" id="oA" value="${t}" min="${t}"></label><label>To<input type="date" id="oB" value="${t}" min="${t}"></label></div>
-    <label>Note (optional)<input id="oN" maxlength="120"></label><div class="msg" id="oM"></div>
+    <label>Note (optional)<textarea id="oN" rows="3" maxlength="500"></textarea></label><div class="msg" id="oM"></div>
     <div class="end"><button class="btn" data-x>Cancel</button><button class="btn go" id="oSend">Send request</button></div>`);
   let type = 'vacation';
   bg.querySelectorAll('[data-ty]').forEach(x => x.onclick = () => { type = x.dataset.ty; bg.querySelectorAll('[data-ty]').forEach(y => y.classList.toggle('go', y === x));
@@ -235,19 +237,22 @@ function offDialog() {
   bg.querySelector('#oSend').onclick = async () => {
     const a = bg.querySelector('#oA').value, b = bg.querySelector('#oB').value || a; if (!a || b < a) return bg.querySelector('#oM').textContent = 'Pick the dates.';
     const dates = []; for (let d = a; d <= b && dates.length < 31; d = addD(d, 1)) dates.push(d);
-    const r = { kind: 'off', type, store: ME.store || '', from: ME.email, dates, status: 'pending', note: bg.querySelector('#oN').value.trim().slice(0, 120), at: new Date().toISOString() };
+    const r = { kind: 'off', type, store: ME.store || '', from: ME.email, dates, status: 'pending', note: bg.querySelector('#oN').value.trim().slice(0, 500), at: new Date().toISOString() };
     try { const ref = await db.collection('shiftRequests').add(r); bg.remove(); const st = await notify({ kind: 'shift', req: ref.id }); if (st !== 200) alert('Request saved, but the Teams message did not send. Let ' + approverLbl() + ' know.'); load(); }
     catch (e) { bg.querySelector('#oM').textContent = 'Could not send: ' + (e.code || e.message); }
   };
 }
+function viewDialog(title, sub, text, extra) {  // v11.27.0 full note, readable by everyone
+  modal(`<h3>${esc(title)}</h3><div class="muted">${esc(sub)}</div><div class="full">${esc(text || 'No note.')}</div>${extra || ''}<div class="end"><button class="btn" data-x>Close</button></div>`);
+}
 function noteDialog(date) {  // v11.26.0 a note for the whole store that day (event, early close, delivery), shown under the date for everyone
   const bg = modal(`<h3>Store note: ${esc(dayLbl(date))}</h3><div class="muted">${esc(STORE)} · everyone sees it under the date.</div>
-    <label>Note<input id="nT" maxlength="80" value="${esc(NOTES[date] || '')}" placeholder="e.g. Client event 6pm, close at 4, inventory"></label><div class="msg" id="nM"></div>
+    <label>Note<textarea id="nT" rows="6" maxlength="1000" placeholder="e.g. Client event 6pm, close at 4, inventory, delivery window, who's covering">${esc(NOTES[date] || '')}</textarea></label><div class="msg" id="nM"></div>
     <div class="end">${NOTES[date] ? '<button class="btn red" id="nDel">Remove</button>' : ''}<button class="btn" data-x>Cancel</button><button class="btn go" id="nSave">Save</button></div>`);
   const save = async text => { const keep = {}; Object.entries(NOTES).forEach(([d, v]) => { if (d >= addD(today(), -60) && d !== date) keep[d] = v; }); if (text) keep[date] = text;
     try { await db.collection('storeSettings').doc(STORE).set({ notes: keep, updatedBy: ME.email, updatedAt: new Date().toISOString() }, { mergeFields: ['notes', 'updatedBy', 'updatedAt'] }); bg.remove(); load(); }
     catch (e) { bg.querySelector('#nM').textContent = 'Could not save: ' + (e.code || e.message); } };
-  bg.querySelector('#nSave').onclick = () => save(bg.querySelector('#nT').value.trim().slice(0, 80));
+  bg.querySelector('#nSave').onclick = () => save(bg.querySelector('#nT').value.trim().slice(0, 1000));
   if (NOTES[date]) bg.querySelector('#nDel').onclick = () => save('');
   setTimeout(() => bg.querySelector('#nT').focus(), 50);
 }
@@ -274,7 +279,7 @@ async function acceptSwap(r) {
 }
 async function decide(r, status) {
   const now = new Date().toISOString(), upd = { status, decidedAt: now, decidedBy: ME.email };
-  if (status === 'denied') { const why = prompt('Reason (optional, sent to ' + first(r.from) + '):', ''); if (why === null) return; upd.reply = why.slice(0, 120); }
+  if (status === 'denied') { const why = prompt('Reason (optional, sent to ' + first(r.from) + '):', ''); if (why === null) return; upd.reply = why.slice(0, 500); }
   if (status === 'approved') {
     const clash = !r.store ? [] : (await db.collection('shifts').where('store', '==', r.store).get()).docs.filter(d => d.data().email === r.from && (r.dates || []).includes(d.data().date));
     if (!confirm(`Approve ${first(r.from)}'s ${offLbl(r).toLowerCase()} time off (${(r.dates || []).map(d => dayLbl(d)).join(', ')})?${clash.length ? `\n\n${clash.length} of their shift(s) on those days will be removed.` : ''}`)) return;
@@ -319,9 +324,13 @@ document.addEventListener('click', e => {
   if ((id = by('data-appr'))) return decide(find(id), 'approved');
   if ((id = by('data-deny'))) return decide(find(id), 'denied');
   if ((id = by('data-cancel'))) { if (confirm('Cancel this request?')) decide(find(id), 'cancelled'); return; }
+  const offEl = t.closest('.off[data-r]');
+  if (offEl) { const r = find(offEl.dataset.r); if (r) return viewDialog(nameOf(r.from) + ': ' + offLbl(r) + (r.status === 'pending' ? ' requested' : ''), (r.dates || []).map(d => dayLbl(d)).join(', ') + ' · ' + r.status, r.note, r.reply ? `<div class="muted">Reply: ${esc(r.reply)}</div>` : ''); }
   const shEl = t.closest('.sh');
-  if (shEl) { const s = SHIFTS.find(x => x.id === shEl.dataset.s); if (!s) return; if (BOSS) return shiftDialog(s.email, s.date, s); if (s.email === ME.email) return swapDialog(s); return; }
-  const th = t.closest('th.can[data-dn]'); if (th && BOSS) return noteDialog(th.dataset.dn);
+  if (shEl) { const s = SHIFTS.find(x => x.id === shEl.dataset.s); if (!s) return; if (BOSS) return shiftDialog(s.email, s.date, s); if (s.email === ME.email && s.date >= today()) return swapDialog(s);
+    const sw = REQS.find(r => r.kind === 'swap' && r.status === 'pending' && (r.shiftA === s.id || r.shiftB === s.id));
+    return viewDialog(nameOf(s.email) + ': ' + win(s), dayLbl(s.date) + ' · ' + STORE, s.note, sw ? `<div class="muted">Swap pending with ${esc(first(sw.shiftA === s.id ? sw.to : sw.from))}${sw.note ? ': ' + esc(sw.note) : ''}</div>` : ''); }
+  const th = t.closest('th[data-dn]'); if (th) { if (BOSS) return noteDialog(th.dataset.dn); if (NOTES[th.dataset.dn]) return viewDialog('Store note: ' + dayLbl(th.dataset.dn), STORE, NOTES[th.dataset.dn]); return; }
   const td = t.closest('td.day.can'); if (td && BOSS) return shiftDialog(td.dataset.e, td.dataset.d, null);
 });
 function go() { try { history.replaceState(null, '', '?store=' + encodeURIComponent(STORE) + '&week=' + WEEK); } catch (e) {} app().innerHTML = '<div class="muted">Loading…</div>'; load().catch(e => app().innerHTML = '<div class="muted">Could not load: ' + esc(e.code || e.message) + '</div>'); }
