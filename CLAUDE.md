@@ -523,3 +523,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.29.0 Copy / paste shifts (Dec 4, 2026)
 - Shift dialog "Copy shift" (directors/assistants/admins) puts {start,end,note} in CLIP; a green "Pasting" bar shows and tapping any day cell adds that shift (tap again = undo, same times). Done or Esc ends. Works across weeks and people; writes immediately.
+
+## v11.30.0 Leaderboard removed (Dec 4, 2026)
+- Page key `leaderboard` removed from roles/sidebar/nav/home; calculator header ticker and link removed; home cards link to the Quote Log; leaderboard.html is a redirect to Home.
+- Kept: stats/<month> tally on quote save (home "Quotes this month" cards, weekly report) and leaderboard-core.js (used by index/jobs).

@@ -38,7 +38,7 @@
     add('low', '{n} won/scheduled job(s) not linked to a D-Tools project', qs.filter(q => ['won', 'scheduled'].includes(q.status) && !(q.project || {}).dtoolsOpportunityId).map(title), './log.html');
     const badRep = [...new Set(qs.map(q => (q.project || {}).salesManagerName).filter(n => n && !names.has(n)))];
     add('medium', '{n} sales rep name(s) on quotes that match no one in User Roles', badRep, './users.html');
-    add('low', '{n} sales rep(s) with no store (left off the leaderboard)', Object.values(users).filter(u => u && ['manager', 'director', 'assistant'].includes(u.access) && (!u.store || u.store === 'none')).map(u => u.name), './users.html');
+    add('low', '{n} sales rep(s) with no store (left off the Store Calendar)', Object.values(users).filter(u => u && ['manager', 'director', 'assistant'].includes(u.access) && (!u.store || u.store === 'none')).map(u => u.name), './users.html');
     // v9.3.0 open punch-list items from job reports
     const punch = qs.filter(q => (q.punch || []).some(x => !x.done)).map(q => title(q) + ' (' + q.punch.filter(x => !x.done).length + ')');
     add('medium', '{n} job(s) with open punch-list items', punch);

@@ -1,14 +1,14 @@
 // v8.29.0 Roles and what each one can open. Used by every page (home, calculator, calendar, job recaps,
-// pipeline, leaderboard, quote log, user roles). The Firestore rules enforce the database side
+// pipeline, quote log, user roles). The Firestore rules enforce the database side
 // (user roles admin-only, pipeline admin + sales director, installers only their assigned jobs).
 // A user's role is config/users[email].access. Older entries without it are read from role/allQuotes.
 (function () {
   const DEFS = {
-    admin:     { label: 'Admin',          pages: ['calendar', 'calculator', 'recaps', 'pipeline', 'expenses', 'leaderboard', 'quotes', 'users', 'storecal', 'design', 'knowledge', 'laborreview'], quotes: 'all',  recaps: 'all' },
-    management:{ label: 'Management',     pages: ['calendar', 'calculator', 'recaps', 'pipeline', 'expenses', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'], quotes: 'all',  recaps: 'all-view' },  // v9.5.0 non-store managers: see everything read-only, no User Roles
-    director:  { label: 'Store Director', pages: ['calendar', 'calculator', 'pipeline', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'],                    quotes: 'all',  recaps: 'none' },
-    assistant: { label: 'Assistant Store Director', pages: ['calendar', 'calculator', 'pipeline', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'],          quotes: 'all',  recaps: 'none' },  // v11.25.0 same rights as Store Director
-    manager:   { label: 'Sales Manager',  pages: ['calendar', 'calculator', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'],                                quotes: 'own',  recaps: 'none' },
+    admin:     { label: 'Admin',          pages: ['calendar', 'calculator', 'recaps', 'pipeline', 'expenses', 'quotes', 'users', 'storecal', 'design', 'knowledge', 'laborreview'], quotes: 'all',  recaps: 'all' },
+    management:{ label: 'Management',     pages: ['calendar', 'calculator', 'recaps', 'pipeline', 'expenses', 'quotes', 'storecal', 'design', 'knowledge'], quotes: 'all',  recaps: 'all-view' },  // v9.5.0 non-store managers: see everything read-only, no User Roles
+    director:  { label: 'Store Director', pages: ['calendar', 'calculator', 'pipeline', 'quotes', 'storecal', 'design', 'knowledge'],                    quotes: 'all',  recaps: 'none' },
+    assistant: { label: 'Assistant Store Director', pages: ['calendar', 'calculator', 'pipeline', 'quotes', 'storecal', 'design', 'knowledge'],          quotes: 'all',  recaps: 'none' },  // v11.25.0 same rights as Store Director
+    manager:   { label: 'Sales Manager',  pages: ['calendar', 'calculator', 'quotes', 'storecal', 'design', 'knowledge'],                                quotes: 'own',  recaps: 'none' },
     lead:      { label: 'Team Lead',      pages: ['calendar', 'calculator', 'recaps', 'quotes', 'storecal', 'design', 'knowledge'],                                     quotes: 'all',  recaps: 'assigned' },
     installer: { label: 'Installer',      pages: ['calendar', 'recaps', 'storecal', 'design', 'knowledge'],                                                             quotes: 'none', recaps: 'assigned' }
   };
@@ -19,7 +19,6 @@
     recaps:      { label: 'Job Recaps',         href: './jobs.html' },
     pipeline:    { label: 'Pipeline Dashboard', href: './pipeline.html' },
     expenses:    { label: 'Project Expenses',   href: './expenses.html' },
-    leaderboard: { label: 'Leaderboard',        href: './leaderboard.html' },
     quotes:      { label: 'Quote Log',          href: './log.html' },
     users:       { label: 'User Roles',         href: './users.html' },
     storecal:    { label: 'Store Calendar',     href: './store-calendar.html' },

@@ -48,8 +48,7 @@
       const mine = stats[ctx.name] || {}, score = r => 10 * (r.quotes || 0) + (r.accPts || 0);
       const ranked = Object.entries(stats).sort((a, b) => score(b[1]) - score(a[1])).map(x => x[0]), rank = ranked.indexOf(ctx.name) + 1;
       cards.push({ label: 'Your quotes this month', value: String(mine.quotes || 0), sub: mine.total ? '$' + Math.round(mine.total).toLocaleString('en-US') + ' quoted' : '', href: './log.html' });
-      cards.push({ label: 'Bid accuracy', value: (mine.accPts > 0 ? '+' : '') + (mine.accPts || 0) + ' pts', sub: pl(mine.jobs || 0, 'finished job'), href: './leaderboard.html' });
-      cards.push({ label: 'Leaderboard', value: rank ? '#' + rank : '—', sub: rank ? 'of ' + ranked.length + ' reps' : 'no quotes yet', href: './leaderboard.html' });
+      cards.push({ label: 'Bid accuracy', value: (mine.accPts > 0 ? '+' : '') + (mine.accPts || 0) + ' pts', sub: pl(mine.jobs || 0, 'finished job'), href: './log.html' });
       cards.push({ label: 'Your upcoming installs', value: String(upcoming(me).length), sub: 'next 7 days', href: './calendar.html' });
       return { alerts, cards };
     }
@@ -61,7 +60,7 @@
       const reps = Object.entries(stats).filter(([n]) => !ctx.store || ctx.store === 'none' || storeOfRep(n) === ctx.store);
       cards.push({ label: 'Installs next 7 days', value: String(upcoming(sj).length), sub: ctx.store && ctx.store !== 'none' ? ctx.store : 'all stores', href: './calendar.html' });
       cards.push({ label: 'Completed this month', value: String(done), sub: 'job reports', href: './jobs.html' });
-      cards.push({ label: 'Quotes this month', value: String(reps.reduce((a, [, r]) => a + (r.quotes || 0), 0)), sub: '$' + Math.round(reps.reduce((a, [, r]) => a + (r.total || 0), 0)).toLocaleString('en-US') + ' quoted', href: './leaderboard.html' });
+      cards.push({ label: 'Quotes this month', value: String(reps.reduce((a, [, r]) => a + (r.quotes || 0), 0)), sub: '$' + Math.round(reps.reduce((a, [, r]) => a + (r.total || 0), 0)).toLocaleString('en-US') + ' quoted', href: './log.html' });
       return { alerts, cards };
     }
     // admin
@@ -77,7 +76,7 @@
     cards.push({ label: 'Reports to review', value: String(jobs.filter(q => q.status === 'submitted').length), sub: 'submitted by techs', href: './jobs.html' });
     try { const pd = await db.collection('pipeline').doc('data').get(); if (pd.exists) { const d = JSON.parse(pd.data().json || '{}'), act = Object.values(d.projects || {}).filter(x => !/completed/i.test(x.stage || ''));
       cards.push({ label: 'Active projects', value: String(act.length), sub: '$' + Math.round(act.reduce((a, x) => a + (Number(x.price) || 0), 0)).toLocaleString('en-US') + ' total', href: './pipeline.html' }); } } catch (e) {}
-    cards.push({ label: 'Quotes this month', value: String(Object.values(stats).reduce((a, r) => a + (r.quotes || 0), 0)), sub: '$' + Math.round(Object.values(stats).reduce((a, r) => a + (r.total || 0), 0)).toLocaleString('en-US') + ' quoted', href: './leaderboard.html' });
+    cards.push({ label: 'Quotes this month', value: String(Object.values(stats).reduce((a, r) => a + (r.quotes || 0), 0)), sub: '$' + Math.round(Object.values(stats).reduce((a, r) => a + (r.total || 0), 0)).toLocaleString('en-US') + ' quoted', href: './log.html' });
     return { alerts, cards };
   }
   // Compact alert strip for the page a person lands on (techs: Jobs, reps: Calculator)
