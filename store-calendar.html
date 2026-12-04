@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2F7FD1">
+<meta name="robots" content="noindex">
+<title>Store Calendar | ASBC Tools</title>
+<link rel="icon" href="./tools-favicon.svg">
+<link rel="manifest" href="./manifest.json">
+<script src="./diag.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-auth-compat.js"></script>
+<script src="./roles.js"></script>
+<script src="./nav.js" defer></script>
+<script src="./update-check.js" defer></script>
+<style>
+:root { --blue:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; --good:#0E7A4D; --warn:#8A5A00; --bad:#B42318; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:#1F2937; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+.wrap { max-width:1200px; margin:0 auto; padding:14px 14px 60px; }
+header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
+h1 { font-size:20px; margin:0; } h1 span { color:var(--blue); }
+.intro { color:var(--muted); font-size:13px; margin:0 0 12px; }
+.bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+select, input, textarea { background:#FFFFFF; border:1px solid #D5DBE4; color:#1F2937; border-radius:9px; min-height:40px; padding:0 10px; font-size:15px; font-family:inherit; }
+textarea { padding:8px 10px; min-height:60px; width:100%; }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:0 14px; border-radius:9px; border:1px solid #D5DBE4; color:#1F2937; background:#FFFFFF; font-size:14px; font-weight:600; cursor:pointer; text-decoration:none; }
+.btn.blue { border-color:var(--blue); color:var(--blue); } .btn.go { background:var(--blue); border-color:var(--blue); color:#FFFFFF; } .btn.red { border-color:#F0B4AE; color:var(--bad); }
+.btn:disabled { opacity:.5; cursor:default; }
+.wk { font-weight:700; font-size:15px; min-width:190px; text-align:center; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
+.sect { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:700; margin:0 0 8px; }
+.gridwrap { overflow-x:auto; }
+table.sc { border-collapse:separate; border-spacing:0; width:100%; min-width:860px; }
+table.sc th, table.sc td { border-bottom:1px solid var(--line); padding:6px; vertical-align:top; font-size:13px; }
+table.sc th { text-align:left; color:var(--muted); font-size:12px; font-weight:700; background:#F8FAFC; }
+table.sc th.today { color:var(--blue); }
+table.sc td.nm, table.sc th.nm { position:sticky; left:0; background:#FFFFFF; z-index:1; min-width:150px; font-weight:700; }
+table.sc th.nm { background:#F8FAFC; }
+table.sc td.day { min-width:100px; height:56px; }
+table.sc td.day.can { cursor:pointer; } table.sc td.day.can:hover { background:#F2F7FE; }
+table.sc tr.me td.nm { color:var(--blue); }
+.sh { display:block; background:#E8F1FC; color:#16529C; border-radius:7px; padding:4px 6px; margin-bottom:4px; font-weight:700; font-size:12px; cursor:pointer; }
+.sh.mine { background:#1F6FD1; color:#FFFFFF; }
+.sh small { display:block; font-weight:500; opacity:.85; }
+.off { display:block; background:#FDECEC; color:var(--bad); border-radius:7px; padding:4px 6px; margin-bottom:4px; font-weight:700; font-size:12px; }
+.off.req { background:#FFF4E0; color:var(--warn); }
+.role { display:block; font-weight:500; color:var(--muted); font-size:11px; }
+.cnt td { font-size:12px; color:var(--muted); background:#F8FAFC; }
+.req { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+.req:first-of-type { border-top:0; }
+.req .t { font-size:14px; } .req .m { font-size:12px; color:var(--muted); }
+.req .a { display:flex; gap:6px; }
+.st { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:#EEF2F7; color:var(--muted); }
+.st.pending { background:#FFF4E0; color:var(--warn); } .st.accepted, .st.approved { background:#E3F5EC; color:var(--good); } .st.declined, .st.denied { background:#FDECEC; color:var(--bad); }
+.muted { color:var(--muted); font-size:13px; }
+.bg { position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:60; display:flex; align-items:flex-start; justify-content:center; padding:8vh 12px; overflow:auto; }
+.md { background:#FFFFFF; border-radius:14px; padding:16px; width:min(460px, 100%); display:flex; flex-direction:column; gap:10px; }
+.md h3 { margin:0; font-size:17px; } .md label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:#374151; }
+.md .row { display:flex; gap:8px; flex-wrap:wrap; } .md .row > * { flex:1; }
+.md .pre { display:flex; gap:6px; flex-wrap:wrap; } .md .pre .btn { min-height:34px; font-size:13px; }
+.md .end { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.msg { font-size:13px; color:var(--bad); min-height:16px; }
+.wk { white-space:nowrap; }
+@media (max-width:640px) { #store { flex:1 1 100%; } .wk { min-width:0; flex:0 0 auto; font-size:14px; } }
+</style>
+<script>window.ASBC_TOOLS = true;</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./tools.css">
+</head>
+<body>
+<div class="wrap">
+  <header><h1>ASBC <span>Store Calendar</span></h1><nav id="asbcNav" data-page="storecal"></nav></header>
+  <p class="intro">Who's working in each store, day by day. Store directors set the schedule; anyone can ask for a day off or swap a shift with a coworker.</p>
+  <div id="app"><div class="muted">Loading…</div></div>
+</div>
+<script>
+// v11.23.0 Store Sales Calendar (Anthony, Dec 4 2026). Everyone views; the store's Sales Director (and admins) schedule;
+// sales staff ask for days off (director approves) and swap or hand over shifts with a coworker (done when the coworker
+// accepts). Teams messages go through the relay (/notify kind shift / shiftWeek), built there from Firestore.
+// Data: shifts/{id} {store, week (Monday), date, email, start, end, note, updatedBy, updatedAt, swapRef?}
+//       shiftRequests/{id} {kind: off|swap, store, from, status: pending|accepted|declined|approved|denied|cancelled, at,
+//         off: dates[], note, reply | swap: to, shiftA, date, timeA, shiftB?, dateB?, timeB?, note}
+//       storeSettings/{store} {presets: [{name, start, end}]}
+firebase.initializeApp({ apiKey: "AIzaSyCSf560VkBf2esIH5rC-_Vcx349o7iIC-0", authDomain: "asbc-calculator.firebaseapp.com", projectId: "asbc-calculator" });
+const db = firebase.firestore();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev';
+const STORES = ['San Francisco', 'Palo Alto', 'West Hollywood', 'Costa Mesa'];
+const DEF_PRESETS = [{ name: 'Open', start: '10:00', end: '18:00' }, { name: 'Mid', start: '11:00', end: '19:00' }, { name: 'Close', start: '12:00', end: '20:00' }];
+let ME = null, USERS = {}, STORE = '', WEEK = '', SHIFTS = [], REQS = [], MYREQS = [], PRESETS = DEF_PRESETS, BOSS = false;
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseD = s => new Date(s + 'T12:00:00');
+const addD = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); };
+const monday = s => { const d = parseD(s); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return ymd(d); };
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+const days = () => [0, 1, 2, 3, 4, 5, 6].map(i => addD(WEEK, i));
+const dayLbl = (s, o) => parseD(s).toLocaleDateString('en-US', Object.assign({ weekday: 'short', month: 'short', day: 'numeric' }, o || {}));
+const t12 = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'p' : 'a'; h = h % 12 || 12; return h + (m ? ':' + pad(m) : '') + ap; };
+const win = s => t12(s.start) + '–' + t12(s.end);
+const hrs = s => { const [a, b] = [s.start, s.end].map(t => { const [h, m] = (t || '0:0').split(':').map(Number); return h + m / 60; }); return Math.max(0, b - a); };
+const nameOf = e => (USERS[e] || {}).name || e;
+const first = e => nameOf(e).split(' ')[0];
+const app = () => document.getElementById('app');
+const isBoss = store => ME.access === 'admin' || (ME.access === 'director' && ME.store === store);
+async function notify(body) {
+  try { const t = await firebase.auth().currentUser.getIdToken();
+    const r = await fetch(RELAY + '/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) });
+    return r.status; } catch (e) { return 0; }
+}
+function staff() {  // the store's sales staff, plus anyone with a shift here this week (cover)
+  const base = Object.entries(USERS).filter(([e, u]) => u && u.store === STORE && ['manager', 'director'].includes(ASBCRoles.accessOf(u, e))).map(([e]) => e);
+  const extra = SHIFTS.map(s => s.email).filter(e => !base.includes(e));
+  const rank = e => ASBCRoles.accessOf(USERS[e], e) === 'director' ? 0 : 1;
+  return [...new Set(base.concat(extra))].sort((a, b) => rank(a) - rank(b) || nameOf(a).localeCompare(nameOf(b)));
+}
+function offOn(e, d) { return REQS.find(r => r.kind === 'off' && r.from === e && (r.dates || []).includes(d) && ['approved', 'pending'].includes(r.status)); }
+async function load() {
+  const [sh, rq, mine, set] = await Promise.all([
+    db.collection('shifts').where('store', '==', STORE).where('week', '==', WEEK).get(),
+    db.collection('shiftRequests').where('store', '==', STORE).get(),
+    db.collection('shiftRequests').where('from', '==', ME.email).get(),
+    db.collection('storeSettings').doc(STORE).get().catch(() => null)]);
+  SHIFTS = sh.docs.map(d => ({ id: d.id, ...d.data() }));
+  const keep = r => r.status === 'pending' || String(r.at || '') >= addD(today(), -30);
+  REQS = rq.docs.map(d => ({ id: d.id, ...d.data() })).filter(keep);
+  MYREQS = mine.docs.map(d => ({ id: d.id, ...d.data() })).filter(keep);
+  PRESETS = ((set && set.exists && set.data().presets) || DEF_PRESETS).filter(p => p && p.start && p.end);
+  BOSS = isBoss(STORE);
+  render();
+}
+function render() {
+  const D = days(), S = staff(), t = today();
+  const cell = (e, d) => {
+    const mine = SHIFTS.filter(s => s.email === e && s.date === d).sort((a, b) => a.start.localeCompare(b.start));
+    const off = offOn(e, d);
+    return `<td class="day${BOSS ? ' can' : ''}" data-e="${esc(e)}" data-d="${d}">${mine.map(s => `<span class="sh${e === ME.email ? ' mine' : ''}" data-s="${esc(s.id)}">${esc(win(s))}${s.note ? `<small>${esc(s.note)}</small>` : ''}</span>`).join('')}${off ? `<span class="off${off.status === 'pending' ? ' req' : ''}">${off.status === 'pending' ? 'Off requested' : 'OFF'}</span>` : ''}</td>`;
+  };
+  const count = d => { const xs = SHIFTS.filter(s => s.date === d); return xs.length ? `${new Set(xs.map(s => s.email)).size} on · ${Math.round(xs.reduce((a, s) => a + hrs(s), 0) * 10) / 10} h` : '—'; };
+  const role = e => ASBCRoles.accessOf(USERS[e], e) === 'director' ? 'Sales Director' : (USERS[e] || {}).store !== STORE ? 'Covering from ' + ((USERS[e] || {}).store || '—') : 'Sales';
+  app().innerHTML = `<div class="bar"><select id="store">${STORES.map(s => `<option ${s === STORE ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+      <button class="btn" id="prev" title="Previous week">‹</button><span class="wk">Week of ${esc(dayLbl(WEEK, { weekday: undefined }))}</span><button class="btn" id="next" title="Next week">›</button><button class="btn" id="thisWk">This week</button>
+      <span style="flex:1"></span>${ME.store ? '<button class="btn blue" id="offBtn">Request day off</button>' : ''}
+      ${BOSS ? '<button class="btn" id="copyBtn">Copy last week</button><button class="btn" id="presetBtn">Shift times</button><button class="btn go" id="pubBtn">Notify staff</button>' : ''}</div>
+    <div class="card gridwrap"><table class="sc"><tr><th class="nm">${esc(STORE)}</th>${D.map(d => `<th class="${d === t ? 'today' : ''}">${esc(dayLbl(d))}</th>`).join('')}</tr>
+      ${S.map(e => `<tr class="${e === ME.email ? 'me' : ''}"><td class="nm">${esc(nameOf(e))}<span class="role">${esc(role(e))}</span></td>${D.map(d => cell(e, d)).join('')}</tr>`).join('') || `<tr><td colspan="8" class="muted">Nobody has ${esc(STORE)} as their store in User Roles yet.</td></tr>`}
+      <tr class="cnt"><td class="nm">On the floor</td>${D.map(d => `<td>${count(d)}</td>`).join('')}</tr></table>
+      <div class="muted" style="margin-top:8px">${BOSS ? 'Tap a day to add a shift; tap a shift to change or remove it.' : 'Tap one of your shifts (dark blue) to swap it or hand it to a coworker.'}${!SHIFTS.length ? ' No shifts scheduled this week yet.' : ''}</div></div>
+    ${requestsHtml()}`;
+}
+function requestsHtml() {
+  const R = REQS.concat(MYREQS.filter(m => !REQS.some(r => r.id === m.id)));
+  const toMe = R.filter(r => r.kind === 'swap' && r.to === ME.email && r.status === 'pending');
+  const boss = BOSS ? REQS.filter(r => r.kind === 'off' && r.status === 'pending') : [];
+  const mine = R.filter(r => r.from === ME.email).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 15);
+  const other = BOSS ? REQS.filter(r => r.from !== ME.email && !(r.kind === 'off' && r.status === 'pending')).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 15) : [];
+  const desc = r => r.kind === 'off' ? `${esc(first(r.from))}: day off ${esc((r.dates || []).map(d => dayLbl(d)).join(', '))}` : `${esc(first(r.from))} → ${esc(first(r.to))}: shift ${esc(dayLbl(r.date))}${r.timeA ? ' (' + esc(r.timeA) + ')' : ''}${r.dateB ? ' for ' + esc(first(r.to)) + "'s " + esc(dayLbl(r.dateB)) : ' (cover)'}`;
+  const st = r => `<span class="st ${esc(r.status)}">${esc(r.status)}</span>`;
+  const row = (r, acts) => `<div class="req"><div><div class="t">${desc(r)} ${st(r)}</div><div class="m">${r.note ? esc(r.note) + ' · ' : ''}${r.reply ? 'Reply: ' + esc(r.reply) + ' · ' : ''}${esc(r.store)} · ${esc(new Date(r.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</div></div><div class="a">${acts || ''}</div></div>`;
+  const blocks = [];
+  if (toMe.length) blocks.push(`<div class="card"><div class="sect">Swap requests for you</div>${toMe.map(r => row(r, `<button class="btn go" data-acc="${r.id}">Accept</button><button class="btn red" data-dec="${r.id}">Decline</button>`)).join('')}</div>`);
+  if (boss.length) blocks.push(`<div class="card"><div class="sect">Day off requests to approve</div>${boss.map(r => row(r, `<button class="btn go" data-appr="${r.id}">Approve</button><button class="btn red" data-deny="${r.id}">Deny</button>`)).join('')}</div>`);
+  if (mine.length) blocks.push(`<div class="card"><div class="sect">Your requests</div>${mine.map(r => row(r, r.status === 'pending' ? `<button class="btn" data-cancel="${r.id}">Cancel</button>` : '')).join('')}</div>`);
+  if (other.length) blocks.push(`<div class="card"><div class="sect">Recent requests at ${esc(STORE)}</div>${other.map(r => row(r)).join('')}</div>`);
+  return blocks.join('');
+}
+// ---------- dialogs ----------
+function modal(html) { document.querySelectorAll('.bg').forEach(x => x.remove()); const bg = document.createElement('div'); bg.className = 'bg'; bg.innerHTML = `<div class="md">${html}</div>`;
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); }); document.body.appendChild(bg); return bg; }
+function shiftDialog(email, date, s) {
+  const p0 = PRESETS[0] || { start: '10:00', end: '18:00' };
+  const bg = modal(`<h3>${s ? 'Change shift' : 'Add shift'}: ${esc(nameOf(email))}</h3><div class="muted">${esc(dayLbl(date))} · ${esc(STORE)}</div>
+    <div class="pre">${PRESETS.map((p, i) => `<button class="btn" data-pre="${i}">${esc(p.name)} ${esc(t12(p.start))}–${esc(t12(p.end))}</button>`).join('')}</div>
+    <div class="row"><label>Start<input type="time" id="sS" value="${esc(s ? s.start : p0.start)}"></label><label>End<input type="time" id="sE" value="${esc(s ? s.end : p0.end)}"></label></div>
+    <label>Note (optional)<input id="sN" maxlength="60" value="${esc(s ? s.note || '' : '')}" placeholder="e.g. opening, training, event"></label><div class="msg" id="sM"></div>
+    <div class="end">${s ? '<button class="btn red" id="sDel">Remove shift</button>' : ''}<button class="btn" data-x>Cancel</button><button class="btn go" id="sSave">Save</button></div>`);
+  bg.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.pre]; bg.querySelector('#sS').value = p.start; bg.querySelector('#sE').value = p.end; });
+  bg.querySelector('#sSave').onclick = async () => {
+    const start = bg.querySelector('#sS').value, end = bg.querySelector('#sE').value, note = bg.querySelector('#sN').value.trim().slice(0, 60);
+    if (!start || !end || end <= start) return bg.querySelector('#sM').textContent = 'End must be after start.';
+    const data = { store: STORE, week: monday(date), date, email, start, end, note, updatedBy: ME.email, updatedAt: new Date().toISOString() };
+    try { if (s) await db.collection('shifts').doc(s.id).set(data); else await db.collection('shifts').add(data); bg.remove(); load(); } catch (e) { bg.querySelector('#sM').textContent = 'Could not save: ' + (e.code || e.message); }
+  };
+  if (s) bg.querySelector('#sDel').onclick = async () => { if (!confirm('Remove this shift?')) return; try { await db.collection('shifts').doc(s.id).delete(); bg.remove(); load(); } catch (e) { bg.querySelector('#sM').textContent = 'Could not remove: ' + (e.code || e.message); } };
+}
+async function swapDialog(s) {
+  if (s.date < today()) return alert('That shift is in the past.');
+  const mates = staff().filter(e => e !== ME.email);
+  if (!mates.length) return alert('Nobody else is on the ' + STORE + ' team yet.');
+  const up = (await db.collection('shifts').where('store', '==', STORE).get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.date >= today() && x.email !== ME.email).sort((a, b) => a.date.localeCompare(b.date));
+  const bg = modal(`<h3>Swap or hand over your shift</h3><div class="muted">${esc(dayLbl(s.date))} · ${esc(win(s))} · ${esc(STORE)}</div>
+    <label>Coworker<select id="wTo">${mates.map(e => `<option value="${esc(e)}">${esc(nameOf(e))}</option>`).join('')}</select></label>
+    <label>In return, you take their shift (optional)<select id="wB"></select></label>
+    <label>Note (optional)<input id="wN" maxlength="120" placeholder="e.g. doctor's appointment"></label><div class="msg" id="wM"></div>
+    <div class="muted">They get a Teams message. The swap happens as soon as they accept; your director is told.</div>
+    <div class="end"><button class="btn" data-x>Cancel</button><button class="btn go" id="wSend">Send request</button></div>`);
+  const fillB = () => { const to = bg.querySelector('#wTo').value; bg.querySelector('#wB').innerHTML = '<option value="">Nothing (they cover my shift)</option>' + up.filter(x => x.email === to).map(x => `<option value="${esc(x.id)}">${esc(dayLbl(x.date))} · ${esc(win(x))}</option>`).join(''); };
+  bg.querySelector('#wTo').onchange = fillB; fillB();
+  bg.querySelector('#wSend').onclick = async () => {
+    const to = bg.querySelector('#wTo').value, bId = bg.querySelector('#wB').value, b = up.find(x => x.id === bId);
+    const r = { kind: 'swap', store: STORE, from: ME.email, to, shiftA: s.id, date: s.date, timeA: win(s), status: 'pending', note: bg.querySelector('#wN').value.trim().slice(0, 120), at: new Date().toISOString() };
+    if (b) Object.assign(r, { shiftB: b.id, dateB: b.date, timeB: win(b) });
+    try { const ref = await db.collection('shiftRequests').add(r); bg.remove(); const st = await notify({ kind: 'shift', req: ref.id }); if (st !== 200) alert('Request saved, but the Teams message did not send. Let ' + first(to) + ' know.'); load(); }
+    catch (e) { bg.querySelector('#wM').textContent = 'Could not send: ' + (e.code || e.message); }
+  };
+}
+function offDialog() {
+  const t = today(), bg = modal(`<h3>Request day(s) off</h3><div class="muted">${esc(ME.store)} · your director gets a Teams message to approve it.</div>
+    <div class="row"><label>From<input type="date" id="oA" value="${t}" min="${t}"></label><label>To<input type="date" id="oB" value="${t}" min="${t}"></label></div>
+    <label>Reason (optional)<input id="oN" maxlength="120"></label><div class="msg" id="oM"></div>
+    <div class="end"><button class="btn" data-x>Cancel</button><button class="btn go" id="oSend">Send request</button></div>`);
+  bg.querySelector('#oSend').onclick = async () => {
+    const a = bg.querySelector('#oA').value, b = bg.querySelector('#oB').value || a; if (!a || b < a) return bg.querySelector('#oM').textContent = 'Pick the dates.';
+    const dates = []; for (let d = a; d <= b && dates.length < 31; d = addD(d, 1)) dates.push(d);
+    const r = { kind: 'off', store: ME.store, from: ME.email, dates, status: 'pending', note: bg.querySelector('#oN').value.trim().slice(0, 120), at: new Date().toISOString() };
+    try { const ref = await db.collection('shiftRequests').add(r); bg.remove(); const st = await notify({ kind: 'shift', req: ref.id }); if (st !== 200) alert('Request saved, but the Teams message did not send. Let your director know.'); load(); }
+    catch (e) { bg.querySelector('#oM').textContent = 'Could not send: ' + (e.code || e.message); }
+  };
+}
+function presetDialog() {
+  const rows = PRESETS.concat([{ name: '', start: '', end: '' }]);
+  const bg = modal(`<h3>Shift times for ${esc(STORE)}</h3><div class="muted">Quick buttons when adding shifts. Leave a name empty to remove it.</div>
+    ${rows.map((p, i) => `<div class="row"><input data-pn="${i}" placeholder="Name" value="${esc(p.name)}"><input type="time" data-ps="${i}" value="${esc(p.start)}"><input type="time" data-pe="${i}" value="${esc(p.end)}"></div>`).join('')}
+    <div class="msg" id="pM"></div><div class="end"><button class="btn" data-x>Cancel</button><button class="btn go" id="pSave">Save</button></div>`);
+  bg.querySelector('#pSave').onclick = async () => {
+    const out = rows.map((_, i) => ({ name: bg.querySelector(`[data-pn="${i}"]`).value.trim().slice(0, 20), start: bg.querySelector(`[data-ps="${i}"]`).value, end: bg.querySelector(`[data-pe="${i}"]`).value })).filter(p => p.name && p.start && p.end && p.end > p.start);
+    try { await db.collection('storeSettings').doc(STORE).set({ presets: out, updatedBy: ME.email, updatedAt: new Date().toISOString() }, { merge: true }); bg.remove(); load(); } catch (e) { bg.querySelector('#pM').textContent = 'Could not save: ' + (e.code || e.message); }
+  };
+}
+// ---------- actions ----------
+async function acceptSwap(r) {
+  const a = await db.collection('shifts').doc(r.shiftA).get(), b = r.shiftB ? await db.collection('shifts').doc(r.shiftB).get() : null;
+  if (!a.exists || a.data().email !== r.from || (r.shiftB && (!b.exists || b.data().email !== r.to))) return alert('The schedule changed since this request was made, so it can no longer be applied. Ask ' + first(r.from) + ' to send a new one.');
+  if (!confirm(`Take ${first(r.from)}'s shift on ${dayLbl(r.date)} (${r.timeA})${r.dateB ? ` and give them yours on ${dayLbl(r.dateB)}` : ''}?`)) return;
+  const now = new Date().toISOString(), batch = db.batch();
+  batch.update(db.collection('shiftRequests').doc(r.id), { status: 'accepted', decidedAt: now });
+  batch.update(db.collection('shifts').doc(r.shiftA), { email: r.to, swapRef: r.id, updatedBy: ME.email, updatedAt: now });
+  if (r.shiftB) batch.update(db.collection('shifts').doc(r.shiftB), { email: r.from, swapRef: r.id, updatedBy: ME.email, updatedAt: now });
+  try { await batch.commit(); await notify({ kind: 'shift', req: r.id }); load(); } catch (e) { alert('Could not accept: ' + (e.code || e.message)); }
+}
+async function decide(r, status) {
+  const now = new Date().toISOString(), upd = { status, decidedAt: now, decidedBy: ME.email };
+  if (status === 'denied') { const why = prompt('Reason (optional, sent to ' + first(r.from) + '):', ''); if (why === null) return; upd.reply = why.slice(0, 120); }
+  if (status === 'approved') {
+    const clash = (await db.collection('shifts').where('store', '==', r.store).get()).docs.filter(d => d.data().email === r.from && (r.dates || []).includes(d.data().date));
+    if (!confirm(`Approve ${first(r.from)}'s day off (${(r.dates || []).map(d => dayLbl(d)).join(', ')})?${clash.length ? `\n\n${clash.length} of their shift(s) on those days will be removed.` : ''}`)) return;
+    try { const batch = db.batch(); batch.update(db.collection('shiftRequests').doc(r.id), upd); clash.forEach(d => batch.delete(d.ref)); await batch.commit(); } catch (e) { return alert('Could not approve: ' + (e.code || e.message)); }
+  } else {
+    try { await db.collection('shiftRequests').doc(r.id).update(upd); } catch (e) { return alert('Could not update: ' + (e.code || e.message)); }
+  }
+  if (status !== 'cancelled') await notify({ kind: 'shift', req: r.id });
+  load();
+}
+async function copyLastWeek() {
+  const prev = addD(WEEK, -7), src = (await db.collection('shifts').where('store', '==', STORE).where('week', '==', prev).get()).docs.map(d => d.data());
+  if (!src.length) return alert('No shifts last week to copy.');
+  const add = src.filter(s => !SHIFTS.some(x => x.email === s.email && x.date === addD(s.date, 7) && x.start === s.start));
+  if (!add.length) return alert("This week already has all of last week's shifts.");
+  if (!confirm(`Copy ${add.length} shift(s) from the week of ${dayLbl(prev)} into this week?`)) return;
+  const now = new Date().toISOString(), batch = db.batch();
+  add.forEach(s => batch.set(db.collection('shifts').doc(), { store: STORE, week: WEEK, date: addD(s.date, 7), email: s.email, start: s.start, end: s.end, note: s.note || '', updatedBy: ME.email, updatedAt: now }));
+  try { await batch.commit(); load(); } catch (e) { alert('Could not copy: ' + (e.code || e.message)); }
+}
+async function publish() {
+  if (!SHIFTS.length) return alert('No shifts this week yet.');
+  if (!confirm(`Send a Teams message to the ${STORE} team that the schedule for the week of ${dayLbl(WEEK)} is ready?`)) return;
+  const st = await notify({ kind: 'shiftWeek', store: STORE, week: WEEK });
+  alert(st === 200 ? 'Sent.' : 'The Teams message did not send (' + st + ').');
+}
+document.addEventListener('change', e => { if (e.target.id === 'store') { STORE = e.target.value; go(); } });
+document.addEventListener('click', e => {
+  const t = e.target, by = a => { const x = t.closest('[' + a + ']'); return x ? x.getAttribute(a) : null; };
+  const find = id => REQS.concat(MYREQS).find(r => r.id === id);
+  if (t.closest('.bg')) return;
+  if (t.closest('#prev')) { WEEK = addD(WEEK, -7); return go(); }
+  if (t.closest('#next')) { WEEK = addD(WEEK, 7); return go(); }
+  if (t.closest('#thisWk')) { WEEK = monday(today()); return go(); }
+  if (t.closest('#offBtn')) return offDialog();
+  if (t.closest('#copyBtn')) return copyLastWeek();
+  if (t.closest('#presetBtn')) return presetDialog();
+  if (t.closest('#pubBtn')) return publish();
+  let id;
+  if ((id = by('data-acc'))) return acceptSwap(find(id));
+  if ((id = by('data-dec'))) return decide(find(id), 'declined');
+  if ((id = by('data-appr'))) return decide(find(id), 'approved');
+  if ((id = by('data-deny'))) return decide(find(id), 'denied');
+  if ((id = by('data-cancel'))) { if (confirm('Cancel this request?')) decide(find(id), 'cancelled'); return; }
+  const shEl = t.closest('.sh');
+  if (shEl) { const s = SHIFTS.find(x => x.id === shEl.dataset.s); if (!s) return; if (BOSS) return shiftDialog(s.email, s.date, s); if (s.email === ME.email) return swapDialog(s); return; }
+  const td = t.closest('td.day.can'); if (td && BOSS) return shiftDialog(td.dataset.e, td.dataset.d, null);
+});
+function go() { try { history.replaceState(null, '', '?store=' + encodeURIComponent(STORE) + '&week=' + WEEK); } catch (e) {} app().innerHTML = '<div class="muted">Loading…</div>'; load().catch(e => app().innerHTML = '<div class="muted">Could not load: ' + esc(e.code || e.message) + '</div>'); }
+firebase.auth().onAuthStateChanged(async u => {
+  if (!u || !u.emailVerified) { location.replace('./index.html'); return; }
+  try { if (!(await u.getIdTokenResult()).claims.email_verified) { await u.reload(); await u.getIdToken(true); } } catch (e) {}
+  const email = (u.email || '').toLowerCase();
+  const s = await db.collection('config').doc('users').get().catch(() => null);
+  USERS = (s && s.exists && s.data().users) || {};
+  const p = USERS[email] || {};
+  ME = { email, name: p.name || email, store: p.store && STORES.includes(p.store) ? p.store : '', access: ASBCRoles.accessOf(USERS[email], email) };
+  if (!ASBCRoles.can(ME.access, 'storecal')) return ASBCRoles.deny('storecal', app());
+  const q = new URLSearchParams(location.search);
+  STORE = STORES.includes(q.get('store')) ? q.get('store') : (ME.store || STORES[0]);
+  WEEK = /^\d{4}-\d{2}-\d{2}$/.test(q.get('week') || '') ? monday(q.get('week')) : monday(today());
+  window.ASBCDiag && ASBCDiag.ready('storecal');
+  go();
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+</script>
+<script src="./sidebar.js" defer></script>
+</body>
+</html>

@@ -28,6 +28,37 @@ service cloud.firestore {
       allow read: if approved();
       allow write: if admin();
     }
+    // v11.23.0 Store Sales Calendar (store-calendar.html). Everyone approved reads. Admins and the store's Sales Director
+    // write shifts and store settings. A shift swap is applied by the coworker who accepts it, in the same batch that marks
+    // the request accepted (getAfter), and may only hand each of the two shifts to the other person.
+    function myStore() { return me().get('store', ''); }
+    function storeBoss(store) { return admin() || (director() && myStore() == store); }
+    match /shifts/{id} {
+      allow read: if approved();
+      allow create: if storeBoss(request.resource.data.store);
+      allow delete: if storeBoss(resource.data.store);
+      allow update: if storeBoss(resource.data.store) || swapOk(id);
+    }
+    function swapOk(id) {
+      let r = getAfter(/databases/$(database)/documents/shiftRequests/$(request.resource.data.swapRef)).data;
+      return approved() && r.kind == 'swap' && r.to == em() && r.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'swapRef', 'updatedBy', 'updatedAt'])
+        && request.resource.data.store == resource.data.store
+        && ((id == r.shiftA && resource.data.email == r.from && request.resource.data.email == r.to)
+         || (id == r.get('shiftB', '') && resource.data.email == r.to && request.resource.data.email == r.from));
+    }
+    match /shiftRequests/{id} {
+      allow read: if approved();
+      allow create: if approved() && request.resource.data.from == em() && request.resource.data.status == 'pending';
+      allow update: if approved() && (
+          (resource.data.from == em() && request.resource.data.status == 'cancelled')
+       || (resource.data.kind == 'swap' && resource.data.to == em() && resource.data.status == 'pending' && request.resource.data.status in ['accepted', 'declined'])
+       || storeBoss(resource.data.store));
+    }
+    match /storeSettings/{store} {
+      allow read: if approved();
+      allow write: if storeBoss(store);
+    }
     // Quotes and job reports: the whole team works on these.
     match /quotes/{id} {
       allow read, update: if approved() && (!installer() || em() in resource.data.schedule.techs);

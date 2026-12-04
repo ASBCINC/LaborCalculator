@@ -4,12 +4,12 @@
 // A user's role is config/users[email].access. Older entries without it are read from role/allQuotes.
 (function () {
   const DEFS = {
-    admin:     { label: 'Admin',          pages: ['calendar', 'calculator', 'recaps', 'pipeline', 'expenses', 'leaderboard', 'quotes', 'users', 'design', 'knowledge', 'laborreview'], quotes: 'all',  recaps: 'all' },
-    management:{ label: 'Management',     pages: ['calendar', 'calculator', 'recaps', 'pipeline', 'expenses', 'leaderboard', 'quotes', 'design', 'knowledge'], quotes: 'all',  recaps: 'all-view' },  // v9.5.0 non-store managers: see everything read-only, no User Roles
-    director:  { label: 'Sales Director', pages: ['calendar', 'calculator', 'pipeline', 'leaderboard', 'quotes', 'design', 'knowledge'],                    quotes: 'all',  recaps: 'none' },
-    manager:   { label: 'Sales Manager',  pages: ['calendar', 'calculator', 'leaderboard', 'quotes', 'design', 'knowledge'],                                quotes: 'own',  recaps: 'none' },
-    lead:      { label: 'Team Lead',      pages: ['calendar', 'calculator', 'recaps', 'quotes', 'design', 'knowledge'],                                     quotes: 'all',  recaps: 'assigned' },
-    installer: { label: 'Installer',      pages: ['calendar', 'recaps', 'design', 'knowledge'],                                                             quotes: 'none', recaps: 'assigned' }
+    admin:     { label: 'Admin',          pages: ['calendar', 'calculator', 'recaps', 'pipeline', 'expenses', 'leaderboard', 'quotes', 'users', 'storecal', 'design', 'knowledge', 'laborreview'], quotes: 'all',  recaps: 'all' },
+    management:{ label: 'Management',     pages: ['calendar', 'calculator', 'recaps', 'pipeline', 'expenses', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'], quotes: 'all',  recaps: 'all-view' },  // v9.5.0 non-store managers: see everything read-only, no User Roles
+    director:  { label: 'Sales Director', pages: ['calendar', 'calculator', 'pipeline', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'],                    quotes: 'all',  recaps: 'none' },
+    manager:   { label: 'Sales Manager',  pages: ['calendar', 'calculator', 'leaderboard', 'quotes', 'storecal', 'design', 'knowledge'],                                quotes: 'own',  recaps: 'none' },
+    lead:      { label: 'Team Lead',      pages: ['calendar', 'calculator', 'recaps', 'quotes', 'storecal', 'design', 'knowledge'],                                     quotes: 'all',  recaps: 'assigned' },
+    installer: { label: 'Installer',      pages: ['calendar', 'recaps', 'storecal', 'design', 'knowledge'],                                                             quotes: 'none', recaps: 'assigned' }
   };
   const ORDER = ['admin', 'management', 'director', 'manager', 'lead', 'installer'];
   const PAGES = {
@@ -21,6 +21,7 @@
     leaderboard: { label: 'Leaderboard',        href: './leaderboard.html' },
     quotes:      { label: 'Quote Log',          href: './log.html' },
     users:       { label: 'User Roles',         href: './users.html' },
+    storecal:    { label: 'Store Calendar',     href: './store-calendar.html' },
     design:      { label: 'Design Center',      href: './design.html' },
     knowledge:   { label: 'Knowledge Center',   href: './knowledge.html' },
     laborreview: { label: 'Labor Review',       href: './labor-review.html' }

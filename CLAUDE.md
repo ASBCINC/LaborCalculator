@@ -483,3 +483,12 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
   (same query as admins; rules allow non-installers to read quotes). Installers still load only their own job docs (rules), but
   every other crew's install shows from config/dtoolsEvents, and Crew / who's free lists all techs. Job report links stay
   role-limited (recaps permission).
+
+## v11.23.0 Store Calendar (Dec 4, 2026)
+- New page store-calendar.html (page key `storecal`, every role). Pick a store + week; grid of staff × days.
+- Staff = users whose `store` matches with access manager/director, plus anyone with a shift there that week (cover).
+- Scheduling: admins, or a Sales Director whose User Roles `store` equals the store (rules `storeBoss`). Presets in storeSettings/{store}.
+- Collections: `shifts` {store, week (Monday), date, email, start, end, note}; `shiftRequests` {kind off|swap, from, to, status…}.
+- Swaps finish when the coworker accepts (batch moves shift emails; rules `swapOk` checks the accepted request via getAfter).
+- Day off: director approves (removes the rep's shifts on those dates) or denies with a reason.
+- Teams alerts: relay /notify kinds `shift` (by request id) and `shiftWeek` (Notify staff button).

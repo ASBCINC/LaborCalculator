@@ -167,14 +167,63 @@ async function saCaller(token) {
     const j = await r.json(), e = String(j.email || '').toLowerCase();
     return /@asbc-calculator\.iam\.gserviceaccount\.com$/.test(e) && String(j.email_verified) !== 'false' && Number(j.expires_in) > 0 ? e : ''; } catch (e) { return ''; }
 }
+// v11.23.0 Store Sales Calendar messages. The message is built here from Firestore (read with the CALLER's token), never
+// from text the caller sends, and only goes to the people the request concerns:
+//   {kind:'shift', req}: pending swap -> the coworker; pending day off -> the store's directors; accepted swap -> the requester
+//   and the directors (FYI); approved / denied day off -> the requester; declined swap -> the requester.
+//   {kind:'shiftWeek', store, week}: the store's director (or an admin) tells the store's staff the week's schedule is ready.
+const STORE_URL = 'https://asbcinc.github.io/LaborCalculator/store-calendar.html';
+async function notifyShift(token, b, env, json) {
+  if (!token) return json({ error: 'bad request' }, 400);
+  let users = {}; try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'cannot read users: ' + e.message }, 403); }
+  const caller = jwtEmail(token), me = users[caller] || {}, isAdmin = (env.ADMIN_EMAIL && caller === String(env.ADMIN_EMAIL).toLowerCase()) || me.role === 'admin' || me.access === 'admin';
+  if (!users[caller] && !isAdmin) return json({ error: 'not approved' }, 403);
+  const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
+  const nm = e => (users[e] || {}).name || e;
+  const dirs = store => Object.keys(users).filter(e => (users[e] || {}).access === 'director' && (users[e] || {}).store === store);
+  const day = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; } };
+  let to = [], title = '', lines = [], url = STORE_URL;
+  if (b.kind === 'shiftWeek') {
+    const store = String(b.store || ''), week = String(b.week || '');
+    if (!isAdmin && !(me.access === 'director' && me.store === store)) return json({ error: 'store director only' }, 403);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return json({ error: 'bad week' }, 400);
+    to = Object.keys(users).filter(e => (users[e] || {}).store === store && e !== caller);
+    title = store + ' schedule is ready: week of ' + day(week);
+    lines = [nm(caller) + ' published the store schedule for the week of ' + day(week) + '. Open it to see your shifts.'];
+    url = STORE_URL + '?store=' + encodeURIComponent(store) + '&week=' + week;
+  } else {
+    const id = String(b.req || ''); if (!/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad request' }, 400);
+    let r; try { r = await getDoc('shiftRequests/' + id, token); } catch (e) { return json({ error: 'cannot read request: ' + e.message }, 403); }
+    const when = (r.dates || []).map(day).join(', ') || day(r.date || '');
+    if (r.kind === 'swap') {
+      const ret = r.dateB ? ' for your shift on ' + day(r.dateB) : ' (cover, nothing in return)';
+      if (r.status === 'pending' && caller === r.from) { to = [r.to]; title = 'Shift swap request from ' + nm(r.from); lines = [nm(r.from) + ' asks you to take their shift on ' + day(r.date) + (r.timeA ? ' (' + r.timeA + ')' : '') + ret + '.', r.note ? 'Note: ' + r.note : '']; }
+      else if (r.status === 'accepted' && caller === r.to) { to = [r.from].concat(dirs(r.store)); title = 'Shift swap done: ' + nm(r.from) + ' ↔ ' + nm(r.to); lines = [nm(r.to) + ' took ' + nm(r.from) + "'s shift on " + day(r.date) + (r.dateB ? ', and ' + nm(r.from) + ' took theirs on ' + day(r.dateB) : '') + '. The schedule is updated.']; }
+      else if (r.status === 'declined' && caller === r.to) { to = [r.from]; title = 'Shift swap declined by ' + nm(r.to); lines = [nm(r.to) + " can't take your shift on " + day(r.date) + '.']; }
+    } else if (r.kind === 'off') {
+      if (r.status === 'pending' && caller === r.from) { to = dirs(r.store); title = 'Day off request from ' + nm(r.from); lines = [nm(r.from) + ' (' + r.store + ') asks for ' + when + ' off.', r.note ? 'Note: ' + r.note : '']; }
+      else if (['approved', 'denied'].includes(r.status) && (isAdmin || (me.access === 'director' && me.store === r.store))) { to = [r.from]; title = 'Day off ' + r.status + ': ' + when; lines = [nm(caller) + ' ' + r.status + ' your request for ' + when + ' off.' + (r.reply ? ' ' + r.reply : '')]; }
+    }
+    if (!to.length) return json({ error: 'nothing to send for this request' }, 400);
+  }
+  to = [...new Set(to.map(e => String(e).toLowerCase()))].filter(work);
+  if (!to.length) return json({ ok: true, sent: {}, note: 'no recipients' });
+  const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
+    body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: clip(title, 140) }].concat(lines.filter(Boolean).map(t => ({ type: 'TextBlock', wrap: true, text: clip(t, 400) }))),
+    actions: [{ type: 'Action.OpenUrl', title: 'Open store calendar', url }] };
+  const sent = {}; for (const t of to.slice(0, 25)) sent[t] = await postTeams(env, t, card);
+  console.log('notify shift', b.kind, JSON.stringify(sent));
+  return json({ ok: true, sent });
+}
 function jwtEmail(token) { try { const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return String(p.email || '').toLowerCase(); } catch (e) { return ''; } }
 async function notifyTechs(request, env) {
   const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
   if (!env.TEAMS_HOOK) return json({ error: 'TEAMS_HOOK not set' }, 500);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const kind = ['nudge', 'prep', 'opp', 'admin'].includes(b.kind) ? b.kind : 'schedule';
+  const kind = ['nudge', 'prep', 'opp', 'admin', 'shift', 'shiftWeek'].includes(b.kind) ? b.kind : 'schedule';
   if (kind === 'opp') return notifyOpp(token, b, env, json);
+  if (kind === 'shift' || kind === 'shiftWeek') return notifyShift(token, b, env, json);
   const sa = await saCaller(token);
   if (kind === 'admin') {  // v11.10.0 system alert to the admin(s), e.g. "D-Tools calendar hasn't synced"
     let users = {}; try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'cannot read users: ' + e.message }, 403); }

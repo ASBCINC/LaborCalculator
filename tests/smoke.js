@@ -40,6 +40,7 @@ const PAGES = [
   ['leaderboard.html', 'body'],
   ['expenses.html', 'body'],
   ['users.html', '#app'],
+  ['store-calendar.html', '#app table.sc'],
   ['design.html', '#app .sect'],
   ['knowledge.html', '#app .br'],
   ['labor-review.html', '#app .box'],

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2F7FD1">
+<meta name="robots" content="noindex">
+<title>Store Calendar | ASBC Tools</title>
+<link rel="icon" href="./tools-favicon.svg">
+<link rel="manifest" href="./manifest.json">
+<script src="./diag.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-auth-compat.js"></script>
+<script src="./roles.js"></script>
+<script src="./nav.js" defer></script>
+<script src="./update-check.js" defer></script>
+<style>
+:root { --blue:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; --good:#0E7A4D; --warn:#8A5A00; --bad:#B42318; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:#1F2937; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+.wrap { max-width:1200px; margin:0 auto; padding:14px 14px 60px; }
+header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
+h1 { font-size:20px; margin:0; } h1 span { color:var(--blue); }
+.intro { color:var(--muted); font-size:13px; margin:0 0 12px; }
+.bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+select, input, textarea { background:#FFFFFF; border:1px solid #D5DBE4; color:#1F2937; border-radius:9px; min-height:40px; padding:0 10px; font-size:15px; font-family:inherit; }
+textarea { padding:8px 10px; min-height:60px; width:100%; }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:0 14px; border-radius:9px; border:1px solid #D5DBE4; color:#1F2937; background:#FFFFFF; font-size:14px; font-weight:600; cursor:pointer; text-decoration:none; }
+.btn.blue { border-color:var(--blue); color:var(--blue); } .btn.go { background:var(--blue); border-color:var(--blue); color:#FFFFFF; } .btn.red { border-color:#F0B4AE; color:var(--bad); }
+.btn:disabled { opacity:.5; cursor:default; }
+.wk { font-weight:700; font-size:15px; min-width:190px; text-align:center; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
+.sect { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:700; margin:0 0 8px; }
+.gridwrap { overflow-x:auto; }
+table.sc { border-collapse:separate; border-spacing:0; width:100%; min-width:860px; }
+table.sc th, table.sc td { border-bottom:1px solid var(--line); padding:6px; vertical-align:top; font-size:13px; }
+table.sc th { text-align:left; color:var(--muted); font-size:12px; font-weight:700; background:#F8FAFC; }
+table.sc th.today { color:var(--blue); }
+table.sc td.nm, table.sc th.nm { position:sticky; left:0; background:#FFFFFF; z-index:1; min-width:150px; font-weight:700; }
+table.sc th.nm { background:#F8FAFC; }
+table.sc td.day { min-width:100px; height:56px; }
+table.sc td.day.can { cursor:pointer; } table.sc td.day.can:hover { background:#F2F7FE; }
+table.sc tr.me td.nm { color:var(--blue); }
+.sh { display:block; background:#E8F1FC; color:#16529C; border-radius:7px; padding:4px 6px; margin-bottom:4px; font-weight:700; font-size:12px; cursor:pointer; }
+.sh.mine { background:#1F6FD1; color:#FFFFFF; }
+.sh small { display:block; font-weight:500; opacity:.85; }
+.off { display:block; background:#FDECEC; color:var(--bad); border-radius:7px; padding:4px 6px; margin-bottom:4px; font-weight:700; font-size:12px; }
+.off.req { background:#FFF4E0; color:var(--warn); }
+.role { display:block; font-weight:500; color:var(--muted); font-size:11px; }
+.cnt td { font-size:12px; color:var(--muted); background:#F8FAFC; }
+.req { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+.req:first-of-type { border-top:0; }
+.req .t { font-size:14px; } .req .m { font-size:12px; color:var(--muted); }
+.req .a { display:flex; gap:6px; }
+.st { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:#EEF2F7; color:var(--muted); }
+.st.pending { background:#FFF4E0; color:var(--warn); } .st.accepted, .st.approved { background:#E3F5EC; color:var(--good); } .st.declined, .st.denied { background:#FDECEC; color:var(--bad); }
+.muted { color:var(--muted); font-size:13px; }
+.bg { position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:60; display:flex; align-items:flex-start; justify-content:center; padding:8vh 12px; overflow:auto; }
+.md { background:#FFFFFF; border-radius:14px; padding:16px; width:min(460px, 100%); display:flex; flex-direction:column; gap:10px; }
+.md h3 { margin:0; font-size:17px; } .md label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:#374151; }
+.md .row { display:flex; gap:8px; flex-wrap:wrap; } .md .row > * { flex:1; }
+.md .pre { display:flex; gap:6px; flex-wrap:wrap; } .md .pre .btn { min-height:34px; font-size:13px; }
+.md .end { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.msg { font-size:13px; color:var(--bad); min-height:16px; }
+@media (max-width:640px) { .wk { min-width:0; flex:1; } }
+</style>
+<script>window.ASBC_TOOLS = true;</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./tools.css">
+</head>
+<body>
+<div class="wrap">
+  <header><h1>ASBC <span>Store Calendar</span></h1><nav id="asbcNav" data-page="storecal"></nav></header>
+  <p class="intro">Who's working in each store, day by day. Store directors set the schedule; anyone can ask for a day off or swap a shift with a coworker.</p>
+  <div id="app"><div class="muted">Loading…</div></div>
+</div>
