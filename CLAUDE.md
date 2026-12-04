@@ -505,3 +505,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.25.1 (Dec 4, 2026)
 - "Calendar" renamed "Install Calendar" (sidebar, nav, page title/header, home link, pipeline button) to tell it apart from the Store Calendar.
+
+## v11.26.0 Store Calendar notes (Dec 4, 2026)
+- Store day notes: directors/assistants tap a date header; saved in storeSettings/{store}.notes {date: text} (mergeFields so removals stick; keeps 60 days). Shown under the date for everyone.
+- Time-off notes show on the Vacation/Sick marker; pending swaps show "Swap pending with X" + note on the shift.

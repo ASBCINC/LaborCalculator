@@ -45,9 +45,12 @@ table.sc tr.me td.nm { color:var(--blue); }
 .sh { display:block; background:#E8F1FC; color:#16529C; border-radius:7px; padding:4px 6px; margin-bottom:4px; font-weight:700; font-size:12px; cursor:pointer; }
 .sh.mine { background:#1F6FD1; color:#FFFFFF; }
 .sh small { display:block; font-weight:500; opacity:.85; }
+.sh small.sw { font-style:italic; } .off small { display:block; font-weight:500; }
+.dn { margin-top:4px; font-size:11px; font-weight:600; color:#9A5B00; background:#FFF4E0; border-radius:6px; padding:2px 5px; white-space:normal; line-height:1.25; }
+.dn.add { background:none; color:var(--muted); font-weight:500; } th.can { cursor:pointer; }
 .off { display:block; background:#FDECEC; color:var(--bad); border-radius:7px; padding:4px 6px; margin-bottom:4px; font-weight:700; font-size:12px; }
 .off.vac { background:#EEE8FB; color:#5B3FA8; }
-.off.req { background:#FFF4E0; color:var(--warn); }
+.off.pend { background:#FFF4E0; color:var(--warn); }
 .role { display:block; font-weight:500; color:var(--muted); font-size:11px; }
 .cnt td { font-size:12px; color:var(--muted); background:#F8FAFC; }
 .req { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
@@ -92,6 +95,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev';
 const STORES = ['San Francisco', 'Palo Alto', 'West Hollywood', 'Costa Mesa'];
 const DEF_PRESETS = [{ name: 'Open', start: '10:00', end: '18:00' }, { name: 'Mid', start: '11:00', end: '19:00' }, { name: 'Close', start: '12:00', end: '20:00' }];
+let NOTES = {};  // v11.26.0 store day notes {date: text} in storeSettings/{store}.notes
 let ME = null, USERS = {}, STORE = '', WEEK = '', SHIFTS = [], REQS = [], MYREQS = [], PRESETS = DEF_PRESETS, BOSS = false;
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -132,6 +136,7 @@ async function load() {
   const keep = r => r.status === 'pending' || String(r.at || '') >= addD(today(), -30);
   REQS = rq.docs.map(d => ({ id: d.id, ...d.data() })).filter(keep);
   MYREQS = mine.docs.map(d => ({ id: d.id, ...d.data() })).filter(keep);
+  NOTES = (set && set.exists && set.data().notes) || {};
   PRESETS = ((set && set.exists && set.data().presets) || DEF_PRESETS).filter(p => p && p.start && p.end);
   BOSS = isBoss(STORE);
   if (ME.access === 'admin') {  // v11.24.0 time off from people without a store (installers, office) and directors' own requests come to admins
@@ -142,10 +147,12 @@ async function load() {
 }
 function render() {
   const D = days(), S = staff(), t = today();
+  const swapNote = s => { const r = REQS.find(r => r.kind === 'swap' && r.status === 'pending' && (r.shiftA === s.id || r.shiftB === s.id));
+    return r ? `<small class="sw">Swap pending with ${esc(first(r.shiftA === s.id ? r.to : r.from))}${r.note ? ': ' + esc(r.note) : ''}</small>` : ''; };
   const cell = (e, d) => {
     const mine = SHIFTS.filter(s => s.email === e && s.date === d).sort((a, b) => a.start.localeCompare(b.start));
     const off = offOn(e, d);
-    return `<td class="day${BOSS ? ' can' : ''}" data-e="${esc(e)}" data-d="${d}">${mine.map(s => `<span class="sh${e === ME.email ? ' mine' : ''}" data-s="${esc(s.id)}">${esc(win(s))}${s.note ? `<small>${esc(s.note)}</small>` : ''}</span>`).join('')}${off ? `<span class="off${off.status === 'pending' ? ' req' : ''}${off.type === 'sick' ? '' : ' vac'}">${esc(offLbl(off))}${off.status === 'pending' ? ' requested' : ''}</span>` : ''}</td>`;
+    return `<td class="day${BOSS ? ' can' : ''}" data-e="${esc(e)}" data-d="${d}">${mine.map(s => `<span class="sh${e === ME.email ? ' mine' : ''}" data-s="${esc(s.id)}">${esc(win(s))}${s.note ? `<small>${esc(s.note)}</small>` : ''}${swapNote(s)}</span>`).join('')}${off ? `<span class="off${off.status === 'pending' ? ' pend' : ''}${off.type === 'sick' ? '' : ' vac'}">${esc(offLbl(off))}${off.status === 'pending' ? ' requested' : ''}${off.note ? `<small>${esc(off.note)}</small>` : ''}</span>` : ''}</td>`;
   };
   const count = d => { const xs = SHIFTS.filter(s => s.date === d); return xs.length ? `${new Set(xs.map(s => s.email)).size} on · ${Math.round(xs.reduce((a, s) => a + hrs(s), 0) * 10) / 10} h` : '—'; };
   const role = e => ({ director: 'Store Director', assistant: 'Assistant Store Director' })[ASBCRoles.accessOf(USERS[e], e)] || ((USERS[e] || {}).store !== STORE ? 'Covering from ' + ((USERS[e] || {}).store || '—') : 'Sales');
@@ -153,7 +160,7 @@ function render() {
       <button class="btn" id="prev" title="Previous week">‹</button><span class="wk">Week of ${esc(dayLbl(WEEK, { weekday: undefined }))}</span><button class="btn" id="next" title="Next week">›</button><button class="btn" id="thisWk">This week</button>
       <span style="flex:1"></span><button class="btn blue" id="offBtn">Request time off</button>
       ${BOSS ? '<button class="btn" id="copyBtn">Copy last week</button><button class="btn" id="presetBtn">Shift times</button><button class="btn go" id="pubBtn">Notify staff</button>' : ''}</div>
-    <div class="card gridwrap"><table class="sc"><tr><th class="nm">${esc(STORE)}</th>${D.map(d => `<th class="${d === t ? 'today' : ''}">${esc(dayLbl(d))}</th>`).join('')}</tr>
+    <div class="card gridwrap"><table class="sc"><tr><th class="nm">${esc(STORE)}</th>${D.map(d => `<th class="${d === t ? 'today' : ''}${BOSS ? ' can' : ''}" data-dn="${d}">${esc(dayLbl(d))}${NOTES[d] ? `<div class="dn">${esc(NOTES[d])}</div>` : BOSS ? '<div class="dn add">+ note</div>' : ''}</th>`).join('')}</tr>
       ${S.map(e => `<tr class="${e === ME.email ? 'me' : ''}"><td class="nm">${esc(nameOf(e))}<span class="role">${esc(role(e))}</span></td>${D.map(d => cell(e, d)).join('')}</tr>`).join('') || `<tr><td colspan="8" class="muted">Nobody has ${esc(STORE)} as their store in User Roles yet.</td></tr>`}
       <tr class="cnt"><td class="nm">On the floor</td>${D.map(d => `<td>${count(d)}</td>`).join('')}</tr></table>
       <div class="muted" style="margin-top:8px">${BOSS ? 'Tap a day to add a shift; tap a shift to change or remove it.' : 'Tap one of your shifts (dark blue) to swap it or hand it to a coworker.'}${!SHIFTS.length ? ' No shifts scheduled this week yet.' : ''}</div></div>
@@ -233,6 +240,17 @@ function offDialog() {
     catch (e) { bg.querySelector('#oM').textContent = 'Could not send: ' + (e.code || e.message); }
   };
 }
+function noteDialog(date) {  // v11.26.0 a note for the whole store that day (event, early close, delivery), shown under the date for everyone
+  const bg = modal(`<h3>Store note: ${esc(dayLbl(date))}</h3><div class="muted">${esc(STORE)} · everyone sees it under the date.</div>
+    <label>Note<input id="nT" maxlength="80" value="${esc(NOTES[date] || '')}" placeholder="e.g. Client event 6pm, close at 4, inventory"></label><div class="msg" id="nM"></div>
+    <div class="end">${NOTES[date] ? '<button class="btn red" id="nDel">Remove</button>' : ''}<button class="btn" data-x>Cancel</button><button class="btn go" id="nSave">Save</button></div>`);
+  const save = async text => { const keep = {}; Object.entries(NOTES).forEach(([d, v]) => { if (d >= addD(today(), -60) && d !== date) keep[d] = v; }); if (text) keep[date] = text;
+    try { await db.collection('storeSettings').doc(STORE).set({ notes: keep, updatedBy: ME.email, updatedAt: new Date().toISOString() }, { mergeFields: ['notes', 'updatedBy', 'updatedAt'] }); bg.remove(); load(); }
+    catch (e) { bg.querySelector('#nM').textContent = 'Could not save: ' + (e.code || e.message); } };
+  bg.querySelector('#nSave').onclick = () => save(bg.querySelector('#nT').value.trim().slice(0, 80));
+  if (NOTES[date]) bg.querySelector('#nDel').onclick = () => save('');
+  setTimeout(() => bg.querySelector('#nT').focus(), 50);
+}
 function presetDialog() {
   const rows = PRESETS.concat([{ name: '', start: '', end: '' }]);
   const bg = modal(`<h3>Shift times for ${esc(STORE)}</h3><div class="muted">Quick buttons when adding shifts. Leave a name empty to remove it.</div>
@@ -303,6 +321,7 @@ document.addEventListener('click', e => {
   if ((id = by('data-cancel'))) { if (confirm('Cancel this request?')) decide(find(id), 'cancelled'); return; }
   const shEl = t.closest('.sh');
   if (shEl) { const s = SHIFTS.find(x => x.id === shEl.dataset.s); if (!s) return; if (BOSS) return shiftDialog(s.email, s.date, s); if (s.email === ME.email) return swapDialog(s); return; }
+  const th = t.closest('th.can[data-dn]'); if (th && BOSS) return noteDialog(th.dataset.dn);
   const td = t.closest('td.day.can'); if (td && BOSS) return shiftDialog(td.dataset.e, td.dataset.d, null);
 });
 function go() { try { history.replaceState(null, '', '?store=' + encodeURIComponent(STORE) + '&week=' + WEEK); } catch (e) {} app().innerHTML = '<div class="muted">Loading…</div>'; load().catch(e => app().innerHTML = '<div class="muted">Could not load: ' + esc(e.code || e.message) + '</div>'); }
