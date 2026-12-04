@@ -517,3 +517,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - outlook-feed.js (Store + Install Calendar "Add to Outlook"): private token in icsTokens/{email}; link = relay /ics/{token}.ics (Outlook web subscribe link, webcal:// link, copy box, "Make a new link").
 - scripts/ics_feeds.py (hourly workflow step) writes icsFeeds/{token}: own shifts, approved time off (all-day), installs as tech or sold rep (salesManagerName == name); from 30 days back; only writes on change; deletes replaced tokens.
 - Rules: icsTokens owner/admin; icsFeeds get-by-token public, no list/write. Relay icsGet reads it with the web API key.
+
+## v11.28.1 (Dec 4, 2026)
+- Store Calendar grid: table-layout fixed (name column 160px, equal day columns), day cells 96px tall, notes show up to 4 lines before "…" (tap for full text).
