@@ -502,3 +502,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - "Sales Director" renamed "Store Director" (access key stays `director`). New `assistant` = Assistant Store Director, same pages/rights as director.
 - Checks updated: roles.js (ASBCRoles.isDirector), firestore.rules director(), relay dirs()/shiftWeek, alerts.js, calendar.html, health.js, leaderboard.html, src/calculator/06-auth.js, store-calendar.html.
 - Time off: an Assistant's request goes to the Store Director; a Store Director's goes to the admin(s). Nobody approves their own (rules).
+
+## v11.25.1 (Dec 4, 2026)
+- "Calendar" renamed "Install Calendar" (sidebar, nav, page title/header, home link, pipeline button) to tell it apart from the Store Calendar.

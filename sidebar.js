@@ -3,12 +3,12 @@
 // The old top-menu links (nav.js / the calculator header) are hidden by tools.css; buttons marked data-keep stay in the page header.
 (function () {
   if (window.ASBCSidebar) return;
-  const APP_VER = '11.25.0', APP_DATE = '2026-12-04';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
+  const APP_VER = '11.25.1', APP_DATE = '2026-12-04';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
   const LINKS = [
     ['home', 'Dashboard', './home.html?dash=1', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
     ['calculator', 'Calculator', './index.html?calc=1', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>'],
     ['recaps', 'Jobs', './jobs.html', '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>'],
-    ['calendar', 'Calendar', './calendar.html', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
+    ['calendar', 'Install Calendar', './calendar.html', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
     ['pipeline', 'Pipeline', './pipeline.html', '<path d="M4 6h16M7 12h10M10 18h4"/>'],
     ['quotes', 'Quote Log', './log.html', '<path d="M7 4h10l3 3v13H4V4z"/><path d="M8 11h8M8 15h6"/>'],
     ['leaderboard', 'Leaderboard', './leaderboard.html', '<path d="M6 20V10M12 20V4M18 20v-7"/>'],
