@@ -531,3 +531,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 ## v11.31.0 Install Calendar weather (Dec 4, 2026)
 - calendar.html loadWx(): Open-Meteo (no key) daily code / high F / rain % for installs in the next 16 days, one multi-location request per load, sessionStorage 1 h. Position = schedule.geo, else team area (SF/LA). Company events skipped.
 - Badge on month chips and agenda (red at 50%+ rain); "Weather" row in the job/event card.
+
+## v11.32.0 Usage panel (Dec 4, 2026)
+- sidebar.js logUse(): one merge write per person/page/day (localStorage gate) to usage/{email} {days:{date:{page:n}}, last, lastPage, ua}. Rules: own doc only, keys limited; admin read.
+- users.html "Who's using ASBC Tools": last active, days used 7/30, top pages, last sign-in (authStatus), not-yet list.

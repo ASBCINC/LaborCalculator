@@ -3,7 +3,7 @@
 // The old top-menu links (nav.js / the calculator header) are hidden by tools.css; buttons marked data-keep stay in the page header.
 (function () {
   if (window.ASBCSidebar) return;
-  const APP_VER = '11.31.0', APP_DATE = '2026-12-04';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
+  const APP_VER = '11.32.0', APP_DATE = '2026-12-04';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
   const LINKS = [
     ['home', 'Dashboard', './home.html?dash=1', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
     ['calculator', 'Calculator', './index.html?calc=1', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>'],
@@ -65,7 +65,19 @@
       catch (e) { try { await u.reload(); await u.getIdToken(true); got = await read(); } catch (e2) { await new Promise(r => setTimeout(r, 4000)); try { got = await read(); } catch (e3) { got = undefined; } } }
       if (got !== undefined) { p = got; try { if (p) localStorage.setItem(KEY, JSON.stringify({ name: p.name, access: p.access, role: p.role, allQuotes: p.allQuotes })); else localStorage.removeItem(KEY); } catch (e) {} }
       render(ASBCRoles.accessOf(p, email), (p && p.name) || (email === ASBCRoles.OWNER ? 'Anthony Ward' : email));
+      if (p || email === ASBCRoles.OWNER) logUse(email);
     });
+  }
+  // v11.32.0 usage tracking for the admin's "Who's using ASBC Tools" panel (User Roles): one small write per person,
+  // page and day (gated on this device), into usage/{email}.days.{date}.{page}. Nothing else is recorded.
+  function logUse(email) {
+    if (!PAGE || !email || !firebase.firestore) return;
+    const d = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), k = 'asbcUse:' + email + ':' + d + ':' + PAGE;
+    try { if (localStorage.getItem(k)) return;
+      Object.keys(localStorage).filter(x => x.startsWith('asbcUse:') && !x.includes(':' + d + ':')).forEach(x => localStorage.removeItem(x)); } catch (e) {}
+    firebase.firestore().collection('usage').doc(email).set({ days: { [d]: { [PAGE]: firebase.firestore.FieldValue.increment(1) } }, last: new Date().toISOString(), lastPage: PAGE,
+      ua: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'phone' : 'computer' }, { merge: true })
+      .then(() => { try { localStorage.setItem(k, '1'); } catch (e) {} }).catch(() => {});
   }
   window.ASBCSidebar = { render };
   if (document.readyState === 'complete') start(); else window.addEventListener('load', start);

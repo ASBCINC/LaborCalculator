@@ -55,7 +55,7 @@ const db = firebase.firestore(), R = ASBCRoles;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STORES = ['', 'San Francisco', 'Palo Alto', 'West Hollywood', 'Costa Mesa', 'none'];
 let USERS = {}, ROWS = [], ME = '';
-const QTXT = { all: 'All quotes', own: 'Own quotes', none: '—' }, RTXT = { all: 'All', assigned: 'Assigned', none: '—' };
+const QTXT = { all: 'All quotes', own: 'Own quotes', none: '—' }, RTXT = { all: 'All', 'all-view': 'All (view only)', assigned: 'Assigned', none: '—' };
 function matrix() {
   const cols = ['calendar', 'calculator', 'recaps', 'pipeline', 'storecal', 'users'];
   return `<div class="card"><div class="sect">What each role can open</div><div style="overflow-x:auto"><table class="matrix"><tr><th>Role</th>${cols.map(c => `<th>${esc(R.PAGES[c].label)}</th>`).join('')}<th>Quotes they see</th><th>Recaps they see</th></tr>
@@ -107,13 +107,38 @@ function render(msg) {
     ${ROWS.map((r, i) => r.removed ? '' : rowHtml(r, i)).join('')}</tbody></table>
     <button class="btn" id="add" style="margin-top:10px">+ Add person</button></div>
     <div id="probs"></div>
+    <div id="usage"></div>
     <div id="bar"><button class="btn gold" id="save">Save changes</button><span class="muted" id="msg">${esc(msg || '')}</span></div>`;
   loadProbs();
+  loadUsage();
   document.getElementById('add').onclick = () => { ROWS.push({ email: '', name: '', access: 'manager', store: '', isNew: true, dirty: true }); render(); };
   document.getElementById('save').onclick = save;
 }
 // v10.8.0 App problems: entries from diag.js (Firestore clientLogs) for the last 30 days; older ones are cleared when this page opens.
-let LOGS = null;
+let LOGS = null, USAGE = null;
+// v11.32.0 who's using the app (admins only): usage/{email} day/page counters written by sidebar.js, plus last sign-in from authStatus
+async function loadUsage() {
+  const box = document.getElementById('usage'); if (!box) return;
+  if (!USAGE) { try { USAGE = {}; (await db.collection('usage').get()).docs.forEach(d => USAGE[d.id] = d.data()); } catch (e) { box.innerHTML = '<div class="card muted">Usage: ' + esc(e.code || e.message) + '</div>'; return; } }
+  const PL = Object.fromEntries(Object.entries(R.PAGES).map(([k, v]) => [k, v.label])); PL.home = 'Home';
+  const day = n => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  const d30 = day(29), d7 = day(6);
+  const ago = iso => { if (!iso) return ''; const h = (Date.now() - Date.parse(iso)) / 36e5; return h < 1 ? 'within the hour' : h < 24 ? Math.round(h) + ' h ago' : Math.round(h / 24) + ' d ago'; };
+  const rows = ROWS.filter(r => !r.removed && r.email).map(r => {
+    const u = USAGE[r.email] || {}, days = Object.entries(u.days || {}).filter(([d]) => d >= d30);
+    const pages = {}; days.forEach(([, p]) => Object.keys(p || {}).forEach(k => pages[k] = (pages[k] || 0) + 1));
+    return { r, u, d30: days.length, d7: days.filter(([d]) => d >= d7).length, top: Object.entries(pages).sort((a, b) => b[1] - a[1]).slice(0, 3), login: (AUTH[r.email] || {}).lastLogin || '' };
+  }).sort((a, b) => String(b.u.last || '').localeCompare(String(a.u.last || '')) || b.d30 - a.d30);
+  const act7 = rows.filter(x => x.d7).length, never = rows.filter(x => !x.u.last);
+  box.innerHTML = `<div class="card"><div class="sect">Who's using ASBC Tools (last 30 days)</div>
+    <div class="muted" style="margin-bottom:8px">${act7} of ${rows.length} people used it in the last 7 days. Counts are days a page was opened (tracking started Dec 4, 2026). Only you (admins) see this.</div>
+    <div style="overflow-x:auto"><table class="ulist"><thead><tr><th>Name</th><th>Role</th><th>Last active</th><th>Days (7 / 30)</th><th>Most used</th><th>Last sign-in</th></tr></thead><tbody>
+    ${rows.map(x => `<tr${x.u.last ? '' : ' style="opacity:.6"'}><td>${esc(x.r.name || x.r.email)}<div class="muted" style="font-size:11px">${esc(x.r.store || '')}</div></td><td>${esc((R.DEFS[x.r.access] || {}).label || '')}</td>
+      <td>${x.u.last ? esc(ago(x.u.last)) + `<div class="muted" style="font-size:11px">${esc(PL[x.u.lastPage] || x.u.lastPage || '')} · ${esc(x.u.ua || '')}</div>` : '<span class="muted">Not yet</span>'}</td>
+      <td><b>${x.d7}</b> / ${x.d30}</td><td style="font-size:12px">${x.top.map(([k, n]) => esc(PL[k] || k) + ' (' + n + ')').join('<br>') || '—'}</td>
+      <td style="font-size:12px">${x.login ? esc(new Date(x.login).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '—'}</td></tr>`).join('')}</tbody></table></div>
+    ${never.length ? `<div class="muted" style="margin-top:8px">Not opened since tracking started: ${esc(never.map(x => (x.r.name || x.r.email).split(' ')[0]).join(', '))}</div>` : ''}</div>`;
+}
 async function loadProbs() {
   if (!LOGS) {
     const cut = new Date(Date.now() - 30 * 864e5).toISOString();
