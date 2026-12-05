@@ -50,7 +50,7 @@
   window.ASBCDiag = {
     track() { arm(); },                                  // call early on pages that will call ready()
     stage(s) { window.ASBCDiagStage = String(s).slice(0, 60); trail.push(window.ASBCDiagStage + ' @' + secs() + 's'); },  // v11.13.0 timing trail
-    ready(what) { if (ready) return; ready = true; clearTimeout(watch); if (slowLogged) log('late', 'ready after ' + secs() + ' s', { stage: what || '', trail: trail.concat([(what || 'ready') + ' @' + secs() + 's']).join(' → ').slice(0, 400) }); },
+    ready(what) { if (ready) return; ready = true; clearTimeout(watch); if (slowLogged && secs() < 300) log('late', 'ready after ' + secs() + ' s', { stage: what || '', trail: trail.concat([(what || 'ready') + ' @' + secs() + 's']).join(' → ').slice(0, 400) }); },
     fail(msg) { ready = true; clearTimeout(watch); log('failed', msg); },
     flush
   };

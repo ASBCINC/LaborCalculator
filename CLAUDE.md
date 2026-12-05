@@ -535,3 +535,8 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 ## v11.32.0 Usage panel (Dec 4, 2026)
 - sidebar.js logUse(): one merge write per person/page/day (localStorage gate) to usage/{email} {days:{date:{page:n}}, last, lastPage, ua}. Rules: own doc only, keys limited; admin read.
 - users.html "Who's using ASBC Tools": last active, days used 7/30, top pages, last sign-in (authStatus), not-yet list.
+
+## v11.33.0 Bug fixes from App problems (Dec 4, 2026)
+- Jobs slow on iPhones (cache stall: 5 s per step): quick() 2 s head start, then devices that stalled read via REST for 3 days (localStorage asbcSdkSlow).
+- Roles without Job Recaps (reps, directors) opening jobs.html?quote= (Teams/Outlook links) now go to calendar.html?job= which opens the job card; was "isn't part of your role" and a false "slow" log.
+- diag: no "late" log after 5 min (page left in background).

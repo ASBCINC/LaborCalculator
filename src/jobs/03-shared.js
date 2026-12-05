@@ -64,9 +64,15 @@ async function restQuery(field, op, value) {
   if (!r.ok) throw new Error('query ' + r.status);
   return (await r.json()).filter(x => x.document).map(x => restSnap(x.document.name.split('/').pop(), x.document.fields || {}));
 }
+// v11.33.0 iPhones whose offline cache stalls waited 5 s per step (10 s+ for the job list). Now: 2 s head start for the SDK,
+// and once a device has stalled, it reads straight from the server for 3 days (falling back to the SDK if that fails).
+const SLOW_KEY = 'asbcSdkSlow';
+const sdkSlow = () => { try { return Date.now() - Number(localStorage.getItem(SLOW_KEY) || 0) < 3 * 864e5; } catch (e) { return false; } };
 async function quick(sdk, rest, what) {
-  const r = await Promise.race([sdk().then(v => ({ v }), e => ({ e })), new Promise(res => setTimeout(() => res(null), 5000))]);
+  if (sdkSlow()) { try { return await rest(); } catch (e) { return sdk(); } }
+  const r = await Promise.race([sdk().then(v => ({ v }), e => ({ e })), new Promise(res => setTimeout(() => res(null), 2000))]);
   if (r && 'v' in r) return r.v;
   window.ASBCDiag && ASBCDiag.stage(what + ' (server fallback)');
+  if (!r) try { localStorage.setItem(SLOW_KEY, String(Date.now())); } catch (e) {}
   try { return await rest(); } catch (e) { if (r && r.e) throw r.e; return sdk(); }
 }

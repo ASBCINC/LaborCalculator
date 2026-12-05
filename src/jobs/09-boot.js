@@ -54,7 +54,12 @@ firebase.auth().onAuthStateChanged(async (u) => {
   if (!p) { app().innerHTML = '<div class="empty">' + esc(email) + ' is not approved yet. Ask Anthony.</div>'; return; }
   ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email) };
   window.ASBCDiag && ASBCDiag.stage('users and catalog loaded');
-  if (!ASBCRoles.can(ME.access, 'recaps')) return ASBCRoles.deny('recaps', app());  // v8.29.0 roles
+  if (!ASBCRoles.can(ME.access, 'recaps')) {  // v8.29.0 roles. v11.33.0 sales reps and directors open a job link (Teams alert, Outlook) as the job card on the Install Calendar
+    const jq = new URLSearchParams(location.search).get('quote');
+    window.ASBCDiag && ASBCDiag.ready('redirected');
+    if (jq && ASBCRoles.can(ME.access, 'calendar')) { location.replace('./calendar.html?job=' + encodeURIComponent(jq)); return; }
+    return ASBCRoles.deny('recaps', app());
+  }
   if (['admin', 'management'].includes(ME.access)) { try { const st = await db.collection('config').doc('settings').get(); SETTINGS = (st.exists && st.data()) || {}; } catch (e) {} }  // v10.0.0 rates for revenue/loss
     window.ASBCDiag && ASBCDiag.stage(qid ? 'opening job' : 'loading job list');
     try { if (qid) await showJob(qid); else if (new URLSearchParams(location.search).get('new') && ME.role !== 'rep') showNew(); else await showList(); window.ASBCDiag && ASBCDiag.ready(qid ? 'job' : 'list'); }

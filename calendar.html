@@ -394,6 +394,8 @@ firebase.auth().onAuthStateChanged(async u => {
   if (['admin', 'management', 'director', 'assistant'].includes(ME.access)) try { const pd = await db.collection('pipeline').doc('data').get(); PIPE = pd.exists ? (JSON.parse(pd.data().json || '{}').projects || {}) : {}; Object.values(PIPE).forEach(p => { if (p.url) PURL[pfold(p.name)] = p.url; }); } catch (e) {}  // v10.3.0
   if (ME.access === 'admin') { document.getElementById('syncBtn').style.display = ''; if (location.hash.startsWith('#dtsync=')) setTimeout(importFromHash, 50); }
   render();
+  { const jq = new URLSearchParams(location.search).get('job'), q = jq && JOBS.find(x => x._id === jq);  // v11.33.0 job links for roles without Job Recaps
+    if (q) { const ds = ((q.schedule || {}).dates || []).slice().sort(), d = ds.find(x => x >= ymd(new Date())) || ds[0]; if (d) { VIEW = new Date(d + 'T12:00:00'); SEL = d; render(); } infoJob(jq); } }
   loadWx();
   if (ME.access === 'admin' && window.asbcRamp) asbcRamp.sync().then(r => console.log('ramp sync', r)).catch(e => console.warn('ramp sync', e.message));  // v9.6.0 hourly at most
 });
