@@ -106,7 +106,7 @@ select { background:#FFFFFF; border:1px solid var(--line); color:#1F2937; border
 // Team colors come from the assigned techs' first names: SF Team = Joseph, Eugene (orange); LA Team = Ivan, Mina (blue).
 firebase.initializeApp({ apiKey: "AIzaSyCSf560VkBf2esIH5rC-_Vcx349o7iIC-0", authDomain: "asbc-calculator.firebaseapp.com", projectId: "asbc-calculator" });
 const db = firebase.firestore();
-try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
+try { db.enablePersistence()  /* v11.35.0 single-tab: a frozen background tab no longer holds up new pages */.catch(() => {}); } catch (e) {}
 const TEAMS = { SF: { label: 'SF Team', names: ['joseph', 'eugene'] }, LA: { label: 'LA Team', names: ['ivan', 'mina'] } };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // v8.34.0 holidays: US holidays built in, plus company holidays set in D-Tools (synced into config/dtoolsEvents.holidays)

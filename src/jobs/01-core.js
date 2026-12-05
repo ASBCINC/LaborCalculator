@@ -5,7 +5,7 @@ firebase.initializeApp({ apiKey: "AIzaSyCSf560VkBf2esIH5rC-_Vcx349o7iIC-0", auth
 const db = firebase.firestore();
 // v8.18.0: works offline on site. Data the tech has opened is kept on the device; saves made with no signal
 // are queued and sync automatically when the connection returns.
-try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
+try { db.enablePersistence()  /* v11.35.0 single-tab: a frozen background tab no longer holds up new pages */.catch(() => {}); } catch (e) {}
 async function save(ref, data) {
   const p = ref.set(data, { merge: true });
   if (!navigator.onLine) { flash('No signal: saved on this device. It will sync automatically when you are back online.'); p.catch(() => {}); return; }

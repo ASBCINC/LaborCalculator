@@ -60,7 +60,7 @@ firebase.auth().onAuthStateChanged(async (u) => {
     if (jq && ASBCRoles.can(ME.access, 'calendar')) { location.replace('./calendar.html?job=' + encodeURIComponent(jq)); return; }
     return ASBCRoles.deny('recaps', app());
   }
-  if (['admin', 'management'].includes(ME.access)) { try { const st = await db.collection('config').doc('settings').get(); SETTINGS = (st.exists && st.data()) || {}; } catch (e) {} }  // v10.0.0 rates for revenue/loss
+  if (['admin', 'management'].includes(ME.access)) { try { const st = await quick(() => db.collection('config').doc('settings').get(), () => restDoc('config/settings'), 'settings'); SETTINGS = (st.exists && st.data()) || {}; } catch (e) {} }  // v10.0.0 rates for revenue/loss
     window.ASBCDiag && ASBCDiag.stage(qid ? 'opening job' : 'loading job list');
     try { if (qid) await showJob(qid); else if (new URLSearchParams(location.search).get('new') && ME.role !== 'rep') showNew(); else await showList(); window.ASBCDiag && ASBCDiag.ready(qid ? 'job' : 'list'); }
     catch (e) { app().innerHTML = '<div class="empty">Could not load: ' + esc(e.message) + '</div>'; window.ASBCDiag && ASBCDiag.fail('Could not load: ' + e.message); }  // v10.8.0 error log

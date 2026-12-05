@@ -6,7 +6,7 @@ firebase.initializeApp({ apiKey: "AIzaSyCSf560VkBf2esIH5rC-_Vcx349o7iIC-0", auth
 const db = firebase.firestore();
 // v8.18.0: works offline on site. Data the tech has opened is kept on the device; saves made with no signal
 // are queued and sync automatically when the connection returns.
-try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
+try { db.enablePersistence()  /* v11.35.0 single-tab: a frozen background tab no longer holds up new pages */.catch(() => {}); } catch (e) {}
 async function save(ref, data) {
   const p = ref.set(data, { merge: true });
   if (!navigator.onLine) { flash('No signal: saved on this device. It will sync automatically when you are back online.'); p.catch(() => {}); return; }
@@ -1084,7 +1084,7 @@ firebase.auth().onAuthStateChanged(async (u) => {
     if (jq && ASBCRoles.can(ME.access, 'calendar')) { location.replace('./calendar.html?job=' + encodeURIComponent(jq)); return; }
     return ASBCRoles.deny('recaps', app());
   }
-  if (['admin', 'management'].includes(ME.access)) { try { const st = await db.collection('config').doc('settings').get(); SETTINGS = (st.exists && st.data()) || {}; } catch (e) {} }  // v10.0.0 rates for revenue/loss
+  if (['admin', 'management'].includes(ME.access)) { try { const st = await quick(() => db.collection('config').doc('settings').get(), () => restDoc('config/settings'), 'settings'); SETTINGS = (st.exists && st.data()) || {}; } catch (e) {} }  // v10.0.0 rates for revenue/loss
     window.ASBCDiag && ASBCDiag.stage(qid ? 'opening job' : 'loading job list');
     try { if (qid) await showJob(qid); else if (new URLSearchParams(location.search).get('new') && ME.role !== 'rep') showNew(); else await showList(); window.ASBCDiag && ASBCDiag.ready(qid ? 'job' : 'list'); }
     catch (e) { app().innerHTML = '<div class="empty">Could not load: ' + esc(e.message) + '</div>'; window.ASBCDiag && ASBCDiag.fail('Could not load: ' + e.message); }  // v10.8.0 error log

@@ -543,3 +543,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.34.0 Techs add themselves to a job (Dec 4, 2026)
 - Jobs (installer view) "Add me to a job I'm working on": lists config/dtoolsEvents jobs (last 30 / next 14 days) the tech is not on; adds his email to schedule.techs + schedule.selfAdded (arrayUnion). Rules joinSelf(): installer may only add himself. The D-Tools import keeps hand-added techs. Admin list shows "(added self)".
+
+## v11.35.0 Load speed (Dec 5, 2026)
+- Jobs, Install Calendar, sign-off: Firestore persistence single-tab (was synchronizeTabs). Multi-tab mode routed new tabs through the primary tab; a frozen background tab stalled loads ~20 s (Jobs "users loaded @0.7s, job list @23.8s").
+- Jobs: admin settings read via quick() (2 s then REST) instead of a bare SDK get.
