@@ -527,3 +527,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 ## v11.30.0 Leaderboard removed (Dec 4, 2026)
 - Page key `leaderboard` removed from roles/sidebar/nav/home; calculator header ticker and link removed; home cards link to the Quote Log; leaderboard.html is a redirect to Home.
 - Kept: stats/<month> tally on quote save (home "Quotes this month" cards, weekly report) and leaderboard-core.js (used by index/jobs).
+
+## v11.31.0 Install Calendar weather (Dec 4, 2026)
+- calendar.html loadWx(): Open-Meteo (no key) daily code / high F / rain % for installs in the next 16 days, one multi-location request per load, sessionStorage 1 h. Position = schedule.geo, else team area (SF/LA). Company events skipped.
+- Badge on month chips and agenda (red at 50%+ rain); "Weather" row in the job/event card.

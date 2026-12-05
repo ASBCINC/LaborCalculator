@@ -47,6 +47,7 @@ h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
 .ev.done { opacity:.55; }
 .conf { background:#FDECEC; border:1px solid #F1A9A0; color:#B42318; border-radius:10px; padding:8px 12px; margin:0 0 10px; font-size:13px; } .conf b { color:#1F2937; }
 .warn { color:#B42318; font-weight:800; margin-right:3px; }
+.wx { margin-left:5px; font-weight:600; color:#4B5563; white-space:nowrap; } .wx.wet { color:#B42318; background:#FDECEC; border-radius:5px; padding:0 4px; }
 .crew { width:100%; border-collapse:collapse; font-size:12px; } .crew th, .crew td { border:1px solid #E3E7EE; padding:6px; vertical-align:top; text-align:left; } .crew th { color:#4B5563; font-size:11px; background:#FFFFFF; } .crew td.c { background:#FDECEC; } .crew .h { color:#1F6FD1; font-weight:700; } .crew .j { display:block; margin-top:2px; } .crewwrap { overflow-x:auto; }
 .icbg { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:80; display:flex; align-items:center; justify-content:center; padding:16px; }
 .ic { width:min(440px,100%); background:#FFFFFF; border:1px solid #E3E7EE; border-radius:16px; padding:16px; box-shadow:0 16px 40px rgba(0,0,0,.6); }
@@ -135,6 +136,38 @@ const t12 = v => { if (!v) return ''; const [h, m] = v.split(':').map(Number); r
 // v8.32.0: per-day windows from the D-Tools calendar (schedule.times[date]); D-Tools all-day events show "All day"
 const windowOf = (s, d) => { s = s || {}; const w = (d && s.times && s.times[d]) || (s.times && Object.keys(s.times).length ? null : s); return w && w.start ? t12(w.start) + (w.end ? '–' + t12(w.end) : '') : s.fromDtools ? 'All day' : 'Time TBD'; };
 const label = q => (q.project && q.project.dtoolsProjectName) || q.label || (q.project && q.project.customerName) || 'Untitled';  // v8.33.0 D-Tools project name first
+// v11.31.0 weather on installs in the next 16 days (Open-Meteo, free, no key): high temp and chance of rain at the job site
+// (schedule.geo from the hourly geocoder), else the team's area. Company events get none. One request per page load, cached 1 h.
+const WX = {}, WXAREA = { SF: [37.77, -122.42], LA: [34.07, -118.38] };
+const wxKey = (lat, lng) => (+lat).toFixed(1) + ',' + (+lng).toFixed(1);
+function wxPos(q) {
+  if (q._ev) { if (q._ev.kind === 'event') return null; return WXAREA[teamOfNames(q._ev.people) === 'LA' ? 'LA' : 'SF']; }
+  const g = (q.schedule || {}).geo || {}; if (typeof g.lat === 'number' && typeof g.lng === 'number') return [g.lat, g.lng];
+  return WXAREA[teamOf((q.schedule || {}).techs) === 'LA' ? 'LA' : 'SF'];
+}
+const WXI = c => c === 0 ? ['\u2600\uFE0F', 'Clear'] : c <= 2 ? ['\u{1F324}\uFE0F', 'Partly cloudy'] : c === 3 ? ['\u2601\uFE0F', 'Cloudy'] : c <= 48 ? ['\u{1F32B}\uFE0F', 'Fog'] : c <= 57 ? ['\u{1F326}\uFE0F', 'Drizzle']
+  : c <= 67 ? ['\u{1F327}\uFE0F', 'Rain'] : c <= 77 ? ['\u{1F328}\uFE0F', 'Snow'] : c <= 82 ? ['\u{1F327}\uFE0F', 'Showers'] : c <= 86 ? ['\u{1F328}\uFE0F', 'Snow showers'] : ['\u26C8\uFE0F', 'Thunderstorms'];
+function wxFor(q, d) { const p = wxPos(q); return p ? (WX[wxKey(p[0], p[1])] || {})[d] || null : null; }
+function wxText(w) { return WXI(w.c)[1] + ' · high ' + w.hi + '°F · ' + w.p + '% chance of rain'; }
+function wxBadge(q, d) { const w = wxFor(q, d); if (!w) return ''; return `<span class="wx${w.p >= 50 ? ' wet' : ''}" title="${esc(wxText(w))}">${WXI(w.c)[0]} ${w.hi}°${w.p >= 20 ? ' · ' + w.p + '%' : ''}</span>`; }
+async function loadWx() {
+  try {
+    const t0 = ymd(new Date()), t1 = ymd(new Date(Date.now() + 15 * 864e5)), keys = new Set();
+    JOBS.forEach(q => { if (((q.schedule || {}).dates || []).some(d => d >= t0 && d <= t1)) { const p = wxPos(q); if (p) keys.add(wxKey(p[0], p[1])); } });
+    EVENTS.forEach(e => { if (e.date >= t0 && e.date <= t1) { const p = wxPos({ _ev: e }); if (p) keys.add(wxKey(p[0], p[1])); } });
+    const list = [...keys].slice(0, 40); if (!list.length) return;
+    let cache = null; try { cache = JSON.parse(sessionStorage.getItem('asbcWx') || 'null'); } catch (e) {}
+    if (cache && Date.now() - cache.at < 36e5 && list.every(k => cache.wx[k])) { Object.assign(WX, cache.wx); return render(); }
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + list.map(k => k.split(',')[0]).join(',') + '&longitude=' + list.map(k => k.split(',')[1]).join(',')
+      + '&daily=weather_code,temperature_2m_max,precipitation_probability_max&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=16';
+    const r = await fetch(url); if (!r.ok) return; let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    j.forEach((loc, i) => { const dl = loc.daily || {}, out = {};
+      (dl.time || []).forEach((d, n) => { out[d] = { c: dl.weather_code[n] ?? 0, hi: Math.round(dl.temperature_2m_max[n] ?? 0), p: dl.precipitation_probability_max[n] ?? 0 }; });
+      WX[list[i]] = out; });
+    try { sessionStorage.setItem('asbcWx', JSON.stringify({ at: Date.now(), wx: WX })); } catch (e) {}
+    render();
+  } catch (e) { console.warn('weather', e.message); }
+}
 function render() {
   const teamF = document.getElementById('teamF').value;
   const y = VIEW.getFullYear(), m = VIEW.getMonth();
@@ -155,8 +188,8 @@ function render() {
     if (i === 35 && d.getMonth() !== m) break;
     html += `<div class="day ${d.getMonth() !== m ? 'out' : ''} ${k === today ? 'today' : ''} ${k === SEL ? 'sel' : ''}" data-day="${k}"><span class="num">${d.getDate()}</span>` +
       evs.filter(q => q._hol).map(q => `<span class="hol" title="${esc(q._hol)}">${esc(q._hol)}</span>`).join('') +
-      evs.filter(q => !q._hol).slice(0, 4).map(q => q._ev ? `<div class="ev dt ${q._team} ${q._ev.kind === 'event' ? 'cev' : ''} ${/complete/i.test(q._ev.status) || /installed|completed/i.test(q._ev.stage) ? 'done' : ''}" data-ev="${esc(q._ev.id)}" style="cursor:pointer" title="${esc(q._ev.name)} · ${esc(q._win)}${q._ev.desc ? ' · ' + esc(q._ev.desc) : ''}"><b><span class="dtb">${q._ev.kind === 'event' ? 'EVT' : 'D-T'}</span>${esc(q._ev.name)}</b><span class="t">${esc(q._win)}</span></div>`
-        : `<a class="ev ${q._team} ${['submitted', 'closed'].includes(q.status) ? 'done' : ''}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}" title="${esc(label(q))} · ${esc(q._win)}${((q.schedule || {}).notes || []).length ? ' · ' + esc(q.schedule.notes.join(' / ')) : ''}"><b>${CONF.some(c => c.date === k && [c.a, c.b].includes(label(q))) ? '<span class="warn">⚠</span>' : ''}${esc(label(q))}</b><span class="t">${esc(q._win)}</span></a>`).join('') +
+      evs.filter(q => !q._hol).slice(0, 4).map(q => q._ev ? `<div class="ev dt ${q._team} ${q._ev.kind === 'event' ? 'cev' : ''} ${/complete/i.test(q._ev.status) || /installed|completed/i.test(q._ev.stage) ? 'done' : ''}" data-ev="${esc(q._ev.id)}" style="cursor:pointer" title="${esc(q._ev.name)} · ${esc(q._win)}${q._ev.desc ? ' · ' + esc(q._ev.desc) : ''}"><b><span class="dtb">${q._ev.kind === 'event' ? 'EVT' : 'D-T'}</span>${esc(q._ev.name)}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></div>`
+        : `<a class="ev ${q._team} ${['submitted', 'closed'].includes(q.status) ? 'done' : ''}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}" title="${esc(label(q))} · ${esc(q._win)}${((q.schedule || {}).notes || []).length ? ' · ' + esc(q.schedule.notes.join(' / ')) : ''}"><b>${CONF.some(c => c.date === k && [c.a, c.b].includes(label(q))) ? '<span class="warn">⚠</span>' : ''}${esc(label(q))}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></a>`).join('') +
       (evs.filter(q => !q._hol).length > 4 ? `<div class="more">+${evs.filter(q => !q._hol).length - 4} more</div>` : '') + '</div>';
   }
   document.getElementById('cal').innerHTML = html + '</div>';
@@ -174,15 +207,15 @@ function renderAgenda(byDay) {
     (days.flatMap(k => (byDay[k] || []).map(q => ({ k, q }))).map(({ k, q }) => { const day = SEL ? '' : esc(new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ';
       if (q._hol) return `<div class="aev holr"><div style="flex:1;min-width:0"><div class="nm" style="color:#0F766E">${esc(q._hol)}</div><div class="meta">${day}Holiday</div></div></div>`;
       if (q._ev) { const e = q._ev; return `<div class="aev dt ${q._team} ${e.kind === 'event' ? 'cev' : ''}" data-ev="${esc(e.id)}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${e.kind === 'event' ? 'COMPANY EVENT · NO LABOR' : 'D-TOOLS'}</span>${esc(e.name)}</div>
-        <div class="meta">${day}${esc(q._win)} · ${esc(e.people.join(', ') || 'Nobody assigned')}${e.client ? ' · ' + esc(e.client) : ''}${e.address ? ' · ' + esc(e.address) : ''}</div>${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>${teamTag(q._team)}</div>`; }
+        <div class="meta">${day}${esc(q._win)}${wxBadge(q, k)} · ${esc(e.people.join(', ') || 'Nobody assigned')}${e.client ? ' · ' + esc(e.client) : ''}${e.address ? ' · ' + esc(e.address) : ''}</div>${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>${teamTag(q._team)}</div>`; }
       const sc = q.schedule || {};
       return `<a class="aev ${q._team}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}"><div style="flex:1;min-width:0"><div class="nm">${esc(label(q))}</div>
-      <div class="meta">${day}${esc(q._win)} · ${esc((sc.techs || []).map(nameOf).join(', ') || 'No techs')}${(q.project || {}).dtoolsClientName ? ' · ' + esc(q.project.dtoolsClientName) : ''}${sc.address ? ' · ' + esc(sc.address) : ''}</div>${(sc.notes || []).length ? `<div class="desc">${esc(sc.notes.join('\n'))}</div>` : ''}</div>${teamTag(q._team)}</a>`; }).join('') || '<div class="empty" style="padding:14px 0">Nothing scheduled.</div>');
+      <div class="meta">${day}${esc(q._win)}${wxBadge(q, k)} · ${esc((sc.techs || []).map(nameOf).join(', ') || 'No techs')}${(q.project || {}).dtoolsClientName ? ' · ' + esc(q.project.dtoolsClientName) : ''}${sc.address ? ' · ' + esc(sc.address) : ''}</div>${(sc.notes || []).length ? `<div class="desc">${esc(sc.notes.join('\n'))}</div>` : ''}</div>${teamTag(q._team)}</a>`; }).join('') || '<div class="empty" style="padding:14px 0">Nothing scheduled.</div>');
 }
 // v9.2.0 tapping a job opens a customer card (name, address, appointment days and times, crew, sales rep) instead of the full job page
 document.getElementById('agenda').addEventListener('click', e => { const c = e.target.closest('[data-q],[data-ev]'); if (!c) return; e.preventDefault(); c.dataset.q ? infoJob(c.dataset.q) : infoEv(c.dataset.ev); });
 const pfold = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-function infoCard({ title, client, contact, address, when, crew, team, rep, notes, href, pdf, files, parts, dt }) {
+function infoCard({ title, client, contact, address, when, crew, team, rep, notes, href, pdf, files, parts, dt, wx }) {
   document.querySelectorAll('.icbg').forEach(x => x.remove());
   const bg = document.createElement('div'); bg.className = 'icbg';
   const row = (k, v) => v ? `<div class="icr"><div class="ick">${k}</div><div class="icv">${v}</div></div>` : '';
@@ -191,6 +224,7 @@ function infoCard({ title, client, contact, address, when, crew, team, rep, note
     ${contact && contact.phone ? row('Client phone', `${contact.name ? esc(contact.name) + ' · ' : ''}<a href="tel:${esc(String(contact.phone).replace(/[^\d+]/g, ''))}">${esc(contact.phone)}</a>`) : ''}
     ${row('Address', address ? `<a href="https://maps.google.com/?q=${encodeURIComponent(address)}" target="_blank" rel="noopener">${esc(address)}</a>` : '—')}
     ${row('Appointment', when.map(w => esc(w)).join('<br>') || '—')}
+    ${(wx || []).length ? row('Weather', wx.map(w => esc(w)).join('<br>')) : ''}
     ${row('Assigned', esc(crew || 'Nobody assigned'))}
     ${row('Sales rep', esc(rep || '—'))}
     ${parts ? row('Parts', parts) : ''}
@@ -206,7 +240,7 @@ function infoJob(id) {
   const q = JOBS.find(x => x._id === id); if (!q) return; const sc = q.schedule || {}, p = q.project || {};
   infoCard({ title: label(q), client: p.dtoolsClientName || p.customerName || q.label, contact: p.clientContact, address: sc.address, when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
     crew: (sc.techs || []).map(nameOf).join(', '), team: teamOf(sc.techs), rep: p.salesManagerName, notes: (sc.notes || []).join(' · '), href: './jobs.html?quote=' + encodeURIComponent(id),
-    pdf: p.proposalPdf, files: p.files || [], parts: partsTxt(q.parts), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
+    pdf: p.proposalPdf, files: p.files || [], parts: partsTxt(q.parts), wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
 }
 // v9.3.0 parts readiness from D-Tools item statuses
 function partsTxt(pt) { if (!pt || !pt.total) return ''; if (pt.ready >= pt.total) return `<span style="color:#0E7A4D">All ${pt.total} items staged</span>`;
@@ -217,7 +251,7 @@ function infoEv(id) {
   const same = EVENTS.filter(x => x.name === e.name && x.kind === e.kind).sort((a, b) => a.date.localeCompare(b.date));
   infoCard({ title: e.name, client: e.client || (e.kind === 'event' ? 'D-Tools event' : ''), address: e.address,
     when: same.map(x => dayLbl(x.date) + ' · ' + (x.start ? t12(x.start) + (x.end ? '–' + t12(x.end) : '') : 'All day')),
-    crew: (e.people || []).join(', '), team: teamOfNames(e.people), rep: '', notes: e.desc, dt: PURL[pfold(e.name)] || dtLink(e.pid) });
+    crew: (e.people || []).join(', '), team: teamOfNames(e.people), rep: '', notes: e.desc, wx: same.map(x => { const w = wxFor({ _ev: x }, x.date); return w ? dayLbl(x.date) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(e.name)] || dtLink(e.pid) });
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.icbg').forEach(x => x.remove()); });
 // v9.3.0 Crew week: who is booked each day (leads + installers), hours per day, double-bookings in red
@@ -360,6 +394,7 @@ firebase.auth().onAuthStateChanged(async u => {
   if (['admin', 'management', 'director', 'assistant'].includes(ME.access)) try { const pd = await db.collection('pipeline').doc('data').get(); PIPE = pd.exists ? (JSON.parse(pd.data().json || '{}').projects || {}) : {}; Object.values(PIPE).forEach(p => { if (p.url) PURL[pfold(p.name)] = p.url; }); } catch (e) {}  // v10.3.0
   if (ME.access === 'admin') { document.getElementById('syncBtn').style.display = ''; if (location.hash.startsWith('#dtsync=')) setTimeout(importFromHash, 50); }
   render();
+  loadWx();
   if (ME.access === 'admin' && window.asbcRamp) asbcRamp.sync().then(r => console.log('ramp sync', r)).catch(e => console.warn('ramp sync', e.message));  // v9.6.0 hourly at most
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
