@@ -290,7 +290,7 @@ async function showList() {
       <div class="qtop"><div><div class="qname">${esc(label(q))} ${stBadge(q.status)} ${jsBadge((q.job || {}).jobStatus)}${isSigned(q) ? ' <span class="st st-closed">' + (q.signoff.concerns ? 'SIGNED · CONCERNS' : 'SIGNED') + '</span>' : ''}</div>
       <div class="qmeta">${esc((q.project || {}).dtoolsClientName || '')}${(q.project || {}).dtoolsOppNumber ? ' · #' + esc(q.project.dtoolsOppNumber) : ''} · Rep: ${esc((q.project || {}).salesManagerName || '—')}</div>${subLabel(q) ? `<div class="qmeta">${esc(subLabel(q))}</div>` : ''}</div>
       <div class="qnums"><div class="qnum-b" style="white-space:pre-line">${esc(dayWins(q.schedule || {}, '\n') || 'Not scheduled')}</div>
-      <div class="qmeta">${esc(((q.schedule || {}).techs || []).map(nameOf).join(', '))}${teamCls(q) && teamCls(q) !== 'BOTH' ? ` <span class="tm ${teamCls(q)}">${teamCls(q)} Team</span>` : ''}</div>${ME.role === 'admin' ? `<button class="qbtn qbtn-del" style="margin-top:6px" onclick="event.preventDefault();event.stopPropagation();deleteJob('${esc(q._id)}')">Delete</button>` : ''}</div></div></div></a>`).join('') : '<div class="empty" style="padding:10px 0">None</div>')).join('')
+      <div class="qmeta">${esc(((q.schedule || {}).techs || []).map(e => nameOf(e) + (((q.schedule || {}).selfAdded || []).includes(e) ? ' (added self)' : '')).join(', '))}${teamCls(q) && teamCls(q) !== 'BOTH' ? ` <span class="tm ${teamCls(q)}">${teamCls(q)} Team</span>` : ''}</div>${ME.role === 'admin' ? `<button class="qbtn qbtn-del" style="margin-top:6px" onclick="event.preventDefault();event.stopPropagation();deleteJob('${esc(q._id)}')">Delete</button>` : ''}</div></div></div></a>`).join('') : '<div class="empty" style="padding:10px 0">None</div>')).join('')
     + (!ARCH && archived.length ? `<p class="qmeta" style="margin-top:14px"><a href="./jobs.html?archive=1" style="color:#1F6FD1">Archive: ${archived.length} report${archived.length === 1 ? '' : 's'} older than 30 days ›</a></p>` : '')
     + (ME.role === 'admin' && !ARCH ? '<p class="qmeta" style="margin-top:14px">To schedule any quote (even one not yet Won), open it from the Quote Log and tap Job.</p>' : '');
 }
@@ -302,6 +302,7 @@ const sentQ = q => ['submitted', 'closed'].includes(q.status);
 function dayWin(q, d) { const sc = q.schedule || {}; const w = (sc.times || {})[d] || (!sc.times || !Object.keys(sc.times).length ? sc : null); return w && w.start ? tWin(w) : 'All day'; }
 function chip(q) { if (sentQ(q)) return '<span class="tchip sent">✓ Report submitted</span>'; if ((q.job || {}).savedAt) return '<span class="tchip saved">Report started, not submitted</span>'; return '<span class="tchip new">Report not started</span>'; }
 function techList(jobs, archived) {
+  window.__myJobs = new Set(jobs.concat(archived || []).map(q => q._id));  // v11.34.0 for joinDialog
   const t = TODAY(), first = (ME.name || '').split(' ')[0], ds = q => ((q.schedule || {}).dates || []).slice().sort();
   const todayJobs = jobs.filter(q => ds(q).includes(t));
   const late = jobs.filter(q => !todayJobs.includes(q) && q.status === 'scheduled' && ds(q).some(d => d < t) && !ds(q).some(d => d > t));
@@ -326,6 +327,8 @@ function techList(jobs, archived) {
     ${done.length ? `<details style="margin-top:16px"><summary>Submitted reports (${done.length})</summary>${done.map(q => row(q, ds(q).pop() || '')).join('')}</details>` : ''}
     ${archived.length ? `<p class="qmeta" style="margin-top:10px"><a href="./jobs.html?archive=1" style="color:#1F6FD1">Older reports (${archived.length}) ›</a></p>` : ''}
     <div class="tsec dim" style="margin-top:26px">Not on the schedule?</div>
+    <button class="tbtn ghost" onclick="joinDialog()">➕ Add me to a job I'm working on</button>
+    <div class="qmeta" style="margin:6px 0 12px">For a scheduled job you helped on but weren't assigned to in D-Tools, so you can log your hours and close it out.</div>
     <button class="tbtn ghost" onclick="showNew()">🚨 Unscheduled / emergency visit</button>
     <div class="qmeta" style="margin-top:6px">Only for visits that are not on the D-Tools calendar. Scheduled jobs appear here automatically.</div>`;
 }
@@ -412,6 +415,46 @@ async function hideJob(id) {
   showList();
 }
 
+
+// v11.34.0 a tech who worked a job but isn't assigned to it in D-Tools adds himself to the app's crew (schedule.techs; the
+// D-Tools import keeps hand-added techs). Jobs come from the D-Tools calendar copy (config/dtoolsEvents, readable by everyone):
+// last 30 days and next 14. The rules allow an installer only to add his own email (recorded in schedule.selfAdded).
+async function joinDialog() {
+  document.querySelectorAll('.jbg').forEach(x => x.remove());
+  const bg = document.createElement('div'); bg.className = 'jbg';
+  bg.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:999;display:flex;align-items:flex-start;justify-content:center;padding:50px 12px;overflow:auto';
+  bg.innerHTML = '<div style="background:#FFFFFF;color:#1F2937;border-radius:14px;max-width:540px;width:100%;padding:16px;display:flex;flex-direction:column;gap:8px">Loading jobs…</div>';
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-jx]')) bg.remove(); });
+  document.body.appendChild(bg); const md = bg.firstChild;
+  let evs = [];
+  try { const s = await db.collection('config').doc('dtoolsEvents').get(); evs = (s.exists && s.data().events) || []; }
+  catch (e) { md.innerHTML = '<div>Could not load the schedule: ' + esc(e.code || e.message) + '</div><button class="qbtn" data-jx>Close</button>'; return; }
+  const day = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), lo = day(-30), hi = day(14), mine = window.__myJobs || new Set();
+  const by = {};
+  evs.filter(e => e.job && e.kind !== 'event' && e.date >= lo && e.date <= hi && !mine.has(e.job)).forEach(e => {
+    const j = by[e.job] = by[e.job] || { id: e.job, name: e.name || 'Job', client: e.client || '', dates: new Set(), people: new Set(), addr: e.address || '' };
+    j.dates.add(e.date); (e.people || []).forEach(p => j.people.add(p)); });
+  const t = TODAY(), list = Object.values(by).map(j => Object.assign(j, { ds: [...j.dates].sort() }))
+    .sort((a, b) => Math.abs(new Date(a.ds.find(d => d >= t) || a.ds[a.ds.length - 1]) - new Date(t)) - Math.abs(new Date(b.ds.find(d => d >= t) || b.ds[b.ds.length - 1]) - new Date(t)));
+  md.innerHTML = `<div style="font-size:17px;font-weight:700">Add me to a job</div>
+    <div class="qmeta">Jobs on the D-Tools calendar from the last 30 days and the next 2 weeks that you're not on yet. Pick the one you worked on.</div>
+    <input id="jq" placeholder="Search job, client or crew" style="min-height:40px;border:1px solid #D5DBE4;border-radius:9px;padding:0 10px;font-size:15px">
+    <div id="jl" style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto"></div>
+    <div class="qmeta">Not listed? Use "Unscheduled / emergency visit" instead.</div>
+    <div style="text-align:right"><button class="qbtn" data-jx>Close</button></div>`;
+  const draw = q => { const f = String(q || '').toLowerCase();
+    const rows = list.filter(j => !f || [j.name, j.client, [...j.people].join(' '), j.addr].join(' ').toLowerCase().includes(f));
+    md.querySelector('#jl').innerHTML = rows.map(j => `<div style="border:1px solid #E3E8EF;border-radius:10px;padding:8px 10px;display:flex;gap:8px;align-items:center;justify-content:space-between">
+      <div style="min-width:0"><b>${esc(j.name)}</b><div class="qmeta">${esc(j.ds.map(fmtDate).join(', '))}${j.people.size ? ' · ' + esc([...j.people].join(', ')) : ' · nobody assigned'}</div>${j.addr ? `<div class="qmeta">${esc(j.addr)}</div>` : ''}</div>
+      <button class="qbtn gold" data-join="${esc(j.id)}">Add me</button></div>`).join('') || '<div class="qmeta">No jobs match.</div>'; };
+  draw(''); md.querySelector('#jq').oninput = e => draw(e.target.value);
+  md.addEventListener('click', async e => { const b = e.target.closest('[data-join]'); if (!b) return; const j = by[b.dataset.join];
+    if (!confirm(`Add yourself to ${j.name}? You'll be on the crew in the app so you can log your hours and close it out. Anthony can see that you added yourself.`)) return;
+    b.disabled = true; b.textContent = 'Adding…';
+    try { await db.collection('quotes').doc(j.id).update({ 'schedule.techs': firebase.firestore.FieldValue.arrayUnion(ME.email), 'schedule.selfAdded': firebase.firestore.FieldValue.arrayUnion(ME.email) });
+      location.href = '?quote=' + encodeURIComponent(j.id); }
+    catch (x) { b.disabled = false; b.textContent = 'Add me'; alert('Could not add you: ' + (x.code || x.message) + '. Ask Anthony to add you in D-Tools.'); } });
+}
 // ---------- v8.24.0: steps, missing-field sheet, steppers, autosave, edit & resubmit ----------
 let STEP = 1, EDIT = false, SAVE_T = null, ADD_DAY = false;  // v10.1.0 ADD_DAY: edit opened from "Log another day"
 const STEP_NAMES = ['Time', 'Products', 'Recap', 'Photos &amp; sign-off'];  // v11.17.0 the long name shortens on phones (jobs.css .sn)

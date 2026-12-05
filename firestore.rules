@@ -69,8 +69,18 @@ service cloud.firestore {
       allow write: if storeBoss(store);
     }
     // Quotes and job reports: the whole team works on these.
+    // v11.34.0 an installer may add only himself to a job's crew (Jobs "Add me to a job"): schedule.techs gains exactly his email
+    function joinSelf() {
+      let a = resource.data.get('schedule', {}); let b = request.resource.data.get('schedule', {});
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule'])
+        && b.diff(a).affectedKeys().hasOnly(['techs', 'selfAdded'])
+        && b.get('techs', []).toSet().difference(a.get('techs', []).toSet()) == [em()].toSet()
+        && a.get('techs', []).toSet().difference(b.get('techs', []).toSet()).size() == 0
+        && b.get('selfAdded', []).toSet().difference(a.get('selfAdded', []).toSet()).hasOnly([em()]);
+    }
     match /quotes/{id} {
-      allow read, update: if approved() && (!installer() || em() in resource.data.schedule.techs);
+      allow read: if approved() && (!installer() || em() in resource.data.schedule.techs);
+      allow update: if approved() && (!installer() || em() in resource.data.schedule.techs || joinSelf());
       allow create: if approved() && (!installer() || em() in request.resource.data.schedule.techs);
       allow delete: if approved() && !installer();
     }

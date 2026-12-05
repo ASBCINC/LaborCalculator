@@ -540,3 +540,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - Jobs slow on iPhones (cache stall: 5 s per step): quick() 2 s head start, then devices that stalled read via REST for 3 days (localStorage asbcSdkSlow).
 - Roles without Job Recaps (reps, directors) opening jobs.html?quote= (Teams/Outlook links) now go to calendar.html?job= which opens the job card; was "isn't part of your role" and a false "slow" log.
 - diag: no "late" log after 5 min (page left in background).
+
+## v11.34.0 Techs add themselves to a job (Dec 4, 2026)
+- Jobs (installer view) "Add me to a job I'm working on": lists config/dtoolsEvents jobs (last 30 / next 14 days) the tech is not on; adds his email to schedule.techs + schedule.selfAdded (arrayUnion). Rules joinSelf(): installer may only add himself. The D-Tools import keeps hand-added techs. Admin list shows "(added self)".
