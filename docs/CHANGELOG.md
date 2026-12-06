@@ -553,3 +553,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## Dec 5, 2026: CLAUDE.md split
 - CLAUDE.md is now a short current guide; this file keeps the full history. Add each new version here.
+
+## v11.36.0 Needs action inbox (Dec 6, 2026)
+- inbox.js: owner-only "Needs action" panel at the top of Home (Firestore inbox/{id}, rules isOwner()). Items from texts, calls, email, Teams, meetings, D-Tools; request/review highlighted; Done hides (kept 30 days so never re-added).
+- Scheduled tasks add items with `await asbcInboxAdd([{id,title,source,kind,from,project,detail,url,due,at}])` on home.html?dash=1 in the built-in browser. Replaces Microsoft To Do.

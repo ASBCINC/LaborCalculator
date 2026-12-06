@@ -21,8 +21,8 @@
               }
           });
 
-        const APP_VERSION = '11.35.0';
-        const BUILD_DATE = '2026-12-05';
+        const APP_VERSION = '11.36.0';
+        const BUILD_DATE = '2026-12-06';
         let HOURLY_RATE = 200;
 
         // Add-on labor options for the dropdown on every product tile.
