@@ -1,6 +1,6 @@
-// ASBC Labor Calculator service worker (v11.36.0): offline-ready, network-first.
-const CACHE_NAME = 'asbc-tools-v11.36.0';
-// update marker for app copies older than v11.11.1 (their update check only looks for this name): asbc-calc-v11.36.0
+// ASBC Labor Calculator service worker (v11.37.0): offline-ready, network-first.
+const CACHE_NAME = 'asbc-tools-v11.37.0';
+// update marker for app copies older than v11.11.1 (their update check only looks for this name): asbc-calc-v11.37.0
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -14,7 +14,6 @@ const CORE_ASSETS = [
   './jobs.css',
   './signoff.html',
   './calendar.html',
-  './pipeline.html',
   './home.html',
   './users.html',
   './store-calendar.html',

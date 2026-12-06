@@ -3,7 +3,7 @@
 // (e.g. Refresh, Install app) stays in front of the links. Links follow the signed-in person's role (roles.js).
 (function () {
   const LINKS = [['home', 'Home', './home.html'], ['calendar', 'Install Calendar', './calendar.html'], ['calculator', 'Calculator', './index.html?calc=1'],
-    ['recaps', 'Jobs', './jobs.html'], ['pipeline', 'Pipeline', './pipeline.html'], ['expenses', 'Expenses', './expenses.html'],
+    ['recaps', 'Jobs', './jobs.html'], ['expenses', 'Expenses', './expenses.html'],
     ['quotes', 'Quotes', './log.html'], ['users', 'Users', './users.html']];
   const EXTRA = ['expenses', 'quotes', 'users'];  // folded into "More" on phones
   const css = `#asbcNav{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}

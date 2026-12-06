@@ -21,7 +21,7 @@
               }
           });
 
-        const APP_VERSION = '11.36.0';
+        const APP_VERSION = '11.37.0';
         const BUILD_DATE = '2026-12-06';
         let HOURLY_RATE = 200;
 
@@ -1380,7 +1380,7 @@
                 showAuthGate(false);
                 { const cl = document.getElementById('calLink'); if (cl) { cl.classList.remove('hidden'); cl.classList.add('block'); } }  // v8.26.0
                 { const A = currentUserProfile.access, show = (id, ok) => { const el = document.getElementById(id); if (el) { el.classList.toggle('hidden', !ok); el.classList.toggle('block', !!ok); } };  // v8.29.0 links by role
-                  show('homeLink', true); show('pipeLink', ASBCRoles.can(A, 'pipeline')); }
+                  show('homeLink', true); }
                 if (currentUserProfile.role === 'tech') { const jl = document.getElementById('jobsLink'); jl.classList.remove('hidden'); jl.classList.add('block'); jl.textContent = 'My Jobs'; }
                 if (isAdminUser()) {
                     const jl = document.getElementById('jobsLink'); jl.classList.remove('hidden'); jl.classList.add('block');

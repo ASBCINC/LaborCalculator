@@ -3,13 +3,12 @@
 // The old top-menu links (nav.js / the calculator header) are hidden by tools.css; buttons marked data-keep stay in the page header.
 (function () {
   if (window.ASBCSidebar) return;
-  const APP_VER = '11.36.0', APP_DATE = '2026-12-06';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
+  const APP_VER = '11.37.0', APP_DATE = '2026-12-06';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
   const LINKS = [
     ['home', 'Dashboard', './home.html?dash=1', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
     ['calculator', 'Calculator', './index.html?calc=1', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>'],
     ['recaps', 'Jobs', './jobs.html', '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>'],
     ['calendar', 'Install Calendar', './calendar.html', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
-    ['pipeline', 'Pipeline', './pipeline.html', '<path d="M4 6h16M7 12h10M10 18h4"/>'],
     ['quotes', 'Quote Log', './log.html', '<path d="M7 4h10l3 3v13H4V4z"/><path d="M8 11h8M8 15h6"/>'],
     ['expenses', 'Project Expenses', './expenses.html', '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>'],
     ['knowledge', 'Knowledge Center', './knowledge.html', '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7M9 11h5"/>'],
@@ -17,8 +16,7 @@
     ['design', 'Design Center', './design.html', '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>'],
     ['laborreview', 'Labor Review', './labor-review.html', '<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>'],
     ['users', 'User Roles', './users.html', '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M21 20a6 6 0 0 0-4-5.6"/>']];
-  const PAGE = { 'home.html': 'home', 'index.html': 'calculator', '': 'calculator', 'jobs.html': 'recaps', 'calendar.html': 'calendar', 'pipeline.html': 'pipeline',
-    'log.html': 'quotes', 'expenses.html': 'expenses', 'users.html': 'users', 'store-calendar.html': 'storecal', 'design.html': 'design', 'knowledge.html': 'knowledge', 'labor-review.html': 'laborreview', 'tool-wire.html': 'design', 'tool-poe.html': 'design', 'tool-tv.html': 'design', 'tool-rack.html': 'design', 'tool-shades.html': 'design', 'tool-lighting.html': 'design', 'tool-ip.html': 'design' }[location.pathname.split('/').pop()] || '';
+  const PAGE = { 'home.html': 'home', 'index.html': 'calculator', '': 'calculator', 'jobs.html': 'recaps', 'calendar.html': 'calendar', 'log.html': 'quotes', 'expenses.html': 'expenses', 'users.html': 'users', 'store-calendar.html': 'storecal', 'design.html': 'design', 'knowledge.html': 'knowledge', 'labor-review.html': 'laborreview', 'tool-wire.html': 'design', 'tool-poe.html': 'design', 'tool-tv.html': 'design', 'tool-rack.html': 'design', 'tool-shades.html': 'design', 'tool-lighting.html': 'design', 'tool-ip.html': 'design' }[location.pathname.split('/').pop()] || '';
   const LOGO = '<svg aria-hidden="true" width="40" height="40" viewBox="0 0 120 120"><rect x="4" y="4" width="112" height="112" rx="26" fill="#FFFFFF"/><path d="M36 92 L60 28 L84 92" fill="none" stroke="#2F7FD1" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><rect x="38" y="62" width="44" height="12" rx="6" fill="#C7A66A"/><circle cx="60" cy="68" r="3.5" fill="#FFFFFF"/></svg>';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = p => `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;

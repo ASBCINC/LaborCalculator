@@ -74,8 +74,6 @@
     const order = { high: 0, medium: 1, low: 2 }; alerts.sort((a, b) => order[a.level] - order[b.level]);
     cards.push({ label: 'Installs next 7 days', value: String(upcoming(jobs).length), sub: 'all crews', href: './calendar.html' });
     cards.push({ label: 'Reports to review', value: String(jobs.filter(q => q.status === 'submitted').length), sub: 'submitted by techs', href: './jobs.html' });
-    try { const pd = await db.collection('pipeline').doc('data').get(); if (pd.exists) { const d = JSON.parse(pd.data().json || '{}'), act = Object.values(d.projects || {}).filter(x => !/completed/i.test(x.stage || ''));
-      cards.push({ label: 'Active projects', value: String(act.length), sub: '$' + Math.round(act.reduce((a, x) => a + (Number(x.price) || 0), 0)).toLocaleString('en-US') + ' total', href: './pipeline.html' }); } } catch (e) {}
     cards.push({ label: 'Quotes this month', value: String(Object.values(stats).reduce((a, r) => a + (r.quotes || 0), 0)), sub: '$' + Math.round(Object.values(stats).reduce((a, r) => a + (r.total || 0), 0)).toLocaleString('en-US') + ' quoted', href: './log.html' });
     return { alerts, cards };
   }

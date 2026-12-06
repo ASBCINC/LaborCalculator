@@ -57,7 +57,7 @@
     try {
       const pd = await db.collection('pipeline').doc('data').get();
       if (pd.exists) { const d = JSON.parse(pd.data().json || '{}');
-        if (hoursAgo(d.generatedAt) > 30) issues.push({ level: 'medium', text: 'Pipeline data is ' + Math.round(hoursAgo(d.generatedAt)) + ' hours old (Sync D-Tools opportunities workflow)', href: './pipeline.html', items: [] }); }
+        if (hoursAgo(d.generatedAt) > 30) issues.push({ level: 'medium', text: 'Pipeline data is ' + Math.round(hoursAgo(d.generatedAt)) + ' hours old (Sync D-Tools opportunities workflow)', href: './calendar.html', items: [] }); }
     } catch (e) {}
     const order = { high: 0, medium: 1, low: 2 };
     issues.sort((a, b) => order[a.level] - order[b.level]);
