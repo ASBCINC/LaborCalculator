@@ -76,8 +76,7 @@ const SEED_V = 3, SEED = [
   { id: 's-rack', section: 'tool', cat: 'Racks', name: 'Rack Planner', url: './tool-rack.html', desc: 'Rack units, heat load (BTU/hr) and circuit load for a rack.' },
   { v: 2, id: 's-shades', section: 'tool', cat: 'Shades', name: 'Shade Measurement Sheet', url: './tool-shades.html', desc: 'Three-point window measurements, order sizes, out-of-square and depth checks, printable shade schedule.' },
   { v: 2, id: 's-lighting', section: 'tool', cat: 'Lighting', name: 'Lighting Control Count', url: './tool-lighting.html', desc: 'Room-by-room dimmers, switches, companions, keypads and wall boxes for Lutron bids.' },
-  { v: 2, id: 's-ip', section: 'tool', cat: 'Network', name: 'IP / VLAN Plan', url: './tool-ip.html', desc: 'VLANs and device addresses for a job; saves to the job recap and PDF.' },
-  { v: 3, id: 's-render', section: 'tool', cat: 'Displays', name: 'Room Render Prompt', url: './tool-render.html', desc: 'Lay out speakers in a room, copy an AI image prompt, upload the picture for the proposal header.' }];
+  { v: 2, id: 's-ip', section: 'tool', cat: 'Network', name: 'IP / VLAN Plan', url: './tool-ip.html', desc: 'VLANs and device addresses for a job; saves to the job recap and PDF.' }];
 let LINKS = [], ADMIN = false, EDIT = null, Q = '';
 const okUrl = u => /^https:\/\/[^\s]+$/i.test(u) || /^\.\/[\w.-]+(\?[^\s]*)?$/.test(u);
 function card(l) {
@@ -129,7 +128,7 @@ firebase.auth().onAuthStateChanged(async u => {
   if (!ASBCRoles.can(access, 'design')) return ASBCRoles.deny('design', document.getElementById('app'));
   ADMIN = access === 'admin';
   let seeded = 0;
-  try { const d = await REF.get(); LINKS = ((d.exists && d.data().links) || []).filter(l => l && l.name && l.url); seeded = (d.exists && d.data().seedV) || 0; } catch (e) { LINKS = []; seeded = SEED_V; }
+  try { const d = await REF.get(); LINKS = ((d.exists && d.data().links) || []).filter(l => l && l.name && l.url && l.id !== 's-render'); /* v11.40.0 Room Render Prompt retired */  seeded = (d.exists && d.data().seedV) || 0; } catch (e) { LINKS = []; seeded = SEED_V; }
   if (seeded < SEED_V) {
     LINKS = LINKS.concat(SEED.filter(x => (x.v || 1) > seeded && !LINKS.some(l => l.id === x.id)).map(({ v, ...x }) => x));
     if (ADMIN) REF.set({ links: LINKS, seedV: SEED_V, updatedAt: new Date() }, { merge: true }).catch(() => {});

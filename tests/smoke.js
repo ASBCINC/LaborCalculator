@@ -42,7 +42,7 @@ const PAGES = [
   ['design.html', '#app .sect'],
   ['knowledge.html', '#app .br'],
   ['labor-review.html', '#app .box'],
-  ['tool-wire.html', '#res .tile'], ['tool-poe.html', '#out .tile'], ['tool-tv.html', '#rec .tile'], ['tool-render.html', '#ph .top'], ['tool-rack.html', '#out .tile'],
+  ['tool-wire.html', '#res .tile'], ['tool-poe.html', '#out .tile'], ['tool-tv.html', '#rec .tile'], ['tool-rack.html', '#out .tile'],
   ['tool-shades.html', '#sum .tile'], ['tool-lighting.html', '#sum .tile'], ['tool-ip.html', '#sum .tile']
 ];
 const IGNORE = [/favicon/i, /net::ERR/i, /Failed to load resource/i, /service ?worker/i, /ResizeObserver loop/i];

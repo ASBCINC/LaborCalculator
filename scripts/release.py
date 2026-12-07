@@ -74,7 +74,7 @@ def bump(v):
 
 def lint():
     bad = 0
-    for f in ("index.html", "log.html", "jobs.html", "signoff.html", "calendar.html", "home.html", "users.html", "expenses.html"):
+    for f in ("index.html", "log.html", "jobs.html", "signoff.html", "calendar.html", "home.html", "users.html", "expenses.html", "design.html", "store-calendar.html", "knowledge.html"):
         s = rd(f)
         for i, m in enumerate(re.finditer(r"<script>(.*?)</script>", s, re.S)):
             t = tempfile.NamedTemporaryFile("w", suffix=".js", delete=False); t.write(m.group(1)); t.close()
