@@ -561,3 +561,8 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 ## v11.37.0 Pipeline page removed (Dec 6, 2026)
 - Anthony views projects in D-Tools now. Page key `pipeline` removed (roles, sidebar, nav, home, calculator header link, User Roles matrix); pipeline.html redirects to Home; "Active projects" $ card removed from the admin Home; labor_revenue.py step removed from the hourly workflow.
 - Kept: sync_pipeline.py and pipeline/data (Install Calendar D-Tools links + client phone, Jobs quoted hours/parts/files, prep reminders, Project Expenses, health checks). The Needs action inbox on Home is the place for texts/emails/Teams/requests.
+
+## v11.38.0 Room Render Prompt (Dec 7, 2026)
+- tool-render.html (Design Center tool, seed v3): project form, amps, speakers (AV Proposal Builder shape), top-down SVG plan, imagePrompt() + Copy (clipboard in the click handler, else the prompt box is selected), concept-render upload shown in a proposal header via an object URL (never stored or uploaded), layout JSON download/load. Dark theme on this page only. Layout kept in sessionStorage.
+- Wiring plan (same release): per-speaker connection, cable, estimated run and power from B&O rules (Theatre 8 PL / 8 WPL / 4 DPL, Core 2/2, Beolab 28/8 no PL daisy-chain, BeoAmp 2 two channels, gain mid, volume 5 with Theatre + Celestial), amp channel checks, cable list, labor from live config/catalog tiles (run tile by job type), Knowledge Center manual links. New project fields: ceil, eqX, eqY, job.
+- Finish suggestions per product (Beolab 28/8/18/19/50/90, Beosound Theatre/Stage/Premiere) from the D-Tools Products export (names and finishes only, no prices); color field list follows the product; warns on a finish not listed for that product.
