@@ -88,6 +88,7 @@ body.rr * { box-sizing:border-box; }
       <label>Location<input data-p="location" placeholder="e.g. Mill Valley home"></label>
       <label>Room<input data-p="room" list="dlRoom" placeholder="living room"></label>
       <label>Display<input data-p="display" list="dlDisplay" placeholder="e.g. 77-inch OLED"></label>
+      <label>Display mount<select data-p="dmount"><option value="">Not set</option><option value="stand">TV on a stand</option><option value="wall">Wall mounted</option><option value="harmony-floor">Beovision Harmony, floor stand</option><option value="harmony-wall">Beovision Harmony, wall mounted</option><option value="motorized">Motorized mount</option></select></label>
       <label>Processor<input data-p="processor" list="dlProc" placeholder="e.g. Beosound Theatre"></label>
       <label>Room width (ft)<input data-p="w" type="number" min="4" step="0.5" inputmode="decimal"></label>
       <label>Room length (ft)<input data-p="l" type="number" min="4" step="0.5" inputmode="decimal"></label>
@@ -108,12 +109,12 @@ body.rr * { box-sizing:border-box; }
     </div>
     <div class="box noprint"><h2>Room plan</h2>
       <svg id="plan" viewBox="0 0 400 300" role="img" aria-label="Top-down room plan"></svg>
-      <div class="note">Top-down view: the display wall is at the top. Dots are speakers, the ring is the main seat, the blue box is the equipment. Solid lines are cable runs, dashed lines are wireless.</div>
+      <div class="note">Top-down view: the display wall is at the top. Dots are speakers (FL = front left, C = center, SL/SR = side, RL/RR = rear, T… = height, SUB = subwoofer), the ring is the main seat, the blue box is the equipment. Solid lines are cable runs, dashed lines are wireless.</div>
     </div>
   </div>
 
-  <div class="box noprint"><h2>Speakers <button class="btn sm" id="addSpk" type="button">+ Add speaker</button></h2>
-    <div class="tbl"><table><thead><tr><th>Label</th><th>Product</th><th>Color / finish</th><th>From left (ft)</th><th>From display wall (ft)</th><th>Connection</th><th>Amp</th><th>Ch</th><th></th></tr></thead><tbody id="spks"></tbody></table></div>
+  <div class="box noprint"><h2>Speakers <span><span class="sub" style="text-transform:none;letter-spacing:0">Start from a layout:</span> <button class="btn sm" data-layout="5.1" type="button">5.1</button> <button class="btn sm" data-layout="5.1.2" type="button">5.1.2</button> <button class="btn sm" data-layout="7.1" type="button">7.1</button> <button class="btn sm" data-layout="7.1.4" type="button">7.1.4</button> <button class="btn sm" id="addSpk" type="button">+ Add speaker</button></span></h2>
+    <div class="tbl"><table><thead><tr><th>Label</th><th>Product</th><th>Color / finish</th><th>Mount</th><th>Position</th><th>Connection</th><th>Amp</th><th>Ch</th><th></th></tr></thead><tbody id="spks"></tbody></table></div>
     <div class="note" id="spkWarn"></div>
   </div>
 
@@ -153,9 +154,8 @@ const COLORS = {"Beolab 28":["Black Anthracite","Brass Tone","Bronze Tone","Gold
 const famOf = prod => Object.keys(COLORS).find(k => new RegExp('\\b' + k.replace(' ', '\\s*') + '\\b', 'i').test(prod || ''));
 const colorList = prod => { const f = famOf(prod); return f ? 'dlc-' + Object.keys(COLORS).indexOf(f) : 'dlColor'; };
 document.addEventListener('DOMContentLoaded', () => document.body.insertAdjacentHTML('beforeend', Object.values(COLORS).map((v, i) => `<datalist id="dlc-${i}">${v.map(c => `<option>${esc(c)}</option>`).join('')}</datalist>`).join('')));
-const blank = () => ({ project: { name: '', location: '', room: '', display: '', processor: '', notes: '', w: 16, l: 20, seatX: 8, seatY: 12, ceil: 9, eqX: '', eqY: '', job: 'easy' }, amps: [], speakers: [] });
+const blank = () => ({ project: { name: '', location: '', room: '', display: '', processor: '', notes: '', w: 16, l: 20, seatX: 8, seatY: 12, ceil: 9, eqX: '', eqY: '', job: 'easy', dmount: '' }, amps: [], speakers: [] });
 let S = blank(), IMG = null, seq = 1;
-try { const s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (s && s.project) S = normalize(s); } catch (e) {}
 
 function normalize(d) {
   const n = blank(), num = v => { const x = parseFloat(v); return isFinite(x) ? x : 0; };
@@ -163,26 +163,71 @@ function normalize(d) {
   ['name', 'location', 'room', 'display', 'processor', 'notes'].forEach(k => n.project[k] = String(p[k] ?? '').slice(0, 500));
   ['w', 'l', 'seatX', 'seatY', 'ceil', 'eqX', 'eqY'].forEach(k => n.project[k] = p[k] === undefined || p[k] === '' || p[k] === null ? n.project[k] : num(p[k]));
   n.project.job = ['new', 'easy', 'hard'].includes(p.job) ? p.job : 'easy';
+  n.project.dmount = ['stand', 'wall', 'harmony-floor', 'harmony-wall', 'motorized'].includes(p.dmount) ? p.dmount : '';
   n.amps = (Array.isArray(d.amps) ? d.amps : []).slice(0, 40).map(a => ({ id: String(a.id || 'a' + seq++), name: String(a.name || ''), zone: String(a.zone || '') }));
   n.speakers = (Array.isArray(d.speakers) ? d.speakers : []).slice(0, 60).map(s => ({ id: String(s.id || 's' + seq++), label: String(s.label || ''), product: String(s.product || ''),
-    color: String(s.color || ''), x: num(s.x), y: num(s.y), link: s.link === 'wisa' ? 'wisa' : 'amp', amp: String(s.amp || ''), ch: String(s.ch || '') }));
+    color: String(s.color || ''), x: num(s.x), y: num(s.y), link: s.link === 'wisa' ? 'wisa' : 'amp', amp: String(s.amp || ''), ch: String(s.ch || ''), mount: String(s.mount || ''), role: ROLE[s.role] ? s.role : 'custom' })).map(s => Object.assign(s, { mount: validMount(s) }));
   return n;
 }
 const nextId = (pre, list) => { let i = list.length + 1; while (list.some(x => x.id === pre + i)) i++; return pre + i; };
 function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 // Prompt builder, as specified (kept verbatim).
+// v11.40.0 placement per speaker (where the product allows it) and how the display is mounted.
+const MOUNTS = [
+  { re: /beolab\s*28/i, opts: [['floor', 'Floor (backbone)'], ['wall', 'Wall']], addon: { wall: /^wall/i } },
+  { re: /beolab\s*8\b/i, opts: [['table', 'Table / shelf'], ['floor', 'Floor stand'], ['wall', 'Wall'], ['ceiling', 'Ceiling']], addon: { table: /bookshelf/i, floor: /floor stand/i, wall: /wall mount/i } },
+  { re: /beolab\s*18/i, opts: [['floor', 'Floor stand'], ['wall', 'Wall']], addon: { floor: /floor stand/i, wall: /wall mount/i } },
+  { re: /beolab\s*17/i, opts: [['table', 'Table / stand'], ['floor', 'Floor stand'], ['wall', 'Wall']] },
+  { re: /beolab\s*(19|50|90)/i, fixed: 'floor' },
+  { re: /in-?ceiling|celestial|palatial/i, fixed: 'ceiling' }
+];
+const MOUNT_TXT = { floor: 'Floor', wall: 'Wall', ceiling: 'Ceiling', table: 'Table / shelf' };
+const MOUNT_PHRASE = { floor: ' standing on the floor', wall: ' mounted on the wall', ceiling: ' in the ceiling', table: ' on a shelf' };
+const mountOf = prod => MOUNTS.find(m => m.re.test(prod || '')) || null;
+const defMount = prod => { const m = mountOf(prod); return m ? (m.fixed || m.opts[0][0]) : ''; };
+const validMount = s => { const m = mountOf(s.product); if (!m) return s.mount || ''; if (m.fixed) return m.fixed; return m.opts.some(o => o[0] === s.mount) ? s.mount : m.opts[0][0]; };
+const DMOUNT = { stand: 'TV on a stand', wall: 'Wall mounted', 'harmony-floor': 'Beovision Harmony (floor stand)', 'harmony-wall': 'Beovision Harmony (wall)', motorized: 'Motorized mount' };
+
+// v11.39.0 speaker positions by surround role (Dolby-style names). x/y (feet) are still kept in the data, worked out from
+// the room size and the main seat, so the plan, wiring and labor keep working; "Custom" lets a rep type feet instead.
+const ROLES = [
+  ['FL', 'Front left', (w, l, sx, sy) => [w * 0.22, 0.6]], ['C', 'Center', (w, l, sx, sy) => [w / 2, 0.4]], ['FR', 'Front right', (w, l, sx, sy) => [w * 0.78, 0.6]],
+  ['FWL', 'Front wide left', (w, l, sx, sy) => [0.5, sy * 0.45]], ['FWR', 'Front wide right', (w, l, sx, sy) => [w - 0.5, sy * 0.45]],
+  ['SL', 'Side surround left', (w, l, sx, sy) => [0.5, sy]], ['SR', 'Side surround right', (w, l, sx, sy) => [w - 0.5, sy]],
+  ['RL', 'Rear surround left', (w, l, sx, sy) => [w * 0.3, l - 0.5]], ['RR', 'Rear surround right', (w, l, sx, sy) => [w * 0.7, l - 0.5]],
+  ['TFL', 'Front height left', (w, l, sx, sy) => [w * 0.3, sy * 0.45]], ['TFR', 'Front height right', (w, l, sx, sy) => [w * 0.7, sy * 0.45]],
+  ['TML', 'Top middle left', (w, l, sx, sy) => [w * 0.3, sy]], ['TMR', 'Top middle right', (w, l, sx, sy) => [w * 0.7, sy]],
+  ['TRL', 'Rear height left', (w, l, sx, sy) => [w * 0.3, sy + (l - sy) * 0.55]], ['TRR', 'Rear height right', (w, l, sx, sy) => [w * 0.7, sy + (l - sy) * 0.55]],
+  ['SUB', 'Subwoofer', (w, l, sx, sy) => [w - 1, 1]], ['SUB2', 'Subwoofer 2', (w, l, sx, sy) => [1, 1]],
+  ['custom', 'Custom (feet)', null]
+];
+const ROLE = Object.fromEntries(ROLES.map(r => [r[0], r]));
+const LAYOUTS = { '5.1': ['FL', 'C', 'FR', 'SL', 'SR', 'SUB'], '5.1.2': ['FL', 'C', 'FR', 'SL', 'SR', 'TML', 'TMR', 'SUB'], '7.1': ['FL', 'C', 'FR', 'SL', 'SR', 'RL', 'RR', 'SUB'],
+  '7.1.4': ['FL', 'C', 'FR', 'SL', 'SR', 'RL', 'RR', 'TFL', 'TFR', 'TRL', 'TRR', 'SUB'] };
+function placeRoles() {
+  const p = S.project, w = Math.max(1, +p.w || 1), l = Math.max(1, +p.l || 1), sx = Math.min(Math.max(+p.seatX || w / 2, 0), w), sy = Math.min(Math.max(+p.seatY || l * 0.6, 0), l);
+  S.speakers.forEach(s => { const r = ROLE[s.role]; if (!r || !r[2]) return; const [x, y] = r[2](w, l, sx, sy);
+    s.x = Math.round(Math.min(Math.max(x, 0), w) * 2) / 2; s.y = Math.round(Math.min(Math.max(y, 0), l) * 2) / 2; });
+}
+const roleOpts = sel => ROLES.map(([v, t]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`).join('');
+
 function imagePrompt(S) {
   const p = S.project;
-  const spk = S.speakers.map(s => {
+  const spk = S.speakers.filter(s => s.product).map(s => {
     const where = s.y < p.l * 0.33 ? "front" : s.y > p.l * 0.66 ? "rear" : "middle";
     const side = s.x < p.w / 2 ? "left" : "right";
-    const mount = s.link === "amp" ? " in-ceiling" : "";
-    return `${s.product}${s.color ? " in " + s.color : ""}${mount} at the ${where} ${side}`;
+    const inCeil = /in-?ceiling/i.test(s.product), m = validMount(s);
+    const mount = m ? (m === 'ceiling' && inCeil ? '' : MOUNT_PHRASE[m] || '') : (s.link === "amp" && !inCeil ? " in-ceiling" : "");
+    const r = ROLE[s.role];
+    return `${s.product}${s.color ? " in " + s.color : ""}${mount} ${r && r[2] ? 'as the ' + r[1].toLowerCase() + (/^SUB/.test(s.role) ? '' : ' speaker') : 'at the ' + where + ' ' + side}`;
   });
   return [
     `Photorealistic interior render of a ${p.room || "living room"}${p.location ? ", " + p.location : ""}, about ${p.w} by ${p.l} feet.`,
-    p.display ? `A ${p.display} display is mounted on the front wall.` : "",
+    p.display ? ({ stand: `A ${p.display} display sits on a stand at the front wall.`, 'harmony-floor': `A ${p.display} display stands on a Beovision Harmony floor stand at the front wall, with the Harmony speaker panels in front of the lower part of the screen.`,
+      'harmony-wall': `A ${p.display} display is mounted on the front wall as a Beovision Harmony, with the Harmony speaker panels in front of the lower part of the screen.`,
+      motorized: `A ${p.display} display is on a motorized wall bracket at the front wall.` }[p.dmount] || `A ${p.display} display is mounted on the front wall.`) : "",
+    p.display && /theatre/i.test(p.processor || '') && !/harmony/.test(p.dmount || '') ? "A Beosound Theatre soundbar is attached directly below the screen." : "",
     spk.length ? `Include these audio products, placed where described: ${spk.join("; ")}.` : "",
     "Product shapes and finishes are approximate."
   ].filter(Boolean).join(" ");
@@ -200,13 +245,13 @@ function renderSpeakers() {
     <td><input data-s="${i}" data-k="label" value="${esc(s.label)}" placeholder="e.g. Front L" style="min-width:80px"></td>
     <td><input data-s="${i}" data-k="product" value="${esc(s.product)}" list="dlProduct" style="min-width:130px"></td>
     <td><input data-s="${i}" data-k="color" value="${esc(s.color)}" list="${colorList(s.product)}" style="min-width:100px"></td>
-    <td><input data-s="${i}" data-k="x" type="number" step="0.5" min="0" value="${esc(s.x)}" inputmode="decimal" style="width:80px"></td>
-    <td><input data-s="${i}" data-k="y" type="number" step="0.5" min="0" value="${esc(s.y)}" inputmode="decimal" style="width:80px"></td>
+    <td>${(() => { const m = mountOf(s.product); return m && m.opts ? `<select data-s="${i}" data-k="mount" style="min-width:120px">${m.opts.map(([v, t]) => `<option value="${v}"${v === s.mount ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : `<span class="sub">${esc(m ? MOUNT_TXT[m.fixed] : '—')}</span>`; })()}</td>
+    <td><select data-s="${i}" data-k="role" style="min-width:150px">${roleOpts(s.role || 'custom')}</select>${!ROLE[s.role] || s.role === 'custom' ? `<div style="display:flex;gap:4px;margin-top:4px"><input data-s="${i}" data-k="x" type="number" step="0.5" min="0" value="${esc(s.x)}" inputmode="decimal" style="width:70px" title="Feet from the left wall" placeholder="left ft"><input data-s="${i}" data-k="y" type="number" step="0.5" min="0" value="${esc(s.y)}" inputmode="decimal" style="width:70px" title="Feet from the display wall" placeholder="front ft"></div>` : ''}</td>
     <td><select data-s="${i}" data-k="link"><option value="amp"${s.link === 'amp' ? ' selected' : ''}>Amp wire</option><option value="wisa"${s.link === 'wisa' ? ' selected' : ''}>WiSA wireless</option></select></td>
     <td><select data-s="${i}" data-k="amp"${s.link === 'wisa' ? ' disabled' : ''}>${ampOpts(s.amp)}</select></td>
     <td><input data-s="${i}" data-k="ch" value="${esc(s.ch)}" placeholder="L" style="width:56px"${s.link === 'wisa' ? ' disabled' : ''}></td>
     <td><button class="x" data-delspk="${i}" title="Remove" type="button">×</button></td></tr>`).join('')
-    || '<tr><td colspan="9" class="note">No speakers yet. Add one, then set where it goes.</td></tr>';
+    || '<tr><td colspan="9" class="note">No speakers yet. Add one, or pick a layout (5.1, 7.1.4…) to start.</td></tr>';
 }
 function warnings() {
   const p = S.project, out = [];
@@ -228,7 +273,7 @@ function renderPlan() {
     g += `<polyline points="${X(E.x)},${Y(E.y)} ${X(s.x)},${Y(E.y)} ${X(s.x)},${Y(s.y)}" fill="none" stroke="${s.link === 'wisa' && !pr.passive ? '#3FB97F' : '#F2B35B'}" stroke-width="1.5" stroke-dasharray="${s.link === 'wisa' && !pr.passive ? '3 4' : '0'}" opacity=".55"/>`; });
   g += `<rect x="${X(E.x) - 7}" y="${Y(E.y) - 5}" width="14" height="10" rx="2" fill="#5AA2F0"/><text x="${X(E.x)}" y="${Y(E.y) + 17}" fill="#9AA6B2" font-size="9" text-anchor="middle">Equipment</text>`;
   S.speakers.forEach(s => { const c = s.link === 'wisa' ? '#3FB97F' : '#F2B35B';
-    g += `<circle cx="${X(s.x)}" cy="${Y(s.y)}" r="6" fill="${c}"/><text x="${X(s.x)}" y="${Y(s.y) - 9}" fill="#E6EAEF" font-size="10" text-anchor="middle">${esc(s.label || s.product || '?')}</text>`; });
+    g += `<circle cx="${X(s.x)}" cy="${Y(s.y)}" r="6" fill="${c}"/><text x="${X(s.x)}" y="${Y(s.y) - 9}" fill="#E6EAEF" font-size="10" text-anchor="middle">${esc(ROLE[s.role] && ROLE[s.role][2] ? s.role : (s.label || s.product || '?'))}</text>`; });
   g += `<g font-size="10" fill="#9AA6B2"><circle cx="${pad}" cy="${vh - 10}" r="4" fill="#F2B35B"/><text x="${pad + 8}" y="${vh - 7}">Wired</text><circle cx="${pad + 70}" cy="${vh - 10}" r="4" fill="#3FB97F"/><text x="${pad + 78}" y="${vh - 7}">WiSA</text></g>`;
   $('plan').setAttribute('viewBox', `0 0 ${vw} ${vh}`); $('plan').innerHTML = g;
 }
@@ -240,7 +285,7 @@ function renderHeader() {
 }
 function renderPrompt() { $('prompt').value = imagePrompt(S); }
 function all() { renderProject(); renderAmps(); renderSpeakers(); refresh(); }
-function refresh() { renderPlan(); renderPrompt(); renderHeader(); warnings(); renderWiring(); save(); }
+function refresh() { placeRoles(); renderPlan(); renderPrompt(); renderHeader(); warnings(); renderWiring(); save(); }
 
 document.addEventListener('input', e => {
   const t = e.target, num = v => { const x = parseFloat(v); return isFinite(x) ? x : 0; };
@@ -248,14 +293,16 @@ document.addEventListener('input', e => {
   if (t.dataset.a !== undefined) { S.amps[+t.dataset.a][t.dataset.k] = t.value; renderSpeakers(); return refresh(); }
   if (t.dataset.s !== undefined) { const s = S.speakers[+t.dataset.s], k = t.dataset.k; s[k] = t.type === 'number' ? num(t.value) : t.value;
     if (k === 'link') { if (s.link === 'wisa') { s.amp = ''; s.ch = ''; } renderSpeakers(); }
-    if (k === 'product') { const c = document.querySelector(`[data-s="${t.dataset.s}"][data-k="color"]`); if (c) c.setAttribute('list', colorList(s.product)); }
+    if (k === 'role') { if (!s.label || ROLES.some(r => r[1] === s.label)) s.label = ROLE[s.role] && ROLE[s.role][2] ? ROLE[s.role][1] : s.label; placeRoles(); renderSpeakers(); }
+    if (k === 'product') { const c = document.querySelector(`[data-s="${t.dataset.s}"][data-k="color"]`); if (c) c.setAttribute('list', colorList(s.product)); s.mount = validMount(s); }
     return refresh(); }
 });
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.s !== undefined && e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.k === 'product' && e.target.dataset.s !== undefined) { renderSpeakers(); return refresh(); } if (e.target.dataset && e.target.dataset.s !== undefined && e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 document.addEventListener('click', e => {
   const t = e.target;
   if (t.id === 'addAmp') { S.amps.push({ id: nextId('a', S.amps), name: '', zone: '' }); renderAmps(); renderSpeakers(); return refresh(); }
-  if (t.id === 'addSpk') { const p = S.project; S.speakers.push({ id: nextId('s', S.speakers), label: '', product: '', color: '', x: +(p.w / 2 || 0).toFixed(1), y: +(p.l / 2 || 0).toFixed(1), link: 'amp', amp: (S.amps[0] || {}).id || '', ch: '' }); renderSpeakers(); return refresh(); }
+  if (t.dataset.layout) { const have = new Set(S.speakers.map(s => s.role)); let hi = S.speakers.filter(s => /^T/.test(s.role)).length; (LAYOUTS[t.dataset.layout] || []).filter(r => !have.has(r)).forEach(r => S.speakers.push({ id: nextId('s', S.speakers), label: ROLE[r][1], product: /SUB/.test(r) ? 'Beolab 19' : /^T/.test(r) ? 'In-ceiling' : '', color: '', x: 0, y: 0, link: /^T/.test(r) ? 'amp' : 'wisa', amp: /^T/.test(r) ? ((S.amps[Math.min(S.amps.length - 1, (hi++) >> 1)] || {}).id || '') : '', ch: /^T/.test(r) ? r.slice(-1) : '', mount: '', role: r })); S.speakers.forEach(s => s.mount = validMount(s)); placeRoles(); renderSpeakers(); return refresh(); }
+  if (t.id === 'addSpk') { const p = S.project, used = new Set(S.speakers.map(s => s.role)), nr = (ROLES.find(r => r[2] && !used.has(r[0])) || ['custom'])[0]; S.speakers.push({ role: nr, id: nextId('s', S.speakers), label: ROLE[nr][2] ? ROLE[nr][1] : '', product: '', color: '', x: +(p.w / 2 || 0).toFixed(1), y: +(p.l / 2 || 0).toFixed(1), link: 'amp', amp: (S.amps[0] || {}).id || '', ch: '', mount: '' }); renderSpeakers(); return refresh(); }
   if (t.dataset.delamp !== undefined) { const id = S.amps[+t.dataset.delamp].id; S.amps.splice(+t.dataset.delamp, 1); S.speakers.forEach(s => { if (s.amp === id) s.amp = ''; }); renderAmps(); renderSpeakers(); return refresh(); }
   if (t.dataset.delspk !== undefined) { S.speakers.splice(+t.dataset.delspk, 1); renderSpeakers(); return refresh(); }
 });
@@ -382,12 +429,31 @@ function labor(P) {
   const by = {}; S.speakers.forEach(s => { const p = prodOf(s.product); if (p && p.tile && !(p.passive && s.link === 'wisa')) by[p.tile] = { p, n: ((by[p.tile] || {}).n || 0) + 1 }; });
   Object.entries(by).forEach(([t, { p, n }]) => add(t, p.pair ? Math.ceil(n / 2) : n));
   add('Beoamp 125 / Beoamp 2 Setup (Each)', P.ampRows.filter(r => r.spk.length).length);
+  const addons = [], adda = (tile, re, q, fb) => { if (q > 0) addons.push({ tile, re, q, fb }); };
+  MOUNTS.filter(m => m.addon).forEach(m => { const pr = prodOf((S.speakers.find(s => m.re.test(s.product)) || {}).product); if (!pr) return;
+    Object.entries(m.addon).forEach(([k, re]) => { const n = S.speakers.filter(s => m.re.test(s.product) && s.mount === k).length; adda(pr.tile, re, pr.pair ? Math.ceil(n / 2) : n); }); });
+  const p = S.project, dm = p.dmount, size = parseInt(((p.display || '').match(/(\d{2,3})\s*(?:"|''|-?\s*inch|in\b)/i) || [])[1]) || 0;
+  let dnote = '';
+  if (/harmony/.test(dm)) { const t = size >= 97 ? 'Beovision Harmony 97' : 'Beovision Harmony 65/77/83'; add(t, 1); if (dm === 'harmony-wall') adda(t, /wall mounted/i, 1, 2); }
+  else if (P.hub && /theatre/i.test(P.hub.name)) {
+    if (dm === 'wall') adda('Beosound Theatre', /^wall mounted/i, 1, 0.5);
+    else if (dm === 'motorized') adda('Beosound Theatre', /motori[sz]ed mount/i, 1, 5);
+  } else if (dm === 'wall') add(!size ? 'TV Wall Mount 77"-85" (TV ONLY)' : size <= 65 ? 'TV Wall Mount up to 65" (TV ONLY)' : size <= 85 ? 'TV Wall Mount 77"-85" (TV ONLY)' : size <= 98 ? 'TV Wall Mount 98" (TV ONLY)' : 'TV Wall Mount 100"+ (Two-Person Lift)', 1);
+  else if (dm === 'stand') add('TV Unbox & Furniture Setup', 1);
+  else if (dm === 'motorized') dnote = 'Motorized mount without a Beosound Theatre: add the right motorized mount in the calculator.';
+  if (dm === 'wall' && !size && !(P.hub && /theatre/i.test(P.hub.name))) dnote = 'Display size not found in the Display field, so the 77"-85" wall mount is used. Type the size (e.g. 65-inch) to pick the right one.';
   const passiveRuns = P.rows.filter(r => r.len && /^Amp wire/.test(r.conn)).length;
   add(RUN_TILE[S.project.job] || RUN_TILE.easy, P.out.runs);
   add('Speaker Wire Connection & Labeling at SME or Rack (Per Speaker Run)', passiveRuns);
   const byName = {}; (CAT || []).forEach(i => byName[i.name] = i);
-  return Object.entries(need).map(([t, q]) => { const c = byName[t], h = c ? [+c.installHours || 0, +c.programmingHours || 0] : (FALLBACK_HRS[t] || [0, 0]);
+  const rows = Object.entries(need).map(([t, q]) => { const c = byName[t], h = c ? [+c.installHours || 0, +c.programmingHours || 0] : (FALLBACK_HRS[t] || [0, 0]);
     return { t, q, ins: h[0] * q, prog: h[1] * q, live: !!c }; });
+  addons.forEach(a => { const c = byName[a.tile], list = String((c && c.addons) || '').split(';').map(x => x.split('|')).filter(x => x[0]);
+    const hit = list.find(x => a.re.test(x[0].trim()));
+    if (hit) { const i = +hit[1] || 0, g = +hit[2] || 0; if (i || g) rows.push({ t: a.tile + ' + ' + hit[0].trim(), q: a.q, ins: i * a.q, prog: g * a.q, live: true }); }
+    else if (a.fb) rows.push({ t: a.tile + ' + mount add-on', q: a.q, ins: a.fb * a.q, prog: 0, live: false }); });
+  rows.note = dnote;
+  return rows;
 }
 function manuals(P) {
   if (!KC) return [];
@@ -412,7 +478,7 @@ function renderWiring() {
     <div class="tbl"><table style="min-width:0"><thead><tr><th>Labor tile</th><th>Qty</th><th>Install h</th><th>Programming h</th></tr></thead><tbody>
     ${L.map(r => `<tr><td>${esc(r.t)}${r.live ? '' : ' <span class="sub">(saved hours)</span>'}</td><td>${r.q}</td><td>${fmt1(r.ins)}</td><td>${fmt1(r.prog)}</td></tr>`).join('') || '<tr><td colspan="4" class="note">Nothing to quote yet.</td></tr>'}
     ${L.length ? `<tr><td><b>Total</b></td><td></td><td><b>${fmt1(tin)}</b></td><td><b>${fmt1(tpr)}</b></td></tr>` : ''}</tbody></table></div>
-    <div class="note">Catalog hours before site conditions, project management and commissioning. Build the quote in the <a href="./index.html?calc=1" style="color:var(--accent)">Labor Calculator</a> for the full price. Wall-mount and stand add-ons aren't included here.</div>
+    <div class="note">Catalog hours before site conditions, project management and commissioning. Build the quote in the <a href="./index.html?calc=1" style="color:var(--accent)">Labor Calculator</a> for the full price. Mount add-ons come from each tile's add-ons in the calculator.${L.note ? ' <span class="warn">' + esc(L.note) + '</span>' : ''}</div>
     ${M.length ? `<h3>Manuals</h3><div class="mlinks">${M.map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.product)}: ${esc(m.title)}</a>`).join('')}</div>` : ''}`;
 }
 async function loadRefs() {
@@ -421,6 +487,7 @@ async function loadRefs() {
     CAT = (c && c.exists && c.data().items) || null; KC = (k && k.exists && k.data().items) || null; renderWiring(); } catch (e) {}
 }
 
+try { const s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (s && s.project) S = normalize(s); } catch (e) {}  // after every helper is defined (normalize uses the mount rules)
 all();
 </script>
 <script src="./sidebar.js" defer></script>
