@@ -115,6 +115,35 @@ def stale(tok, now, today, wd):
     if st == 200: setf('config/syncAlert', {'sent': today, 'at': now.isoformat()})
     print('  stale alert', st)
 
+TEAM_NAMES = {'SF': ['joseph', 'eugene'], 'LA': ['ivan', 'mina']}
+def team_of(people):
+    f = [str(n or '').strip().split(' ')[0].lower() for n in people or []]
+    sf, la = any(n in TEAM_NAMES['SF'] for n in f), any(n in TEAM_NAMES['LA'] for n in f)
+    return 'BOTH' if sf and la else 'SF' if sf else 'LA' if la else ''
+
+def setraw(path, fields):
+    fs.call(path, 'PATCH', {'fields': fields}, params={'updateMask.fieldPaths': list(fields)})
+
+def holds(tok):
+    """v11.43.0 Install Calendar team requests: when the D-Tools calendar (config/dtoolsEvents, refreshed by the feed import
+    just before this) has a NEW event on the request's date with that team assigned, the hold is marked scheduled and the
+    relay tells the requester, the admin and the team's scheduler. 'New' = not in the request's baseline (the events already
+    on that day for the team when it was asked)."""
+    reqs = [(fs.doc_id(d), fs.fields(d)) for d in fs.list_docs('teamRequests')]
+    reqs = [(i, r) for i, r in reqs if r.get('status') == 'hold']
+    if not reqs: print('  no open holds'); return
+    evs = (get('config/dtoolsEvents') or {}).get('events') or []
+    for rid, r in reqs:
+        on = [e for e in evs if e.get('date') == r.get('date') and team_of(e.get('people')) in (r.get('team'), 'BOTH')]
+        if 'baseline' not in r:   # made before v11.43.0: remember what's there now, match from the next run
+            setraw('teamRequests/' + rid, {'baseline': {'arrayValue': {'values': [{'stringValue': str(e.get('id'))} for e in on]}}}); print('  baseline', rid, len(on)); continue
+        new = [e for e in on if str(e.get('id')) not in (r.get('baseline') or [])]
+        if not new: continue
+        e = new[0]
+        setraw('teamRequests/' + rid, {'status': fs.typed('scheduled'), 'closedBy': fs.typed('D-Tools'), 'closedAt': {'timestampValue': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')},
+                                       'event': fs.typed(str(e.get('name') or 'D-Tools event')[:120]), 'eventId': fs.typed(str(e.get('id')))})
+        print('  hold scheduled', rid, r.get('date'), r.get('team'), e.get('name'), notify(tok, {'kind': 'teamReqDone', 'req': rid}))
+
 def geo_lookup(addr):
     """US Census geocoder (free, no key), then OpenStreetMap Nominatim as a fallback. -> (lat, lng, source) or None"""
     import urllib.parse
@@ -155,6 +184,10 @@ def main():
     now = datetime.now(timezone.utc); lt = now.astimezone(PT); today, wd, hr = lt.date().isoformat(), lt.weekday(), lt.hour
     only = (sys.argv[1:] or [''])[0]   # optional: prep | nudge | stale (manual runs)
     tok = token()
+    if only in ('', 'holds'):
+        try: print('team request holds'); holds(tok)
+        except Exception as e: print('::warning::holds failed:', e)
+    if only == 'holds': return
     if only in ('', 'geo'):
         try: print('job site locations'); geocode_jobs(today)
         except Exception as e: print('::warning::geocode failed:', e)

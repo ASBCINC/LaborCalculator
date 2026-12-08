@@ -245,14 +245,43 @@ async function notifyTeamReq(token, b, env, json) {
   console.log('notify teamReq', id, JSON.stringify(sent));
   return json({ ok: true, sent });
 }
+// v11.43.0 a hold was scheduled (by the hourly D-Tools check, as the service account, or by someone tapping "Scheduled" /
+// "Cancel" on the calendar): tell everyone involved (requester, admin(s), the team's scheduler), except whoever did it. Once per request.
+async function notifyTeamReqDone(token, b, env, json) {
+  const id = String(b.req || '');
+  if (!token || !/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad request' }, 400);
+  const sa = await saCaller(token), caller = sa ? '' : jwtEmail(token);
+  let users = {}, r;
+  try { users = (await getDoc('config/users', token)).users || {}; r = await getDoc('teamRequests/' + id, token); } catch (e) { return json({ error: 'cannot read request: ' + e.message }, 403); }
+  if (!['scheduled', 'cancelled'].includes(r.status) || !TEAM_SCHED[r.team] || !(sa ? r.closedBy === 'D-Tools' : r.closedBy === caller)) return json({ error: 'nothing to send for this request' }, 400);
+  if (env.PHOTOS) { const k = 'trd:' + id; if (await env.PHOTOS.get(k)) return json({ ok: true, sent: {}, note: 'already sent' }); await env.PHOTOS.put(k, '1', { expirationTtl: 60 * 60 * 24 * 120 }); }
+  const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || ''), nm = e => (users[e] || {}).name || e;
+  const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
+  const sched = Object.keys(users).filter(e => String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase() === TEAM_SCHED[r.team]).map(e => e.toLowerCase());
+  const to = [...new Set([String(r.by || '').toLowerCase()].concat(admins, sched))].filter(e => work(e) && e !== caller);
+  if (!to.length) return json({ ok: true, sent: {}, note: 'no recipients' });
+  const when = dayTxt(r.date) + (r.start ? ' · ' + t12(r.start) + (r.end ? '–' + t12(r.end) : '') : '');
+  const done = r.status === 'scheduled', what = r.type + ' · ' + TEAM_LBL[r.team];
+  const how = sa ? 'D-Tools now has it on the calendar' + (r.event ? ': ' + r.event : '') + '. The hold is cleared.'
+    : done ? nm(caller) + ' marked it scheduled. The hold is cleared.' : nm(caller) + ' cancelled the request. The hold is cleared.';
+  const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
+    body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: clip((done ? 'Team request scheduled: ' : 'Team request cancelled: ') + what, 140) },
+      { type: 'FactSet', facts: [{ title: 'When', value: when }, { title: 'Requested by', value: clip(nm(r.by) || r.byName, 80) }] },
+      { type: 'TextBlock', wrap: true, text: clip(how, 300) }, { type: 'TextBlock', wrap: true, isSubtle: true, text: clip(r.details, 400) }],
+    actions: [{ type: 'Action.OpenUrl', title: 'Open install calendar', url: 'https://asbcinc.github.io/LaborCalculator/calendar.html?date=' + encodeURIComponent(r.date) }] };
+  const sent = {}; for (const t of to.slice(0, 10)) sent[t] = await postTeams(env, t, card);
+  console.log('notify teamReqDone', id, JSON.stringify(sent));
+  return json({ ok: true, sent });
+}
 function jwtEmail(token) { try { const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return String(p.email || '').toLowerCase(); } catch (e) { return ''; } }
 async function notifyTechs(request, env) {
   const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
   if (!env.TEAMS_HOOK) return json({ error: 'TEAMS_HOOK not set' }, 500);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const kind = ['nudge', 'prep', 'opp', 'admin', 'shift', 'shiftWeek', 'teamReq'].includes(b.kind) ? b.kind : 'schedule';
+  const kind = ['nudge', 'prep', 'opp', 'admin', 'shift', 'shiftWeek', 'teamReq', 'teamReqDone'].includes(b.kind) ? b.kind : 'schedule';
   if (kind === 'teamReq') return notifyTeamReq(token, b, env, json);
+  if (kind === 'teamReqDone') return notifyTeamReqDone(token, b, env, json);
   if (kind === 'opp') return notifyOpp(token, b, env, json);
   if (kind === 'shift' || kind === 'shiftWeek') return notifyShift(token, b, env, json);
   const sa = await saCaller(token);

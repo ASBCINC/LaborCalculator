@@ -262,6 +262,8 @@ function reqForm() {
   bg.querySelector('form').addEventListener('submit', async e => {
     e.preventDefault(); const v = id => bg.querySelector('#' + id).value.trim(), err = bg.querySelector('#rqErr'), go = bg.querySelector('#rqGo');
     const d = { team: v('rqTeam'), type: v('rqType'), date: v('rqDate'), start: v('rqStart'), end: v('rqEnd'), details: v('rqDet'), by: ME.email, byName: ME.name || ME.email, status: 'hold' };
+    /* v11.43.0 D-Tools events already on that day for the team; a NEW one there later clears the hold (scripts/daily_alerts.py) */
+    d.baseline = ALLEV.filter(x => x.date === d.date && [d.team, 'BOTH'].includes(teamOfNames(x.people))).map(x => String(x.id));
     if (!TEAMS[d.team] || !REQ_TYPES.includes(d.type) || !/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !d.start || !d.details) { err.textContent = 'Fill in team, type, date, time and details.'; return; }
     if (d.date < today) { err.textContent = 'Pick today or a later date.'; return; }
     if (d.end && d.end <= d.start) { err.textContent = 'The end time must be after the start time.'; return; }
@@ -280,7 +282,7 @@ document.getElementById('reqBtn').onclick = () => { if (ME) reqForm(); };
 document.getElementById('agenda').addEventListener('click', async e => {
   const b = e.target.closest('[data-rq]'); if (!b) return; e.preventDefault(); b.disabled = true;
   try { await db.collection('teamRequests').doc(b.dataset.rq).update({ status: b.dataset.st, closedBy: ME.email, closedAt: firebase.firestore.FieldValue.serverTimestamp() });
-    REQS = REQS.filter(r => r._id !== b.dataset.rq); render(); } catch (x) { b.disabled = false; flash('Could not update the request: ' + esc(x.message || x)); }
+    REQS = REQS.filter(r => r._id !== b.dataset.rq); render(); notify({ kind: 'teamReqDone', req: b.dataset.rq }); } catch (x) { b.disabled = false; flash('Could not update the request: ' + esc(x.message || x)); }
 });
 // v9.2.0 tapping a job opens a customer card (name, address, appointment days and times, crew, sales rep) instead of the full job page
 document.getElementById('agenda').addEventListener('click', e => { const c = e.target.closest('[data-q],[data-ev]'); if (!c) return; e.preventDefault(); c.dataset.q ? infoJob(c.dataset.q) : infoEv(c.dataset.ev); });

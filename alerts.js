@@ -28,6 +28,20 @@
     const inStore = q => !ctx.store || ctx.store === 'none' || storeOfRep((q.project || {}).salesManagerName) === ctx.store;
     let stats = {}; try { const s = await db.collection('stats').doc(mo).get(); stats = (s.exists && s.data().reps) || {}; } catch (e) {}
     const upcoming = l => l.filter(q => q.status === 'scheduled' && dates(q).some(d => d >= t && d <= wk));
+    // v11.43.0 Install Calendar team scheduling requests, for the people involved: who asked, the team's scheduler
+    // (LA Team: Ivan, SF Team: Eugene) and admins. Open holds, plus the asker's requests scheduled in the last 7 days.
+    try {
+      const SCHED = { LA: 'ivan', SF: 'eugene' }, f1 = String(ctx.name || '').trim().split(/\s+/)[0].toLowerCase();
+      const mineR = r => ctx.access === 'admin' || r.by === ctx.email || SCHED[r.team] === f1;
+      const rs = (await db.collection('teamRequests').where('status', 'in', ['hold', 'scheduled']).get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(mineR);
+      const line = r => new Date(r.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + r.team + ' · ' + r.type + (r.by !== ctx.email ? ' (' + (r.byName || r.by) + ')' : '');
+      const open = rs.filter(r => r.status === 'hold' && r.date >= plus(t, -7)).sort((a, b) => a.date.localeCompare(b.date));
+      const done = rs.filter(r => r.status === 'scheduled' && r.by === ctx.email && r.closedAt && r.closedAt.toMillis && Date.now() - r.closedAt.toMillis() < 7 * 864e5);
+      const cal = l => './calendar.html?date=' + encodeURIComponent(l[0].date);
+      const askOnly = open.every(r => r.by === ctx.email) && ctx.access !== 'admin';
+      if (open.length) alerts.push({ level: askOnly ? 'low' : 'high', text: askOnly ? pl(open.length, 'team request') + ' waiting to be scheduled' : pl(open.length, 'team scheduling request') + ' to schedule', href: cal(open), items: open.slice(0, 10).map(line) });
+      if (done.length) alerts.push({ level: 'low', text: pl(done.length, 'of your team requests', 'of your team requests') + ' scheduled', href: cal(done), items: done.slice(0, 10).map(r => line(r) + (r.event ? ' → ' + r.event : '')) });
+    } catch (e) { console.warn('team requests', e.message); }
 
     if (ctx.access === 'installer' || ctx.access === 'lead') {
       const mine = jobs.filter(q => ((q.schedule || {}).techs || []).includes(ctx.email));
