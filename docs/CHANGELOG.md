@@ -573,3 +573,8 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.40.0 Room Render Prompt retired (Dec 7, 2026)
 - Anthony: AI images were not usable without uploading product photos, so the tool was dropped. tool-render.html redirects to the Design Center; the s-render tile is filtered out of config/designCenter links (removed for good on the next admin save); sidebar/sw/smoke entries removed. The v11.38–v11.39 notes above describe what it did (wiring rules, finishes) if it is ever revived; git history has the code.
+
+## v11.41.0 Directors enter time off for staff (Dec 8, 2026)
+- Store Calendar "Request time off": a Store Director / Assistant / admin can pick a staff member ("For"); saved as approved (types vacation, sick, holiday), their shifts on those days removed, Teams message "X added … time off for you". Rules: storeBoss may create approved off requests for their store.
+- Data: SF schedule Nov 29 2026 – Jan 2 2027 entered from BO_SF_Schedule_Final_Jan2.pdf (86 shifts, SF presets, store-closed/hours day notes); time off (REQ/HOL) added after this release.
+- (same release) Relay POST /booking for the B&O SF showroom booking page (ASBCINC/B-OSF): origin + honeypot + 4 s + per-IP (5/day) and global (100/day) limits in PHOTOS KV; Teams card to j.model@asbc.us; Outlook email via optional BOOKING_HOOK (Power Automate HTTP trigger -> Send an email V2: to, subject, html, replyTo).

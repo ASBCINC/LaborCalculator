@@ -202,10 +202,10 @@ async function notifyShift(token, b, env, json) {
       else if (r.status === 'declined' && caller === r.to) { to = [r.from]; title = 'Shift swap declined by ' + nm(r.to); lines = [nm(r.to) + " can't take your shift on " + day(r.date) + '.']; }
     } else if (r.kind === 'off') {
       // v11.24.0 time off for everyone: Vacation or Sick. Goes to the requester's store director(s); no store, or a director's own request, goes to the admin(s).
-      const tl = r.type === 'sick' ? 'Sick' : 'Vacation';
+      const tl = r.type === 'sick' ? 'Sick' : r.type === 'holiday' ? 'Holiday' : 'Vacation';
       const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
       if (r.status === 'pending' && caller === r.from) { to = r.store && (users[r.from] || {}).access !== 'director' ? dirs(r.store).filter(e => e !== r.from) : []; if (!to.length) to = admins; title = tl + ' time off request from ' + nm(r.from); lines = [nm(r.from) + (r.store ? ' (' + r.store + ')' : '') + ' asks for ' + tl.toLowerCase() + ' time off: ' + when + '.', r.note ? 'Note: ' + r.note : '', 'Open the store calendar to approve or deny it.']; url = STORE_URL + (r.store ? '?store=' + encodeURIComponent(r.store) : ''); }
-      else if (['approved', 'denied'].includes(r.status) && (isAdmin || (['director', 'assistant'].includes(me.access) && r.store && me.store === r.store))) { to = [r.from]; title = tl + ' time off ' + r.status + ': ' + when; lines = [nm(caller) + ' ' + r.status + ' your ' + tl.toLowerCase() + ' time off request for ' + when + '.', r.reply ? 'Reply: ' + r.reply : '']; }
+      else if (['approved', 'denied'].includes(r.status) && (isAdmin || (['director', 'assistant'].includes(me.access) && r.store && me.store === r.store))) { to = [r.from]; title = tl + ' time off ' + r.status + ': ' + when; lines = [r.enteredBy ? nm(caller) + ' added ' + tl.toLowerCase() + ' time off for you on the store calendar: ' + when + '.' + (r.note ? ' ' + r.note : '') : nm(caller) + ' ' + r.status + ' your ' + tl.toLowerCase() + ' time off request for ' + when + '.', r.reply ? 'Reply: ' + r.reply : '']; }
     }
     if (!to.length) return json({ error: 'nothing to send for this request' }, 400);
   }
@@ -472,12 +472,61 @@ async function icsGet(path) {
   return new Response(body, { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'max-age=600', 'Content-Disposition': 'inline; filename="asbc-tools.ics"' } });
 }
 
+// v11.41.0 B&O San Francisco showroom booking page (GitHub ASBCINC/B-OSF): POST /booking from that page only.
+// Each request goes to the SF team as a Teams message and, when the BOOKING_HOOK secret is set (a Power Automate
+// "When an HTTP request is received -> Send an email (V2)" flow), as an Outlook email. Spam guards: page origin,
+// hidden honeypot field, at least 4 s on the form, field checks, and a per-IP daily limit kept in the PHOTOS KV.
+const BOOKING_TO = 'j.model@asbc.us';
+const BOOKING_PAGE = /^https:\/\/asbcinc\.github\.io\/B-OSF(\/|$)/i;
+const BOOK_INTERESTS = ['Home Theatre', 'Music', 'Headphones', 'Travel Speakers', 'Gifts'];
+async function booking(request, env) {
+  const json = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  const ref = request.headers.get('Referer') || '', origin = request.headers.get('Origin') || '';
+  if (origin !== APP_ORIGIN || (ref && !BOOKING_PAGE.test(ref))) return json({ error: 'not allowed' }, 403);
+  let b = {}; try { b = await request.json(); } catch (e) { return json({ error: 'bad request' }, 400); }
+  if (b.website || !(Number(b.ms) >= 4000)) return json({ ok: true });  // bots: pretend it worked
+  const t = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
+  const f = { first: t(b.first, 60), last: t(b.last, 60), email: t(b.email, 120), phone: t(b.phone, 30), notes: t(b.notes, 400), date: t(b.date, 10), time: t(b.time, 10),
+    interests: (Array.isArray(b.interests) ? b.interests : []).map(x => t(x, 30)).filter(x => BOOK_INTERESTS.includes(x)) };
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  const max = new Date(Date.now() + 75 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  if (!f.first || !f.last || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email) || !/^[+0-9(). \-]{7,30}$/.test(f.phone)
+    || !/^\d{4}-\d{2}-\d{2}$/.test(f.date) || f.date < day || f.date > max || !/^\d{1,2}:\d{2} (AM|PM)$/.test(f.time) || !f.interests.length) return json({ error: 'Please check your details.' }, 400);
+  const ip = request.headers.get('CF-Connecting-IP') || 'x', k = 'bk:' + day + ':' + ip, kAll = 'bk:' + day;
+  const n = Number(await env.PHOTOS.get(k)) || 0, nAll = Number(await env.PHOTOS.get(kAll)) || 0;
+  if (n >= 5 || nAll >= 100) return json({ error: 'Too many requests today. Please call the showroom.' }, 429);
+  await env.PHOTOS.put(k, String(n + 1), { expirationTtl: 2 * 86400 }); await env.PHOTOS.put(kAll, String(nAll + 1), { expirationTtl: 2 * 86400 });
+  const when = new Date(f.date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) + ' at ' + f.time;
+  const facts = [['When', when + ' (30 minutes)'], ['Name', f.first + ' ' + f.last], ['Email', f.email], ['Phone', f.phone], ['Interests', f.interests.join(', ')], ['Notes', f.notes]].filter(x => x[1]);
+  const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
+    body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: 'New showroom appointment request (San Francisco)' },
+      { type: 'FactSet', facts: facts.map(([title, value]) => ({ title, value })) },
+      { type: 'TextBlock', wrap: true, isSubtle: true, text: 'Please confirm the visit with the client by email or phone.' }],
+    actions: [{ type: 'Action.OpenUrl', title: 'Email the client', url: 'mailto:' + encodeURIComponent(f.email) + '?subject=' + encodeURIComponent('Your Bang & Olufsen San Francisco showroom visit') }] };
+  const sent = {};
+  try { sent.teams = env.TEAMS_HOOK ? await postTeams(env, BOOKING_TO, card) : 'no TEAMS_HOOK'; } catch (e) { sent.teams = 'error'; }
+  if (env.BOOKING_HOOK) {
+    const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const html = '<p><b>New showroom appointment request (San Francisco)</b></p><table cellpadding="4">' + facts.map(([a, v]) => '<tr><td><b>' + esc(a) + '</b></td><td>' + esc(v) + '</td></tr>').join('') + '</table><p>Reply to this email to answer the client directly.</p>';
+    try { const r = await fetch(env.BOOKING_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: BOOKING_TO, subject: 'Showroom appointment request: ' + f.first + ' ' + f.last + ', ' + when, html, replyTo: f.email }) }); sent.email = r.status; } catch (e) { sent.email = 'error'; }
+  } else sent.email = 'no BOOKING_HOOK';
+  console.log('booking', JSON.stringify(sent));
+  const okc = v => typeof v === 'number' && v >= 200 && v < 300, ok = okc(sent.teams) || okc(sent.email);
+  return ok ? json({ ok: true }) : json({ error: 'Could not deliver the request. Please call the showroom.' }, 502);
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (path === '/notify') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return notifyTechs(request, env);
+      return new Response('Not found', { status: 404 });
+    }
+    if (path === '/booking') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      if (request.method === 'POST') return booking(request, env);
       return new Response('Not found', { status: 404 });
     }
     if (path === '/ramp') {
