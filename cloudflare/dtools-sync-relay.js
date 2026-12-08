@@ -477,7 +477,9 @@ async function icsGet(path) {
 // "When an HTTP request is received -> Send an email (V2)" flow), as an Outlook email. Spam guards: page origin,
 // hidden honeypot field, at least 4 s on the form, field checks, and a per-IP daily limit kept in the PHOTOS KV.
 const BOOKING_TO = 'j.model@asbc.us';
-const BOOKING_PAGE = /^https:\/\/asbcinc\.github\.io\/B-OSF(\/|$)/i;
+// Browsers trim a cross-site Referer to the origin (strict-origin-when-cross-origin), so accept the bare origin too;
+// the Origin check below is what limits callers to asbcinc.github.io.
+const BOOKING_PAGE = /^https:\/\/asbcinc\.github\.io(\/B-OSF(\/.*)?)?\/?$/i;
 const BOOK_INTERESTS = ['Home Theatre', 'Music', 'Headphones', 'Travel Speakers', 'Gifts'];
 async function booking(request, env) {
   const json = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
