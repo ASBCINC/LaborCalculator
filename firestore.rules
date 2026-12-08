@@ -59,6 +59,20 @@ service cloud.firestore {
        || (resource.data.kind == 'swap' && resource.data.to == em() && resource.data.status == 'pending' && request.resource.data.status in ['accepted', 'declined'])
        || (storeBoss(resource.data.store) && (admin() || (resource.data.from != em() && users().get(resource.data.from, {}).get('access', '') != 'director'))));  // v11.25.0 nobody approves their own time off; a Store Director's goes to an admin
     }
+    // v11.42.0 Install Calendar "Request Team Scheduling": anyone approved asks for an installer team on a date (a yellow hold).
+    // The requester, an admin, or the team's scheduler (LA Team: Ivan, SF Team: Eugene) marks it scheduled or cancelled.
+    function teamSched(team) { return approved() && !isOwner() && me().get('name', '').lower().split(' ')[0] == (team == 'LA' ? 'ivan' : team == 'SF' ? 'eugene' : '-'); }
+    match /teamRequests/{id} {
+      allow read: if approved();
+      allow create: if approved() && request.resource.data.by == em() && request.resource.data.status == 'hold'
+        && request.resource.data.team in ['SF', 'LA']
+        && request.resource.data.type in ['Install', 'Repair', 'Store Help', 'Product Move', 'Event Help']
+        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.details is string && request.resource.data.details.size() <= 1000;
+      allow update: if approved() && resource.data.status == 'hold' && request.resource.data.status in ['scheduled', 'cancelled']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedBy', 'closedAt'])
+        && (admin() || resource.data.by == em() || teamSched(resource.data.team));
+    }
     // v11.28.0 Outlook feeds: each person's private link token; the feed itself is readable by exact token only (Outlook can't sign in)
     match /icsTokens/{email} { allow read, write: if approved() && (email == em() || admin()); }
     match /icsFeeds/{tok} { allow get: if true; allow list, write: if false; }

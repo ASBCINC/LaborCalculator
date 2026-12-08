@@ -218,13 +218,41 @@ async function notifyShift(token, b, env, json) {
   console.log('notify shift', b.kind, JSON.stringify(sent));
   return json({ ok: true, sent });
 }
+// v11.42.0 Install Calendar "Request Team Scheduling": a new hold request goes to the admin(s) and the team's scheduler
+// (LA Team: Ivan, SF Team: Eugene). Built from the Firestore doc read with the CALLER's token; only its author can send it, once.
+const TEAM_SCHED = { LA: 'ivan', SF: 'eugene' }, TEAM_LBL = { LA: 'LA Team', SF: 'SF Team' };
+async function notifyTeamReq(token, b, env, json) {
+  const id = String(b.req || '');
+  if (!token || !/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad request' }, 400);
+  let users = {}, r;
+  try { users = (await getDoc('config/users', token)).users || {}; r = await getDoc('teamRequests/' + id, token); } catch (e) { return json({ error: 'cannot read request: ' + e.message }, 403); }
+  if (r.by !== jwtEmail(token) || r.status !== 'hold' || !TEAM_SCHED[r.team]) return json({ error: 'nothing to send for this request' }, 400);
+  if (env.PHOTOS) { const k = 'tr:' + id; if (await env.PHOTOS.get(k)) return json({ ok: true, sent: {}, note: 'already sent' }); await env.PHOTOS.put(k, '1', { expirationTtl: 60 * 60 * 24 * 120 }); }
+  const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
+  const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
+  const sched = Object.keys(users).filter(e => String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase() === TEAM_SCHED[r.team]).map(e => e.toLowerCase());
+  const to = [...new Set(admins.concat(sched))].filter(work);
+  if (!to.length) return json({ ok: true, sent: {}, note: 'no recipients' });
+  const when = dayTxt(r.date) + (r.start ? ' · ' + t12(r.start) + (r.end ? '–' + t12(r.end) : '') : '');
+  const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
+    body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: clip('Team scheduling request: ' + r.type + ' · ' + TEAM_LBL[r.team], 140) },
+      { type: 'FactSet', facts: [{ title: 'Team', value: TEAM_LBL[r.team] }, { title: 'Type', value: clip(r.type, 40) }, { title: 'When', value: when },
+        { title: 'Requested by', value: clip((users[r.by] || {}).name || r.byName || r.by, 80) }] },
+      { type: 'TextBlock', wrap: true, text: clip(r.details, 1000) },
+      { type: 'TextBlock', wrap: true, isSubtle: true, text: 'The date is on hold (yellow) on the Install Calendar until it is marked scheduled.' }],
+    actions: [{ type: 'Action.OpenUrl', title: 'Open install calendar', url: 'https://asbcinc.github.io/LaborCalculator/calendar.html?date=' + encodeURIComponent(r.date) }] };
+  const sent = {}; for (const t of to.slice(0, 10)) sent[t] = await postTeams(env, t, card);
+  console.log('notify teamReq', id, JSON.stringify(sent));
+  return json({ ok: true, sent });
+}
 function jwtEmail(token) { try { const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return String(p.email || '').toLowerCase(); } catch (e) { return ''; } }
 async function notifyTechs(request, env) {
   const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
   if (!env.TEAMS_HOOK) return json({ error: 'TEAMS_HOOK not set' }, 500);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const kind = ['nudge', 'prep', 'opp', 'admin', 'shift', 'shiftWeek'].includes(b.kind) ? b.kind : 'schedule';
+  const kind = ['nudge', 'prep', 'opp', 'admin', 'shift', 'shiftWeek', 'teamReq'].includes(b.kind) ? b.kind : 'schedule';
+  if (kind === 'teamReq') return notifyTeamReq(token, b, env, json);
   if (kind === 'opp') return notifyOpp(token, b, env, json);
   if (kind === 'shift' || kind === 'shiftWeek') return notifyShift(token, b, env, json);
   const sa = await saCaller(token);

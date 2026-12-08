@@ -581,3 +581,8 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ### v11.41.1 (Dec 8, 2026)
 - Relay `/booking`: accept a Referer trimmed to `https://asbcinc.github.io/` (browsers drop the path on cross-site requests), which made every B-OSF booking fail with 403. The Origin check still limits callers to asbcinc.github.io.
+
+### v11.42.0 (Dec 8, 2026)
+- Install Calendar: **Request Team Scheduling** button. Form: team (SF/LA), type (Install, Repair, Store Help, Product Move, Event Help), date, time (+ optional end), details. Saves `teamRequests/{id}` {team,type,date,start,end,details,by,byName,status:hold,at}; the date turns yellow with "(hold request)" and the request shows in the day list. The requester, an admin, or the team scheduler (Ivan LA / Eugene SF, matched by first name) marks it "Scheduled, clear hold" or "Cancel request". `calendar.html?date=YYYY-MM-DD` opens that day.
+- Relay `/notify` kind `teamReq`: Teams card to the admin(s) + the team scheduler, built from the Firestore doc read with the caller token; author only, once per request (KV `tr:<id>`).
+- firestore.rules: `teamRequests` (read: approved; create: own, status hold, valid team/type/date, details <= 1000; update: hold -> scheduled/cancelled only).
