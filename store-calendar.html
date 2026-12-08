@@ -130,6 +130,12 @@ function staff() {  // the store's sales staff, plus anyone with a shift here th
 }
 const offLbl = r => r.type === 'sick' ? 'Sick' : r.type === 'vacation' ? 'Vacation' : r.type === 'holiday' ? 'Holiday' : 'Day off';
 const approverLbl = () => !ME.store || ME.access === 'director' ? 'an admin' : 'your ' + ME.store + ' Store Director';
+/* v11.43.1 time off can be removed (status cancelled) by the person, the store's director, or an admin; firestore.rules already allow it */
+function rmOff(r) {
+  if (!confirm(`Remove ${r.from === ME.email ? 'your' : first(r.from) + "'s"} ${offLbl(r).toLowerCase()} time off (${(r.dates || []).map(d => dayLbl(d)).join(', ')})?${r.status === 'approved' ? '\n\nShifts removed when it was approved are not added back; add them again if needed.' : ''}`)) return;
+  document.querySelectorAll('.bg').forEach(x => x.remove()); decide(r, 'cancelled');
+}
+const canRemoveOff = r => !!ME && r.kind === 'off' && ['pending', 'approved'].includes(r.status) && (r.from === ME.email || ME.access === 'admin' || (BOSS && r.store === STORE));
 function offOn(e, d) { return REQS.find(r => r.kind === 'off' && r.from === e && (r.dates || []).includes(d) && ['approved', 'pending'].includes(r.status)); }
 async function load() {
   const [sh, rq, mine, set] = await Promise.all([
@@ -184,7 +190,7 @@ function requestsHtml() {
   const blocks = [];
   if (toMe.length) blocks.push(`<div class="card"><div class="sect">Swap requests for you</div>${toMe.map(r => row(r, `<button class="btn go" data-acc="${r.id}">Accept</button><button class="btn red" data-dec="${r.id}">Decline</button>`)).join('')}</div>`);
   if (boss.length) blocks.push(`<div class="card"><div class="sect">Time off requests to approve</div>${boss.map(r => row(r, `<button class="btn go" data-appr="${r.id}">Approve</button><button class="btn red" data-deny="${r.id}">Deny</button>`)).join('')}</div>`);
-  if (mine.length) blocks.push(`<div class="card"><div class="sect">Your requests</div>${mine.map(r => row(r, r.status === 'pending' ? `<button class="btn" data-cancel="${r.id}">Cancel</button>` : '')).join('')}</div>`);
+  if (mine.length) blocks.push(`<div class="card"><div class="sect">Your requests</div>${mine.map(r => row(r, r.status === 'pending' || (r.kind === 'off' && r.status === 'approved') ? `<button class="btn" data-cancel="${r.id}">${r.status === 'approved' ? 'Remove' : 'Cancel'}</button>` : '')).join('')}</div>`);
   if (other.length) blocks.push(`<div class="card"><div class="sect">Recent requests at ${esc(STORE)}</div>${other.map(r => row(r)).join('')}</div>`);
   return blocks.join('');
 }
@@ -270,7 +276,7 @@ function offDialog() {
   };
 }
 function viewDialog(title, sub, text, extra) {  // v11.27.0 full note, readable by everyone
-  modal(`<h3>${esc(title)}</h3><div class="muted">${esc(sub)}</div><div class="full">${esc(text || 'No note.')}</div>${extra || ''}<div class="end"><button class="btn" data-x>Close</button></div>`);
+  return modal(`<h3>${esc(title)}</h3><div class="muted">${esc(sub)}</div><div class="full">${esc(text || 'No note.')}</div>${extra || ''}<div class="end"><button class="btn" data-x>Close</button></div>`);
 }
 function noteDialog(date) {  // v11.26.0 a note for the whole store that day (event, early close, delivery), shown under the date for everyone
   const bg = modal(`<h3>Store note: ${esc(dayLbl(date))}</h3><div class="muted">${esc(STORE)} · everyone sees it under the date.</div>
@@ -353,9 +359,9 @@ document.addEventListener('click', e => {
   if ((id = by('data-dec'))) return decide(find(id), 'declined');
   if ((id = by('data-appr'))) return decide(find(id), 'approved');
   if ((id = by('data-deny'))) return decide(find(id), 'denied');
-  if ((id = by('data-cancel'))) { if (confirm('Cancel this request?')) decide(find(id), 'cancelled'); return; }
+  if ((id = by('data-cancel'))) { const r = find(id); if (r && r.kind === 'off' && r.status === 'approved') return rmOff(r); if (confirm('Cancel this request?')) decide(r, 'cancelled'); return; }
   const offEl = t.closest('.off[data-r]');
-  if (offEl) { const r = find(offEl.dataset.r); if (r) return viewDialog(nameOf(r.from) + ': ' + offLbl(r) + (r.status === 'pending' ? ' requested' : ''), (r.dates || []).map(d => dayLbl(d)).join(', ') + ' · ' + r.status, r.note, r.reply ? `<div class="muted">Reply: ${esc(r.reply)}</div>` : ''); }
+  if (offEl) { const r = find(offEl.dataset.r); if (r) { const vb = viewDialog(nameOf(r.from) + ': ' + offLbl(r) + (r.status === 'pending' ? ' requested' : ''), (r.dates || []).map(d => dayLbl(d)).join(', ') + ' · ' + r.status, r.note, (r.reply ? `<div class="muted">Reply: ${esc(r.reply)}</div>` : '') + (canRemoveOff(r) ? `<div class="end"><button class="btn red" data-rmoff="${esc(r.id)}">Remove time off</button></div>` : '')); const rb = vb && vb.querySelector('[data-rmoff]'); if (rb) rb.onclick = () => rmOff(r); } return; }
   const shEl = t.closest('.sh');
   if (shEl) { const s = SHIFTS.find(x => x.id === shEl.dataset.s); if (!s) return; if (BOSS) return shiftDialog(s.email, s.date, s); if (s.email === ME.email && s.date >= today()) return swapDialog(s);
     const sw = REQS.find(r => r.kind === 'swap' && r.status === 'pending' && (r.shiftA === s.id || r.shiftB === s.id));
