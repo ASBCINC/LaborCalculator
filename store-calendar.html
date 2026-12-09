@@ -158,7 +158,9 @@ async function load() {
 }
 function render() {
   const D = days(), S = staff(), t = today();
-  const swapNote = s => { const r = REQS.find(r => r.kind === 'swap' && r.status === 'pending' && (r.shiftA === s.id || r.shiftB === s.id));
+  const swapNote = s => { const m = REQS.find(r => r.kind === 'move' && r.status === 'pending' && r.shiftA === s.id);
+    if (m) return `<small class="sw">Move to ${esc(dayLbl(m.dateB))} requested</small>`;  /* v11.44.0 */
+    const r = REQS.find(r => r.kind === 'swap' && r.status === 'pending' && (r.shiftA === s.id || r.shiftB === s.id));
     return r ? `<small class="sw">Swap pending with ${esc(first(r.shiftA === s.id ? r.to : r.from))}${r.note ? ': ' + esc(r.note) : ''}</small>` : ''; };
   const cell = (e, d) => {
     const mine = SHIFTS.filter(s => s.email === e && s.date === d).sort((a, b) => a.start.localeCompare(b.start));
@@ -181,15 +183,15 @@ function render() {
 function requestsHtml() {
   const R = REQS.concat(MYREQS.filter(m => !REQS.some(r => r.id === m.id)));
   const toMe = R.filter(r => r.kind === 'swap' && r.to === ME.email && r.status === 'pending');
-  const boss = BOSS || ME.access === 'admin' ? REQS.filter(r => r.kind === 'off' && r.status === 'pending' && (ME.access === 'admin' ? (r.store === STORE || !r.store || ASBCRoles.accessOf(USERS[r.from], r.from) === 'director') : r.from !== ME.email && ASBCRoles.accessOf(USERS[r.from], r.from) !== 'director')) : [];
+  const boss = BOSS || ME.access === 'admin' ? REQS.filter(r => ['off', 'move'].includes(r.kind) && r.status === 'pending' && (ME.access === 'admin' ? (r.store === STORE || !r.store || ASBCRoles.accessOf(USERS[r.from], r.from) === 'director') : r.from !== ME.email && ASBCRoles.accessOf(USERS[r.from], r.from) !== 'director')) : [];
   const mine = R.filter(r => r.from === ME.email).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 15);
-  const other = BOSS ? REQS.filter(r => r.store === STORE && r.from !== ME.email && !(r.kind === 'off' && r.status === 'pending')).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 15) : [];
-  const desc = r => r.kind === 'off' ? `${esc(first(r.from))}: ${esc(offLbl(r).toLowerCase())} time off ${esc((r.dates || []).map(d => dayLbl(d)).join(', '))}${r.store ? '' : ' (no store)'}` : `${esc(first(r.from))} → ${esc(first(r.to))}: shift ${esc(dayLbl(r.date))}${r.timeA ? ' (' + esc(r.timeA) + ')' : ''}${r.dateB ? ' for ' + esc(first(r.to)) + "'s " + esc(dayLbl(r.dateB)) : ' (cover)'}`;
+  const other = BOSS ? REQS.filter(r => r.store === STORE && r.from !== ME.email && !(['off', 'move'].includes(r.kind) && r.status === 'pending')).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 15) : [];
+  const desc = r => r.kind === 'move' ? `${esc(first(r.from))}: move shift ${esc(dayLbl(r.date))} (${esc(r.timeA || '')}) → ${esc(dayLbl(r.dateB))} (${esc(r.timeB || '')})` : r.kind === 'off' ? `${esc(first(r.from))}: ${esc(offLbl(r).toLowerCase())} time off ${esc((r.dates || []).map(d => dayLbl(d)).join(', '))}${r.store ? '' : ' (no store)'}` : `${esc(first(r.from))} → ${esc(first(r.to))}: shift ${esc(dayLbl(r.date))}${r.timeA ? ' (' + esc(r.timeA) + ')' : ''}${r.dateB ? ' for ' + esc(first(r.to)) + "'s " + esc(dayLbl(r.dateB)) : ' (cover)'}`;
   const st = r => `<span class="st ${esc(r.status)}">${esc(r.status)}</span>`;
   const row = (r, acts) => `<div class="req"><div><div class="t">${desc(r)} ${st(r)}</div><div class="m">${r.note ? esc(r.note) + ' · ' : ''}${r.reply ? 'Reply: ' + esc(r.reply) + ' · ' : ''}${r.store ? esc(r.store) + ' · ' : ''}${esc(new Date(r.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</div></div><div class="a">${acts || ''}</div></div>`;
   const blocks = [];
   if (toMe.length) blocks.push(`<div class="card"><div class="sect">Swap requests for you</div>${toMe.map(r => row(r, `<button class="btn go" data-acc="${r.id}">Accept</button><button class="btn red" data-dec="${r.id}">Decline</button>`)).join('')}</div>`);
-  if (boss.length) blocks.push(`<div class="card"><div class="sect">Time off requests to approve</div>${boss.map(r => row(r, `<button class="btn go" data-appr="${r.id}">Approve</button><button class="btn red" data-deny="${r.id}">Deny</button>`)).join('')}</div>`);
+  if (boss.length) blocks.push(`<div class="card"><div class="sect">Requests to approve</div>${boss.map(r => row(r, `<button class="btn go" data-appr="${r.id}">Approve</button><button class="btn red" data-deny="${r.id}">Deny</button>`)).join('')}</div>`);
   if (mine.length) blocks.push(`<div class="card"><div class="sect">Your requests</div>${mine.map(r => row(r, r.status === 'pending' || (r.kind === 'off' && r.status === 'approved') ? `<button class="btn" data-cancel="${r.id}">${r.status === 'approved' ? 'Remove' : 'Cancel'}</button>` : '')).join('')}</div>`);
   if (other.length) blocks.push(`<div class="card"><div class="sect">Recent requests at ${esc(STORE)}</div>${other.map(r => row(r)).join('')}</div>`);
   return blocks.join('');
@@ -228,14 +230,15 @@ function shiftDialog(email, date, s) {
 async function swapDialog(s) {
   if (s.date < today()) return alert('That shift is in the past.');
   const mates = staff().filter(e => e !== ME.email);
-  if (!mates.length) return alert('Nobody else is on the ' + STORE + ' team yet.');
+  if (!mates.length) return moveDialog(s);
   const up = (await db.collection('shifts').where('store', '==', STORE).get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.date >= today() && x.email !== ME.email).sort((a, b) => a.date.localeCompare(b.date));
   const bg = modal(`<h3>Swap or hand over your shift</h3><div class="muted">${esc(dayLbl(s.date))} · ${esc(win(s))} · ${esc(STORE)}</div>
     <label>Coworker<select id="wTo">${mates.map(e => `<option value="${esc(e)}">${esc(nameOf(e))}</option>`).join('')}</select></label>
     <label>In return, you take their shift (optional)<select id="wB"></select></label>
     <label>Note (optional)<textarea id="wN" rows="3" maxlength="500" placeholder="e.g. doctor's appointment"></textarea></label><div class="msg" id="wM"></div>
     <div class="muted">They get a Teams message. The swap happens as soon as they accept; your director is told.</div>
-    <div class="end"><button class="btn" data-x>Cancel</button><button class="btn go" id="wSend">Send request</button></div>`);
+    <div class="end" style="justify-content:space-between"><button class="btn blue" id="wMove" title="Ask your director to move this shift to another day, no coworker needed">Move to another day instead</button><span><button class="btn" data-x>Cancel</button><button class="btn go" id="wSend">Send request</button></span></div>`);
+  bg.querySelector('#wMove').onclick = () => moveDialog(s);
   const fillB = () => { const to = bg.querySelector('#wTo').value; bg.querySelector('#wB').innerHTML = '<option value="">Nothing (they cover my shift)</option>' + up.filter(x => x.email === to).map(x => `<option value="${esc(x.id)}">${esc(dayLbl(x.date))} · ${esc(win(x))}</option>`).join(''); };
   bg.querySelector('#wTo').onchange = fillB; fillB();
   bg.querySelector('#wSend').onclick = async () => {
@@ -245,6 +248,39 @@ async function swapDialog(s) {
     try { const ref = await db.collection('shiftRequests').add(r); bg.remove(); const st = await notify({ kind: 'shift', req: ref.id }); if (st !== 200) alert('Request saved, but the Teams message did not send. Let ' + first(to) + ' know.'); load(); }
     catch (e) { bg.querySelector('#wM').textContent = 'Could not send: ' + (e.code || e.message); }
   };
+}
+// v11.44.0 move my own shift to another day (no trade): the store's director approves, then the shift moves
+function moveDialog(s) {
+  if (s.date < today()) return alert('That shift is in the past.');
+  const bg = modal(`<h3>Move your shift to another day</h3><div class="muted">Now: ${esc(dayLbl(s.date))} · ${esc(win(s))} · ${esc(STORE)}</div>
+    <label>New day<input type="date" id="mD" min="${today()}" value="${esc(s.date)}"></label>
+    <div class="pre">${PRESETS.map((p, i) => `<button class="btn" data-pre="${i}">${esc(p.name)} ${esc(t12(p.start))}–${esc(t12(p.end))}</button>`).join('')}</div>
+    <div class="row"><label>Start<input type="time" id="mS" value="${esc(s.start)}"></label><label>End<input type="time" id="mE" value="${esc(s.end)}"></label></div>
+    <label>Reason (optional)<textarea id="mN" rows="3" maxlength="500" placeholder="e.g. appointment Tuesday, can work Thursday instead"></textarea></label><div class="msg" id="mM"></div>
+    <div class="muted">No coworker needed. Your Store Director gets a Teams message; the shift moves when they approve.</div>
+    <div class="end"><button class="btn" data-x>Cancel</button><button class="btn go" id="mSend">Send request</button></div>`);
+  bg.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.pre]; bg.querySelector('#mS').value = p.start; bg.querySelector('#mE').value = p.end; });
+  bg.querySelector('#mSend').onclick = async () => {
+    const dateB = bg.querySelector('#mD').value, startB = bg.querySelector('#mS').value, endB = bg.querySelector('#mE').value, m = bg.querySelector('#mM');
+    if (!dateB || dateB < today()) return m.textContent = 'Pick today or a later day.';
+    if (!startB || !endB || endB <= startB) return m.textContent = 'End must be after start.';
+    if (dateB === s.date && startB === s.start && endB === s.end) return m.textContent = 'Pick a different day or time.';
+    if (REQS.concat(MYREQS).some(r => r.kind === 'move' && r.status === 'pending' && r.shiftA === s.id)) return m.textContent = 'You already asked to move this shift. Cancel that request first.';
+    const r = { kind: 'move', store: STORE, from: ME.email, shiftA: s.id, date: s.date, timeA: win(s), dateB, startB, endB, timeB: win({ start: startB, end: endB }),
+      status: 'pending', note: bg.querySelector('#mN').value.trim().slice(0, 500), at: new Date().toISOString() };
+    try { const ref = await db.collection('shiftRequests').add(r); bg.remove(); const st = await notify({ kind: 'shift', req: ref.id }); if (st !== 200) alert('Request saved, but the Teams message did not send. Let your Store Director know.'); load(); }
+    catch (e) { m.textContent = 'Could not send: ' + (e.code || e.message); }
+  };
+}
+async function approveMove(r, upd) {
+  const sd = await db.collection('shifts').doc(r.shiftA).get().catch(() => null);
+  if (!sd || !sd.exists || sd.data().email !== r.from) { alert('That shift no longer exists or was already changed. Deny the request and ask ' + first(r.from) + ' to send a new one.'); return false; }
+  const clash = (await db.collection('shifts').where('store', '==', r.store).get()).docs.some(d => d.id !== r.shiftA && d.data().email === r.from && d.data().date === r.dateB);
+  if (!confirm(`Move ${first(r.from)}'s shift from ${dayLbl(r.date)} (${r.timeA}) to ${dayLbl(r.dateB)} (${r.timeB})?${clash ? `\n\n${first(r.from)} already has a shift on ${dayLbl(r.dateB)}.` : ''}`)) return false;
+  const now = new Date().toISOString(), batch = db.batch();
+  batch.update(db.collection('shiftRequests').doc(r.id), upd);
+  batch.update(db.collection('shifts').doc(r.shiftA), { date: r.dateB, week: monday(r.dateB), start: r.startB, end: r.endB, updatedBy: ME.email, updatedAt: now });
+  try { await batch.commit(); return true; } catch (e) { alert('Could not approve: ' + (e.code || e.message)); return false; }
 }
 function offDialog() {
   const t = today(), past = addD(t, -14);
@@ -313,7 +349,8 @@ async function acceptSwap(r) {
 async function decide(r, status) {
   const now = new Date().toISOString(), upd = { status, decidedAt: now, decidedBy: ME.email };
   if (status === 'denied') { const why = prompt('Reason (optional, sent to ' + first(r.from) + '):', ''); if (why === null) return; upd.reply = why.slice(0, 500); }
-  if (status === 'approved') {
+  if (status === 'approved' && r.kind === 'move') { if (!(await approveMove(r, upd))) return; }
+  else if (status === 'approved') {
     const clash = !r.store ? [] : (await db.collection('shifts').where('store', '==', r.store).get()).docs.filter(d => d.data().email === r.from && (r.dates || []).includes(d.data().date));
     if (!confirm(`Approve ${first(r.from)}'s ${offLbl(r).toLowerCase()} time off (${(r.dates || []).map(d => dayLbl(d)).join(', ')})?${clash.length ? `\n\n${clash.length} of their shift(s) on those days will be removed.` : ''}`)) return;
     try { const batch = db.batch(); batch.update(db.collection('shiftRequests').doc(r.id), upd); clash.forEach(d => batch.delete(d.ref)); await batch.commit(); } catch (e) { return alert('Could not approve: ' + (e.code || e.message)); }

@@ -594,3 +594,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ### v11.43.1 (Dec 8, 2026)
 - Store Calendar: time off could not be removed once approved (no button; only pending requests had Cancel). Tapping a time-off block now shows **Remove time off** for the person, the store's Store Director / Assistant, or an admin (sets status cancelled; rules already allowed it). "Your requests" shows Remove on approved time off. Shifts deleted at approval are not restored.
+
+### v11.44.0 (Dec 9, 2026)
+- Store Calendar: **move my shift to another day (no trade)**. Tapping your own upcoming shift -> "Move to another day instead" (or straight there if nobody else is on the team): new day + start/end (presets) + reason. Saves `shiftRequests` {kind:move, shiftA, date, timeA, dateB, startB, endB, timeB, status:pending}; the shift shows "Move to <day> requested". The store director/assistant (a director's own -> admin) sees it under "Requests to approve"; Approve moves the shift (date, week, start, end) in one batch with the request, after checking the shift still belongs to the requester and warning if they already work that day. Deny asks for a reason. No rules change (existing create/update rules cover it).
+- Relay notifyShift: kind move -> Teams to the director(s) when requested, to the requester when approved/denied.
