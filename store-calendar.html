@@ -54,6 +54,7 @@ th[data-dn] .dn:not(.add) { cursor:pointer; } .full { white-space:pre-wrap; word
 .dn.add { background:none; color:var(--muted); font-weight:500; } th.can { cursor:pointer; }
 .off { display:block; background:#FDECEC; color:var(--bad); border-radius:7px; padding:4px 6px; margin-bottom:4px; font-weight:700; font-size:12px; }
 .off.vac { background:#EEE8FB; color:#5B3FA8; }
+.off.t-personal, .off.t-off { background:#E8F1FD; color:#1F5FAF; } .off.t-holiday { background:#E3F6F3; color:#0F766E; } .off.t-bereavement, .off.t-jury { background:#EEF0F3; color:#374151; }
 .off.pend { background:#FFF4E0; color:var(--warn); }
 .role { display:block; font-weight:500; color:var(--muted); font-size:11px; }
 .cnt td { font-size:12px; color:var(--muted); background:#F8FAFC; }
@@ -82,7 +83,7 @@ th[data-dn] .dn:not(.add) { cursor:pointer; } .full { white-space:pre-wrap; word
 <body>
 <div class="wrap">
   <header><h1>ASBC <span>Store Calendar</span></h1><nav id="asbcNav" data-page="storecal"></nav></header>
-  <p class="intro">Who's working in each store, day by day. Store directors set the schedule; anyone can request time off (vacation or sick) or swap a shift with a coworker.</p>
+  <p class="intro">Who's working in each store, day by day. Store directors set the schedule; anyone can request time off (vacation, sick, personal, day off and more) or swap a shift with a coworker.</p>
   <div id="app"><div class="muted">Loading…</div></div>
 </div>
 <script>
@@ -128,7 +129,10 @@ function staff() {  // the store's sales staff, plus anyone with a shift here th
   const rank = e => ({ director: 0, assistant: 1 })[ASBCRoles.accessOf(USERS[e], e)] ?? 2;
   return [...new Set(base.concat(extra))].sort((a, b) => rank(a) - rank(b) || nameOf(a).localeCompare(nameOf(b)));
 }
-const offLbl = r => r.type === 'sick' ? 'Sick' : r.type === 'vacation' ? 'Vacation' : r.type === 'holiday' ? 'Holiday' : 'Day off';
+/* v11.45.0 time-off types; anyone can request the first six, a store director (or admin) can also enter Holiday for staff */
+const OFF_TYPES = { vacation: 'Vacation', sick: 'Sick', personal: 'Personal', off: 'Day off', bereavement: 'Bereavement', jury: 'Jury duty', holiday: 'Holiday' };
+const OFF_BACK = ['sick', 'bereavement'];  /* can be logged up to 2 weeks back */
+const offLbl = r => OFF_TYPES[r.type || 'vacation'] || 'Day off';
 const approverLbl = () => !ME.store || ME.access === 'director' ? 'an admin' : 'your ' + ME.store + ' Store Director';
 /* v11.43.1 time off can be removed (status cancelled) by the person, the store's director, or an admin; firestore.rules already allow it */
 function rmOff(r) {
@@ -165,7 +169,7 @@ function render() {
   const cell = (e, d) => {
     const mine = SHIFTS.filter(s => s.email === e && s.date === d).sort((a, b) => a.start.localeCompare(b.start));
     const off = offOn(e, d);
-    return `<td class="day${BOSS ? ' can' : ''}" data-e="${esc(e)}" data-d="${d}">${mine.map(s => `<span class="sh${e === ME.email ? ' mine' : ''}" data-s="${esc(s.id)}">${esc(win(s))}${s.note ? `<small>${esc(s.note)}</small>` : ''}${swapNote(s)}</span>`).join('')}${off ? `<span data-r="${esc(off.id)}" class="off${off.status === 'pending' ? ' pend' : ''}${off.type === 'sick' ? '' : ' vac'}">${esc(offLbl(off))}${off.status === 'pending' ? ' requested' : ''}${off.note ? `<small>${esc(off.note)}</small>` : ''}</span>` : ''}</td>`;
+    return `<td class="day${BOSS ? ' can' : ''}" data-e="${esc(e)}" data-d="${d}">${mine.map(s => `<span class="sh${e === ME.email ? ' mine' : ''}" data-s="${esc(s.id)}">${esc(win(s))}${s.note ? `<small>${esc(s.note)}</small>` : ''}${swapNote(s)}</span>`).join('')}${off ? `<span data-r="${esc(off.id)}" class="off${off.status === 'pending' ? ' pend' : ''}${off.type === 'sick' ? '' : ' vac t-' + esc(off.type || 'vacation')}">${esc(offLbl(off))}${off.status === 'pending' ? ' requested' : ''}${off.note ? `<small>${esc(off.note)}</small>` : ''}</span>` : ''}</td>`;
   };
   const count = d => { const xs = SHIFTS.filter(s => s.date === d); return xs.length ? `${new Set(xs.map(s => s.email)).size} on · ${Math.round(xs.reduce((a, s) => a + hrs(s), 0) * 10) / 10} h` : '—'; };
   const role = e => ({ director: 'Store Director', assistant: 'Assistant Store Director' })[ASBCRoles.accessOf(USERS[e], e)] || ((USERS[e] || {}).store !== STORE ? 'Covering from ' + ((USERS[e] || {}).store || '—') : 'Sales');
@@ -286,7 +290,7 @@ function offDialog() {
   const t = today(), past = addD(t, -14);
   const others = BOSS ? staff().filter(e => e !== ME.email) : [];  // v11.41.0 directors can enter approved time off for their staff
   const bg = modal(`<h3>Request time off</h3>${others.length ? `<label>For<select id="oFor"><option value="">Me</option>${others.map(e => `<option value="${esc(e)}">${esc(nameOf(e))}</option>`).join('')}</select></label>` : ''}<div class="muted" id="oHint">${esc(ME.store || 'No store set')} · ${esc(approverLbl())} gets a Teams message to approve it, and you get one back with the answer.</div>
-    <div class="pre"><button class="btn go" data-ty="vacation">Vacation</button><button class="btn" data-ty="sick">Sick</button>${others.length ? '<button class="btn" data-ty="holiday">Holiday</button>' : ''}</div>
+    <label>Type</label><div class="pre">${Object.entries(OFF_TYPES).filter(([k]) => k !== 'holiday' || others.length).map(([k, l]) => `<button class="btn${k === 'vacation' ? ' go' : ''}" data-ty="${k}">${l}</button>`).join('')}</div>
     <div class="row"><label>From<input type="date" id="oA" value="${t}" min="${t}"></label><label>To<input type="date" id="oB" value="${t}" min="${t}"></label></div>
     <label>Note (optional)<textarea id="oN" rows="3" maxlength="500"></textarea></label><div class="msg" id="oM"></div>
     <div class="end"><button class="btn" data-x>Cancel</button><button class="btn go" id="oSend">Send request</button></div>`);
@@ -294,7 +298,7 @@ function offDialog() {
   const forSel = bg.querySelector('#oFor'); if (forSel) forSel.onchange = () => { bg.querySelector('#oHint').textContent = forSel.value ? `Saved as approved for ${nameOf(forSel.value)} at ${STORE}; their shifts on those days are removed and they get a Teams message.` : `${ME.store || 'No store set'} · ${approverLbl()} gets a Teams message to approve it, and you get one back with the answer.`;
     ['#oA', '#oB'].forEach(q => { bg.querySelector(q).min = forSel.value ? '' : t; }); };
   bg.querySelectorAll('[data-ty]').forEach(x => x.onclick = () => { type = x.dataset.ty; bg.querySelectorAll('[data-ty]').forEach(y => y.classList.toggle('go', y === x));
-    const mn = type === 'sick' ? past : t; ['#oA', '#oB'].forEach(q => { const i = bg.querySelector(q); i.min = mn; if (i.value < mn) i.value = mn; }); });  // sick can be logged up to 2 weeks back
+    const mn = OFF_BACK.includes(type) ? past : t; ['#oA', '#oB'].forEach(q => { const i = bg.querySelector(q); i.min = mn; if (i.value < mn) i.value = mn; }); });  // sick can be logged up to 2 weeks back
   bg.querySelector('#oSend').onclick = async () => {
     const a = bg.querySelector('#oA').value, b = bg.querySelector('#oB').value || a; if (!a || b < a) return bg.querySelector('#oM').textContent = 'Pick the dates.';
     const dates = []; for (let d = a; d <= b && dates.length < 31; d = addD(d, 1)) dates.push(d);

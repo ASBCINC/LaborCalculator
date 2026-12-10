@@ -50,10 +50,10 @@ service cloud.firestore {
     match /shiftRequests/{id} {
       allow read: if approved();
       allow create: if (approved() && request.resource.data.from == em() && request.resource.data.status == 'pending'
-        && (request.resource.data.kind != 'off' || request.resource.data.get('type', 'vacation') in ['vacation', 'sick']))
+        && (request.resource.data.kind != 'off' || request.resource.data.get('type', 'vacation') in ['vacation', 'sick', 'personal', 'off', 'bereavement', 'jury']))
         // v11.41.0 a store's director (or an admin) can enter already-approved time off for someone at that store
         || (storeBoss(request.resource.data.store) && request.resource.data.kind == 'off' && request.resource.data.status == 'approved'
-            && request.resource.data.get('type', 'vacation') in ['vacation', 'sick', 'holiday']);
+            && request.resource.data.get('type', 'vacation') in ['vacation', 'sick', 'personal', 'off', 'bereavement', 'jury', 'holiday']);  // v11.45.0 more time-off types
       allow update: if approved() && (
           (resource.data.from == em() && request.resource.data.status == 'cancelled')
        || (resource.data.kind == 'swap' && resource.data.to == em() && resource.data.status == 'pending' && request.resource.data.status in ['accepted', 'declined'])

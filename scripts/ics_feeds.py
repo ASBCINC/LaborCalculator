@@ -89,7 +89,7 @@ def main():
                          location='B&O ' + str(s.get('store') or ''), desc=s.get('note') or '', url=APP + 'store-calendar.html?store=' + str(s.get('store') or '').replace(' ', '%20') + '&week=' + str(s.get('week') or ''))
         for i, r in offs:
             if str(r.get('from') or '').lower() != email: continue
-            lbl = 'Sick' if r.get('type') == 'sick' else 'Vacation'
+            lbl = {'sick': 'Sick', 'holiday': 'Holiday', 'personal': 'Personal', 'off': 'Day off', 'bereavement': 'Bereavement', 'jury': 'Jury duty'}.get(r.get('type'), 'Vacation')
             for d in r.get('dates') or []:
                 if str(d) >= since: evs += event('off-' + i + '-' + str(d), lbl + ' (approved)', day=str(d), desc=r.get('note') or '')
         for i, q in jobs:
