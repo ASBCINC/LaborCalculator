@@ -601,3 +601,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ### v11.45.0 (Dec 10, 2026)
 - Store Calendar time-off types: Vacation, Sick, Personal, Day off, Bereavement, Jury duty (anyone), plus Holiday (store director/admin entering for staff). Sick and Bereavement can be logged up to 2 weeks back. Each type has its own color on the calendar. firestore.rules type lists, relay Teams wording and the Outlook feed labels updated to match.
+
+### v11.46.0 (Dec 10, 2026)
+- Store Calendar: directors/assistants (and admins) mark anyone at their store off **without a request**: tapping an empty day or a shift for another person now shows "Or mark <name> off this day" with every time-off type; it saves approved time off (enteredBy), removes that day's shift and Teams-messages the person. The Time off dialog (title "Time off" for directors) still does date ranges via "For"; its button reads "Save time off" when someone else is picked. Shared helper markOff().

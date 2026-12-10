@@ -220,6 +220,13 @@ function shiftDialog(email, date, s) {
     <label>Note (optional)<textarea id="sN" rows="4" maxlength="500" placeholder="e.g. opening, training, client appointment at 2">${esc(s ? s.note || '' : '')}</textarea></label><div class="msg" id="sM"></div>
     <div class="end">${s ? '<button class="btn red" id="sDel">Remove shift</button><button class="btn blue" id="sCopy" title="Copy this shift, then tap other days or people to paste it">Copy shift</button>' : ''}<button class="btn" data-x>Cancel</button><button class="btn go" id="sSave">Save</button></div>`);
   bg.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.pre]; bg.querySelector('#sS').value = p.start; bg.querySelector('#sE').value = p.end; });
+  if (email !== ME.email && !offOn(email, date)) {  /* v11.46.0 mark this person off this day, no request needed */
+    bg.querySelector('.end').insertAdjacentHTML('beforebegin', `<div class="muted" style="margin-top:12px">Or mark ${esc(first(email))} off this day (no request needed):</div><div class="pre">${Object.entries(OFF_TYPES).map(([k, l]) => `<button class="btn" data-mo="${k}">${l}</button>`).join('')}</div>`);
+    bg.querySelectorAll('[data-mo]').forEach(b => b.onclick = async () => {
+      if (!confirm(`Mark ${first(email)} ${OFF_TYPES[b.dataset.mo].toLowerCase()} on ${dayLbl(date)}?${s ? '\n\nTheir shift that day will be removed.' : ''}\n\nThey get a Teams message.`)) return;
+      try { await markOff(email, b.dataset.mo, [date], s ? '' : bg.querySelector('#sN').value); bg.remove(); load(); } catch (e) { bg.querySelector('#sM').textContent = 'Could not save: ' + (e.code || e.message); }
+    });
+  }
   bg.querySelector('#sSave').onclick = async () => {
     const start = bg.querySelector('#sS').value, end = bg.querySelector('#sE').value, note = bg.querySelector('#sN').value.trim().slice(0, 500);
     if (!start || !end || end <= start) return bg.querySelector('#sM').textContent = 'End must be after start.';
@@ -286,16 +293,23 @@ async function approveMove(r, upd) {
   batch.update(db.collection('shifts').doc(r.shiftA), { date: r.dateB, week: monday(r.dateB), start: r.startB, end: r.endB, updatedBy: ME.email, updatedAt: now });
   try { await batch.commit(); return true; } catch (e) { alert('Could not approve: ' + (e.code || e.message)); return false; }
 }
+/* v11.41.0 / v11.46.0 a store director (or admin) marks someone off: saved as approved, no request; their shifts on those days are removed; they get a Teams message */
+async function markOff(who, type, dates, note) {
+  const now = new Date().toISOString(), ref = db.collection('shiftRequests').doc(), batch = db.batch();
+  batch.set(ref, { kind: 'off', type, store: STORE, from: who, dates, status: 'approved', note: String(note || '').trim().slice(0, 500), at: now, decidedAt: now, decidedBy: ME.email, enteredBy: ME.email });
+  SHIFTS.concat((await db.collection('shifts').where('store', '==', STORE).get()).docs.map(d => ({ id: d.id, ...d.data() }))).filter((x, i, A) => x.email === who && dates.includes(x.date) && A.findIndex(y => y.id === x.id) === i).forEach(x => batch.delete(db.collection('shifts').doc(x.id)));
+  await batch.commit(); notify({ kind: 'shift', req: ref.id });
+}
 function offDialog() {
   const t = today(), past = addD(t, -14);
   const others = BOSS ? staff().filter(e => e !== ME.email) : [];  // v11.41.0 directors can enter approved time off for their staff
-  const bg = modal(`<h3>Request time off</h3>${others.length ? `<label>For<select id="oFor"><option value="">Me</option>${others.map(e => `<option value="${esc(e)}">${esc(nameOf(e))}</option>`).join('')}</select></label>` : ''}<div class="muted" id="oHint">${esc(ME.store || 'No store set')} · ${esc(approverLbl())} gets a Teams message to approve it, and you get one back with the answer.</div>
+  const bg = modal(`<h3>${others.length ? 'Time off' : 'Request time off'}</h3>${others.length ? `<label>For<select id="oFor"><option value="">Me</option>${others.map(e => `<option value="${esc(e)}">${esc(nameOf(e))}</option>`).join('')}</select></label>` : ''}<div class="muted" id="oHint">${esc(ME.store || 'No store set')} · ${esc(approverLbl())} gets a Teams message to approve it, and you get one back with the answer.</div>
     <label>Type</label><div class="pre">${Object.entries(OFF_TYPES).filter(([k]) => k !== 'holiday' || others.length).map(([k, l]) => `<button class="btn${k === 'vacation' ? ' go' : ''}" data-ty="${k}">${l}</button>`).join('')}</div>
     <div class="row"><label>From<input type="date" id="oA" value="${t}" min="${t}"></label><label>To<input type="date" id="oB" value="${t}" min="${t}"></label></div>
     <label>Note (optional)<textarea id="oN" rows="3" maxlength="500"></textarea></label><div class="msg" id="oM"></div>
     <div class="end"><button class="btn" data-x>Cancel</button><button class="btn go" id="oSend">Send request</button></div>`);
   let type = 'vacation';
-  const forSel = bg.querySelector('#oFor'); if (forSel) forSel.onchange = () => { bg.querySelector('#oHint').textContent = forSel.value ? `Saved as approved for ${nameOf(forSel.value)} at ${STORE}; their shifts on those days are removed and they get a Teams message.` : `${ME.store || 'No store set'} · ${approverLbl()} gets a Teams message to approve it, and you get one back with the answer.`;
+  const forSel = bg.querySelector('#oFor'); if (forSel) forSel.onchange = () => { bg.querySelector('#oSend').textContent = forSel.value ? 'Save time off' : 'Send request'; bg.querySelector('#oHint').textContent = forSel.value ? `Saved as approved for ${nameOf(forSel.value)} at ${STORE}; their shifts on those days are removed and they get a Teams message.` : `${ME.store || 'No store set'} · ${approverLbl()} gets a Teams message to approve it, and you get one back with the answer.`;
     ['#oA', '#oB'].forEach(q => { bg.querySelector(q).min = forSel.value ? '' : t; }); };
   bg.querySelectorAll('[data-ty]').forEach(x => x.onclick = () => { type = x.dataset.ty; bg.querySelectorAll('[data-ty]').forEach(y => y.classList.toggle('go', y === x));
     const mn = OFF_BACK.includes(type) ? past : t; ['#oA', '#oB'].forEach(q => { const i = bg.querySelector(q); i.min = mn; if (i.value < mn) i.value = mn; }); });  // sick can be logged up to 2 weeks back
@@ -304,10 +318,7 @@ function offDialog() {
     const dates = []; for (let d = a; d <= b && dates.length < 31; d = addD(d, 1)) dates.push(d);
     const who = forSel && forSel.value;
     if (who) {  // entered by the director: approved straight away, clashing shifts removed in the same write
-      const now = new Date().toISOString(), ref = db.collection('shiftRequests').doc(), batch = db.batch();
-      batch.set(ref, { kind: 'off', type, store: STORE, from: who, dates, status: 'approved', note: bg.querySelector('#oN').value.trim().slice(0, 500), at: now, decidedAt: now, decidedBy: ME.email, enteredBy: ME.email });
-      SHIFTS.concat((await db.collection('shifts').where('store', '==', STORE).get()).docs.map(d => ({ id: d.id, ...d.data() }))).filter((x, i, A) => x.email === who && dates.includes(x.date) && A.findIndex(y => y.id === x.id) === i).forEach(x => batch.delete(db.collection('shifts').doc(x.id)));
-      try { await batch.commit(); bg.remove(); await notify({ kind: 'shift', req: ref.id }); load(); } catch (e) { bg.querySelector('#oM').textContent = 'Could not save: ' + (e.code || e.message); }
+      try { await markOff(who, type, dates, bg.querySelector('#oN').value); bg.remove(); load(); } catch (e) { bg.querySelector('#oM').textContent = 'Could not save: ' + (e.code || e.message); }
       return;
     }
     const r = { kind: 'off', type, store: ME.store || '', from: ME.email, dates, status: 'pending', note: bg.querySelector('#oN').value.trim().slice(0, 500), at: new Date().toISOString() };
