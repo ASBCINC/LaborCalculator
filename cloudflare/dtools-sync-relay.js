@@ -290,9 +290,16 @@ function prepList(names) {
   const t = (names || []).join(' ').toLowerCase(), out = [];
   if (/oled|beovision|\btv\b|contour|harmony|theatre|lg /.test(t)) out.push('The TV location is final, with power (and network if possible) at the TV.');
   if (/beolab|speaker|shape|celestial|in-wall|in-ceiling/.test(t)) out.push('Speaker locations are clear, with power near each powered speaker.');
-  if (/eero|unifi|ubiquiti|switch|router|network|access point|poe/.test(t)) out.push('Your internet service is live, and we can reach the modem/router (and have the Wi-Fi name and password).');
+  if (/eero|unifi|ubiquiti|switch|router|network|access point|poe/.test(t)) out.push('Your internet service is live, and the modem/router is easy to reach.');
   if (/motoriz|lift|mount/.test(t)) out.push('The wall or surface for any mount has been approved by you.');
-  return out.concat(['Someone who can make decisions is home for the whole appointment.', 'Gate codes, parking and building access are arranged.', 'There is a clear path for delivery and packaging removal.']);
+  return out.concat([
+    'Your Wi-Fi network name and password are ready for our technicians.',
+    'If we are setting up streaming services or apps (e.g. Spotify, Apple Music, Netflix, YouTube), please have those account logins and passwords available.',
+    'Pets are secured away from the installation area for the whole appointment.',
+    'The installation area is clear of furniture, decor and valuables, with access to outlets and the equipment location.',
+    'Someone who can make decisions is home for the whole appointment.',
+    'Gate codes, parking and building access are arranged.',
+    'There is a clear path for delivery and packaging removal.']);
 }
 async function clientEmail(request, env) {
   const json = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -331,7 +338,7 @@ async function clientEmail(request, env) {
 <p style="margin:0 0 12px;font-size:13px;color:#4B5563">Our installers will arrive within the one-hour window shown for each day.</p>
 ${sc.address ? `<p style="margin:0 0 6px"><b>Address:</b> ${esch(sc.address)}</p>` : ''}${crew.length ? `<p style="margin:0 0 6px"><b>Installation team:</b> ${esch(crew.join(', '))}</p>` : ''}
 ${note ? `<p style="background:#F3F5F8;border-radius:8px;padding:10px 12px">${esch(note)}</p>` : ''}
-<p style="margin:14px 0 4px"><b>Before we arrive, please make sure:</b></p><ul style="margin:0 0 14px;padding-left:20px">${prepList(((q.parts || {}).names) || (q.items || []).map(i => i.name || '')).map(x => `<li>${esch(x)}</li>`).join('')}</ul>
+<p style="margin:14px 0 4px"><b>Before we arrive, please have the following ready:</b></p><ul style="margin:0 0 14px;padding-left:20px">${prepList(((q.parts || {}).names) || (q.items || []).map(i => i.name || '')).map(x => `<li>${esch(x)}</li>`).join('')}</ul>
 <p>If this time doesn't work or anything changes, reply to this email or contact ${esch(repLine)}.</p>
 <p>Thank you,<br>Bang &amp; Olufsen · ASBC Installation Team</p></div>`;
   if (b.preview) return json({ ok: true, to, cc, replyTo: repEmail || admins[0] || '', subject, html, kind, when: dates.map(d => d + ' ' + win(d)).join('; ') });

@@ -611,3 +611,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - sync_pipeline client_contact v2 adds the client email from D-Tools contacts (refreshes each job once, 15 per run).
 - firestore.rules: clientEmails (read/create by approved non-installers, by == self).
 - (same release) The client sees a 1-hour ARRIVAL window from the scheduled start ("Arrival between 9:00 AM and 10:00 AM"), never the end time; the subject says "9:00 AM–10:00 AM arrival". The "schedule changed" check uses start times only.
+
+### v11.47.1 (Dec 11, 2026)
+- Client appointment email checklist ("Before we arrive, please have the following ready"): always lists Wi-Fi name/password for the technicians, streaming app/service logins if we set up streaming devices, pets secured away from the install area, install area cleared (outlets and equipment location reachable), plus the existing decision-maker/access/clear-path lines and product-based items.
