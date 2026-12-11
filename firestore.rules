@@ -73,6 +73,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedBy', 'closedAt'])
         && (admin() || resource.data.by == em() || teamSched(resource.data.team));
     }
+    // v11.47.0 log of client appointment emails (sent through the relay /clientEmail); written by the sender after it goes out
+    match /clientEmails/{id} {
+      allow read: if approved() && !installer();
+      allow create: if approved() && !installer() && request.resource.data.by == em();
+    }
     // v11.28.0 Outlook feeds: each person's private link token; the feed itself is readable by exact token only (Outlook can't sign in)
     match /icsTokens/{email} { allow read, write: if approved() && (email == em() || admin()); }
     match /icsFeeds/{tok} { allow get: if true; allow list, write: if false; }

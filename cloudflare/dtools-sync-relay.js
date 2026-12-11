@@ -279,6 +279,70 @@ async function notifyTeamReqDone(token, b, env, json) {
   console.log('notify teamReqDone', id, JSON.stringify(sent));
   return json({ ok: true, sent });
 }
+// v11.47.0 POST /clientEmail {quote, kind: 'confirm'|'update', to?, note?, preview?}: the client's appointment email for a scheduled job.
+// Built here from Firestore (read with the CALLER's token), never from text the caller sends (except an optional short note and
+// a corrected client address). Who may send: admins, management, store directors/assistants, and the job's own sales rep.
+// CC: the sales rep, the admin(s) and the assigned installers; Reply-To: the sales rep. Delivery: env.CLIENT_MAIL_HOOK, a Power
+// Automate flow ("When an HTTP request is received" -> "Send an email from a shared mailbox (V2)") so it goes out from the shared mailbox.
+// preview:true returns {to, cc, subject, html} without sending.
+const esch = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function prepList(names) {
+  const t = (names || []).join(' ').toLowerCase(), out = [];
+  if (/oled|beovision|\btv\b|contour|harmony|theatre|lg /.test(t)) out.push('The TV location is final, with power (and network if possible) at the TV.');
+  if (/beolab|speaker|shape|celestial|in-wall|in-ceiling/.test(t)) out.push('Speaker locations are clear, with power near each powered speaker.');
+  if (/eero|unifi|ubiquiti|switch|router|network|access point|poe/.test(t)) out.push('Your internet service is live, and we can reach the modem/router (and have the Wi-Fi name and password).');
+  if (/motoriz|lift|mount/.test(t)) out.push('The wall or surface for any mount has been approved by you.');
+  return out.concat(['Someone who can make decisions is home for the whole appointment.', 'Gate codes, parking and building access are arranged.', 'There is a clear path for delivery and packaging removal.']);
+}
+async function clientEmail(request, env) {
+  const json = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  if (request.headers.get('Origin') !== APP_ORIGIN) return json({ error: 'not allowed' }, 403);
+  const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  let b = {}; try { b = await request.json(); } catch (e) {}
+  const id = String(b.quote || ''), kind = b.kind === 'update' ? 'update' : 'confirm';
+  if (!token || !/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad request' }, 400);
+  let q, users = {};
+  try { users = (await getDoc('config/users', token)).users || {}; q = await getDoc('quotes/' + encodeURIComponent(id), token); } catch (e) { return json({ error: 'cannot read job: ' + e.message }, 403); }
+  const caller = jwtEmail(token), me = users[caller] || {}, pr = q.project || {}, sc = q.schedule || {};
+  const admin = caller === String(env.ADMIN_EMAIL || '-').toLowerCase() || me.role === 'admin' || me.access === 'admin';
+  const repName = pr.salesManagerName || '', repEmail = (Object.keys(users).find(e => (users[e] || {}).name === repName) || '').toLowerCase();
+  if (!(admin || ['management', 'director', 'assistant'].includes(me.access) || (repEmail && caller === repEmail))) return json({ error: 'only admins, store directors or the job\'s sales rep can email the client' }, 403);
+  const dates = (sc.dates || []).slice().sort();
+  if (!dates.length) return json({ error: 'this job has no scheduled dates yet' }, 409);
+  const cc0 = (pr.clientContact || {}), to = String(b.to || cc0.email || '').trim().toLowerCase();
+  const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
+  const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
+  const cc = [...new Set([repEmail].concat(admins, (sc.techs || []).map(e => String(e).toLowerCase())))].filter(work);
+  const nm = e => (users[e] || {}).name || e, firstN = e => String(nm(e)).split(/[\s@.]/)[0];
+  // v11.47.0 the client sees a 1-hour ARRIVAL window starting at the scheduled time, never the end time
+  const startOf = d => { const w = (sc.times || {})[d] || (!sc.times || !Object.keys(sc.times).length ? sc : null); return w && w.start ? String(w.start).slice(0, 5) : ''; };
+  const plus1h = v => { const [h, m] = v.split(':').map(Number); const x = (h * 60 + m + 60) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+  const win = d => { const st = startOf(d); return st ? 'Arrival between ' + t12(st) + ' and ' + t12(plus1h(st)) : 'Arrival time to be confirmed'; };
+  const arr = d => { const st = startOf(d); return st ? t12(st) + '–' + t12(plus1h(st)) + ' arrival' : 'time TBC'; };
+  const longDay = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }); } catch (e) { return d; } };
+  const client = (cc0.name || pr.dtoolsClientName || pr.customerName || '').trim(), hi = client ? 'Hello ' + client.split(/\s+/)[0] + ',' : 'Hello,';
+  const crew = (sc.techs || []).map(firstN).filter(Boolean), repLine = repName ? repName + (repEmail ? ' (' + repEmail + ')' : '') : 'your Bang & Olufsen store';
+  const first = dates[0], subject = (kind === 'update' ? 'Updated: ' : '') + 'Your Bang & Olufsen installation: ' + dayTxt(first) + (dates.length > 1 ? ' (+' + (dates.length - 1) + ' more day' + (dates.length > 2 ? 's' : '') + ')' : '') + ', ' + arr(first);
+  const note = String(b.note || '').trim().slice(0, 500);
+  const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1F2937;line-height:1.5;max-width:620px">
+<p>${esch(hi)}</p>
+<p>${kind === 'update' ? 'Your installation appointment has <b>changed</b>. Here are the new details:' : 'Your Bang &amp; Olufsen installation is scheduled. Here are the details:'}</p>
+<table style="border-collapse:collapse;margin:8px 0 6px">${dates.map(d => `<tr><td style="padding:4px 14px 4px 0;font-weight:600">${esch(longDay(d))}</td><td style="padding:4px 0">${esch(win(d))}</td></tr>`).join('')}</table>
+<p style="margin:0 0 12px;font-size:13px;color:#4B5563">Our installers will arrive within the one-hour window shown for each day.</p>
+${sc.address ? `<p style="margin:0 0 6px"><b>Address:</b> ${esch(sc.address)}</p>` : ''}${crew.length ? `<p style="margin:0 0 6px"><b>Installation team:</b> ${esch(crew.join(', '))}</p>` : ''}
+${note ? `<p style="background:#F3F5F8;border-radius:8px;padding:10px 12px">${esch(note)}</p>` : ''}
+<p style="margin:14px 0 4px"><b>Before we arrive, please make sure:</b></p><ul style="margin:0 0 14px;padding-left:20px">${prepList(((q.parts || {}).names) || (q.items || []).map(i => i.name || '')).map(x => `<li>${esch(x)}</li>`).join('')}</ul>
+<p>If this time doesn't work or anything changes, reply to this email or contact ${esch(repLine)}.</p>
+<p>Thank you,<br>Bang &amp; Olufsen · ASBC Installation Team</p></div>`;
+  if (b.preview) return json({ ok: true, to, cc, replyTo: repEmail || admins[0] || '', subject, html, kind, when: dates.map(d => d + ' ' + win(d)).join('; ') });
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) return json({ error: 'no valid client email' }, 400);
+  if (!env.CLIENT_MAIL_HOOK) return json({ error: 'client email is not set up yet (CLIENT_MAIL_HOOK)' }, 503);
+  if (env.PHOTOS) { const k = 'ce:' + caller + ':' + new Date().toISOString().slice(0, 10); const n = +(await env.PHOTOS.get(k) || 0); if (n >= 40) return json({ error: 'daily limit reached' }, 429); await env.PHOTOS.put(k, String(n + 1), { expirationTtl: 172800 }); }
+  const r = await fetch(env.CLIENT_MAIL_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, cc: cc.join(';'), subject, html, replyTo: repEmail || admins[0] || '' }) });
+  console.log('clientEmail', id, kind, r.status);
+  if (!(r.status >= 200 && r.status < 300)) return json({ error: 'mail flow returned ' + r.status }, 502);
+  return json({ ok: true, to, cc, subject, kind, when: dates.map(d => d + ' ' + win(d)).join('; ') });
+}
 function jwtEmail(token) { try { const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return String(p.email || '').toLowerCase(); } catch (e) { return ''; } }
 async function notifyTechs(request, env) {
   const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -587,6 +651,11 @@ export default {
     if (path === '/notify') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return notifyTechs(request, env);
+      return new Response('Not found', { status: 404 });
+    }
+    if (path === '/clientEmail') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      if (request.method === 'POST') return clientEmail(request, env);
       return new Response('Not found', { status: 404 });
     }
     if (path === '/booking') {

@@ -93,12 +93,19 @@ def run_query(body):
         return [x['document'] for x in json.loads(r.read().decode()) if 'document' in x]
 
 def client_contact(d):
-    """v10.9.8 the client's primary contact: name + best number (mobile first) for the techs; nothing else is copied"""
+    """v10.9.8 the client's primary contact: name + best number (mobile first) for the techs; v11.47.0 + email for the
+    appointment email (v: 2 marks the new shape so older entries are refreshed once). Nothing else is copied."""
+    def mail(x):
+        for k, v in (x or {}).items():
+            if 'email' in str(k).lower() and isinstance(v, str) and '@' in v: return v.strip()
+        return ''
     cs = [c for c in (d.get('contacts') or []) if c.get('isActive', True) is not False]
-    c = next((c for c in cs if c.get('isPrimary') and (c.get('mobile') or c.get('phone'))), None) or next((c for c in cs if c.get('mobile') or c.get('phone')), None)
-    if not c: return None
-    name = (c.get('name') or ' '.join(x for x in (c.get('firstName'), c.get('lastName')) if x) or '').strip()
-    return {'name': name, 'phone': (c.get('mobile') or c.get('phone') or '').strip()}
+    c = next((c for c in cs if c.get('isPrimary') and (c.get('mobile') or c.get('phone'))), None) or next((c for c in cs if c.get('mobile') or c.get('phone')), None) \
+        or next((c for c in cs if mail(c)), None)
+    em = mail(c) or next((mail(x) for x in cs if x.get('isPrimary') and mail(x)), '') or next((mail(x) for x in cs if mail(x)), '') or mail(d.get('client')) or ''
+    if not c and not em: return {'v': 2}
+    name = (((c or {}).get('name') or ' '.join(x for x in ((c or {}).get('firstName'), (c or {}).get('lastName')) if x)) or '').strip()
+    return {'v': 2, 'name': name, 'phone': ((c or {}).get('mobile') or (c or {}).get('phone') or '').strip(), 'email': em}
 
 def to_fs(v):
     """plain Python -> Firestore REST value (maps and lists too)"""
@@ -135,7 +142,7 @@ def other_jobs_labor():
         hit = next((p for p in (res.get('projects') or []) if p.get('name') == name or (number and p.get('number') == number)), None)
         if not hit:
             print(f'::warning::details for {name}: project not found by D-Tools search'); continue
-        if f.get('dtoolsModified') == hit.get('modifiedDate') and (f.get('dtoolsLabor') or {}).get('v') == 3 and 'clientContact' in pr: continue  # nothing changed in D-Tools
+        if f.get('dtoolsModified') == hit.get('modifiedDate') and (f.get('dtoolsLabor') or {}).get('v') == 3 and (pr.get('clientContact') or {}).get('v') == 2: continue  # nothing changed in D-Tools
         det = api('Projects/GetProject', {'id': hit['id']})
         files = file_list(det)
         pdfs = [x for x in files if str(x.get('name') or '').lower().endswith('.pdf')]

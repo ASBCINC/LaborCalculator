@@ -313,6 +313,56 @@ function infoJob(id) {
   infoCard({ title: label(q), client: p.dtoolsClientName || p.customerName || q.label, contact: p.clientContact, address: sc.address, when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
     crew: (sc.techs || []).map(nameOf).join(', '), team: teamOf(sc.techs), rep: p.salesManagerName, notes: (sc.notes || []).join(' · '), href: './jobs.html?quote=' + encodeURIComponent(id),
     pdf: p.proposalPdf, files: p.files || [], parts: partsTxt(q.parts), wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
+  clientMailRow(q);  /* v11.47.0 */
+}
+/* v11.47.0 client appointment email: preview, then send from the shared mailbox (relay /clientEmail -> Power Automate).
+   Admins, management, store directors/assistants and the job's own sales rep. Each send is logged in clientEmails. */
+const canMailClient = q => !!ME && (['admin', 'management', 'director', 'assistant'].includes(ME.access) || ((q.project || {}).salesManagerName && (q.project || {}).salesManagerName === ME.name));
+async function relayPost(path, body) {
+  const t = await firebase.auth().currentUser.getIdToken();
+  const r = await fetch(RELAY + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || ('error ' + r.status)); return j;
+}
+async function clientMailRow(q) {
+  const box = document.querySelector('.icbg .ic'); if (!box || !canMailClient(q)) return;
+  const row = document.createElement('div'); row.className = 'icr'; row.innerHTML = '<div class="ick">Client email</div><div class="icv" id="cmV">Checking…</div>';
+  const end = box.lastElementChild; box.insertBefore(row, end);
+  let last = null, cur = '';
+  try { const s = await db.collection('clientEmails').where('quote', '==', q._id).get(); last = s.docs.map(d => d.data()).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null; } catch (e) {}
+  try { cur = (await relayPost('/clientEmail', { quote: q._id, preview: true })).when; } catch (e) {}
+  const changed = last && cur && last.when !== cur;
+  const v = row.querySelector('#cmV');
+  v.innerHTML = (last ? `Sent ${esc(new Date(last.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))} by ${esc(String(last.byName || last.by).split(' ')[0])} to ${esc(last.to)}${changed ? '<br><b style="color:#B42318">The schedule changed since then.</b>' : ''}` : 'Not sent yet.') +
+    `<div style="margin-top:6px"><button class="btn" id="cmGo" style="height:32px;border-color:#1F6FD1;color:#1F6FD1">${changed ? 'Send updated appointment' : last ? 'Send again' : 'Email client appointment'}</button></div>`;
+  v.querySelector('#cmGo').onclick = () => clientMailDialog(q, changed ? 'update' : 'confirm');
+}
+async function clientMailDialog(q, kind) {
+  let pv; try { pv = await relayPost('/clientEmail', { quote: q._id, kind, preview: true }); } catch (e) { return flash('Could not build the client email: ' + esc(e.message)); }
+  document.querySelectorAll('.icbg').forEach(x => x.remove());
+  const bg = document.createElement('div'); bg.className = 'icbg';
+  bg.innerHTML = `<div class="ic rqf" style="width:min(680px,100%);max-height:92vh;overflow:auto" role="dialog" aria-label="Client appointment email"><div class="ich"><div class="ict">Email the client: ${esc(label(q))}</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
+    <label for="cmTo">To (client)</label><input id="cmTo" type="email" value="${esc(pv.to)}" placeholder="client@example.com">
+    <div style="font-size:12px;color:#4B5563;margin-top:4px">CC: ${esc((pv.cc || []).map(nameOf).join(', ') || 'nobody')} · Replies go to ${esc(nameOf(pv.replyTo) || 'the sales rep')}</div>
+    <label for="cmKind">Type</label><select id="cmKind"><option value="confirm" ${kind === 'confirm' ? 'selected' : ''}>Appointment confirmation</option><option value="update" ${kind === 'update' ? 'selected' : ''}>Updated appointment (schedule changed)</option></select>
+    <label for="cmNote">Personal note (optional, shown above the checklist)</label><textarea id="cmNote" rows="2" maxlength="500"></textarea>
+    <label>Preview</label><div style="font-size:13px;font-weight:700;margin-bottom:4px" id="cmSub">${esc(pv.subject)}</div><iframe id="cmPv" sandbox="" style="width:100%;height:360px;border:1px solid #E3E7EE;border-radius:10px;background:#fff"></iframe>
+    <div id="cmErr" style="color:#B42318;font-size:13px;margin-top:6px"></div>
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn" id="cmSend" style="background:#1F6FD1;border-color:#1F6FD1;color:#FFFFFF">Send to client</button></div></div>`;
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
+  document.body.appendChild(bg);
+  const show = p => { bg.querySelector('#cmPv').srcdoc = p.html; bg.querySelector('#cmSub').textContent = p.subject; }; show(pv);
+  bg.querySelector('#cmKind').onchange = async e => { try { show(await relayPost('/clientEmail', { quote: q._id, kind: e.target.value, note: bg.querySelector('#cmNote').value, preview: true })); } catch (x) {} };
+  bg.querySelector('#cmNote').onchange = async e => { try { show(await relayPost('/clientEmail', { quote: q._id, kind: bg.querySelector('#cmKind').value, note: e.target.value, preview: true })); } catch (x) {} };
+  bg.querySelector('#cmSend').onclick = async () => {
+    const to = bg.querySelector('#cmTo').value.trim(), err = bg.querySelector('#cmErr'), go = bg.querySelector('#cmSend');
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) return err.textContent = 'Enter the client\'s email address.';
+    go.disabled = true; go.textContent = 'Sending…'; err.textContent = '';
+    try {
+      const r = await relayPost('/clientEmail', { quote: q._id, kind: bg.querySelector('#cmKind').value, to, note: bg.querySelector('#cmNote').value });
+      try { await db.collection('clientEmails').add({ quote: q._id, to: r.to, kind: r.kind, when: r.when, subject: r.subject, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() }); } catch (e) {}
+      bg.remove(); flash(`<b>Client email sent</b> to ${esc(r.to)} (CC ${esc((r.cc || []).map(e => nameOf(e).split(' ')[0]).join(', '))}).`, true);
+    } catch (x) { go.disabled = false; go.textContent = 'Send to client'; err.textContent = 'Not sent: ' + x.message; }
+  };
 }
 // v9.3.0 parts readiness from D-Tools item statuses
 function partsTxt(pt) { if (!pt || !pt.total) return ''; if (pt.ready >= pt.total) return `<span style="color:#0E7A4D">All ${pt.total} items staged</span>`;

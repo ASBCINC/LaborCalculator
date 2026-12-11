@@ -604,3 +604,10 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ### v11.46.0 (Dec 10, 2026)
 - Store Calendar: directors/assistants (and admins) mark anyone at their store off **without a request**: tapping an empty day or a shift for another person now shows "Or mark <name> off this day" with every time-off type; it saves approved time off (enteredBy), removes that day's shift and Teams-messages the person. The Time off dialog (title "Time off" for directors) still does date ranges via "For"; its button reads "Save time off" when someone else is picked. Shared helper markOff().
+
+### v11.47.0 (Dec 11, 2026)
+- Client appointment email. Install Calendar job card -> "Client email" row (admins, management, store directors/assistants, the job's sales rep): shows last send (clientEmails log) and flags "schedule changed since then"; "Email client appointment" opens a preview (To editable, type confirm/update, optional note, rendered preview) -> Send to client.
+- Relay POST /clientEmail {quote, kind, to?, note?, preview?}: builds the email from Firestore with the caller token (dates + windows, address, installer first names, product-based prep checklist, rep contact); CC sales rep + admin + assigned installers; Reply-To the rep; sends via env.CLIENT_MAIL_HOOK (Power Automate HTTP trigger -> Send an email from a shared mailbox V2: to, cc, subject, html, replyTo). 40 sends/person/day.
+- sync_pipeline client_contact v2 adds the client email from D-Tools contacts (refreshes each job once, 15 per run).
+- firestore.rules: clientEmails (read/create by approved non-installers, by == self).
+- (same release) The client sees a 1-hour ARRIVAL window from the scheduled start ("Arrival between 9:00 AM and 10:00 AM"), never the end time; the subject says "9:00 AM–10:00 AM arrival". The "schedule changed" check uses start times only.
