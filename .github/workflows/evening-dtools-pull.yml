@@ -3,6 +3,9 @@ name: Evening D-Tools pull (cloud)
 # Replaces the scheduled task that needed the work laptop's signed-in browser (5:37 PM PT, weekdays).
 # cron is UTC: 01:37 UTC = 5:37 PM Pacific Standard Time. When Pacific Daylight Time returns in
 # March, shift this to 00:37 so the run stays at 5:37 PM local.
+# Safe by default: a scheduled run READS D-Tools and prints what it would import, and writes
+# nothing, until the repo variable EVENING_PULL_LIVE is set to true (Settings > Secrets and
+# variables > Actions > Variables). A manual dispatch can choose the dry input.
 on:
   schedule:
     - cron: '37 1 * * 2-6'
@@ -34,20 +37,20 @@ jobs:
           npm install --no-save --silent playwright@1 > /dev/null 2>&1
           npx playwright install chromium --with-deps > /dev/null 2>&1
           node scripts/evening_pull.mjs
-      - name: Dry-run import print (no writes)
-        if: success() && inputs.dry == true
-        env:
-          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
-        run: |
-          npm install --no-save --silent firebase-admin@12 google-auth-library@9 > /dev/null 2>&1
-          node scripts/calendar_import.js --dry
-      - name: Import into ASBC Tools (no browser, no human sign-in)
-        if: success() && inputs.dry != true
+      - name: Real import into ASBC Tools (only when live)
+        if: success() && (inputs.dry == false || (github.event_name == 'schedule' && vars.EVENING_PULL_LIVE == 'true'))
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
         run: |
           npm install --no-save --silent firebase-admin@12 google-auth-library@9 > /dev/null 2>&1
           node scripts/calendar_import.js
+      - name: Dry-run import print (no writes)
+        if: success() && !(inputs.dry == false || (github.event_name == 'schedule' && vars.EVENING_PULL_LIVE == 'true'))
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: |
+          npm install --no-save --silent firebase-admin@12 google-auth-library@9 > /dev/null 2>&1
+          node scripts/calendar_import.js --dry
       - name: Save failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
