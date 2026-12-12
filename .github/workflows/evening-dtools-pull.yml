@@ -1,0 +1,57 @@
+name: Evening D-Tools pull (cloud)
+
+# Replaces the scheduled task that needed the work laptop's signed-in browser (5:37 PM PT, weekdays).
+# cron is UTC: 01:37 UTC = 5:37 PM Pacific Standard Time. When Pacific Daylight Time returns in
+# March, shift this to 00:37 so the run stays at 5:37 PM local.
+on:
+  schedule:
+    - cron: '37 1 * * 2-6'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Dry run: read D-Tools and print what would be imported, write nothing'
+        type: boolean
+        default: true
+
+concurrency:
+  group: evening-dtools
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the D-Tools calendar headlessly (read-only)
+        env:
+          DTOOLS_EMAIL: ${{ secrets.DTOOLS_EMAIL }}
+          DTOOLS_PASSWORD: ${{ secrets.DTOOLS_PASSWORD }}
+          DRY: ${{ inputs.dry && '1' || '' }}
+        run: |
+          npm install --no-save --silent playwright@1 > /dev/null 2>&1
+          npx playwright install chromium --with-deps > /dev/null 2>&1
+          node scripts/evening_pull.mjs
+      - name: Dry-run import print (no writes)
+        if: success() && inputs.dry == true
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: |
+          npm install --no-save --silent firebase-admin@12 google-auth-library@9 > /dev/null 2>&1
+          node scripts/calendar_import.js --dry
+      - name: Import into ASBC Tools (no browser, no human sign-in)
+        if: success() && inputs.dry != true
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: |
+          npm install --no-save --silent firebase-admin@12 google-auth-library@9 > /dev/null 2>&1
+          node scripts/calendar_import.js
+      - name: Save failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dtools-pull-failure
+          path: /tmp/dt_fail.png
+          if-no-files-found: ignore
