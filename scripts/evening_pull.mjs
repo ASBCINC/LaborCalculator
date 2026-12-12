@@ -96,6 +96,24 @@ async function main() {
       if (EMAIL && PASS) { console.log('sign-in page detected: signing in with the stored credentials'); await signIn(page); }
       else { console.log('::error::SESSION_EXPIRED: the sign-in page is showing and no DTOOLS_EMAIL/DTOOLS_PASSWORD secrets are set to sign in'); await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }); process.exit(3); }
     }
+    // After sign-in, D-Tools shows the account picker: two ASBC Inc entries, one an expired trial.
+    if (String(page.url()).includes('authentication/accounts')) {
+      console.log('account picker showing: picking the live account');
+      try { await page.locator('text="OK"').first().click({ timeout: 4000 }); console.log('cookie banner dismissed'); } catch (e) {}
+      let picked = false;
+      for (let i = 0; i < 3 && !picked; i++) {
+        try { await page.locator('text=ASBC Inc').last().click({ timeout: 5000 }); } catch (e) {}
+        await page.waitForTimeout(2500);
+        if (!String(page.url()).includes('authentication/accounts')) { picked = true; break; }
+        const row = page.locator('text=ASBC Inc').last().locator('..');  // the row's arrow control, if the name alone does not select
+        try { await row.locator('button, a, [role="button"], svg, span').last().click({ timeout: 5000 }); } catch (e) {}
+        await page.waitForTimeout(2500);
+        if (!String(page.url()).includes('authentication/accounts')) picked = true;
+      }
+      if (!picked) { console.log('::error::could not pick the account on the picker page'); await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }); process.exit(3); }
+      console.log('account picked, now at', page.url());
+      await page.waitForTimeout(5000);
+    }
     let out = null;
     for (let attempt = 1; attempt <= 2 && !out; attempt++) {
       out = await page.evaluate(READ_JS).catch(e => ({ ok: false, reason: 'page evaluate failed: ' + e.message }));
