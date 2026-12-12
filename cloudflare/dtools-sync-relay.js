@@ -28,6 +28,13 @@
 //    POST {action:'put', quote, image: JPEG data URL}  caller must be able to read that job in Firestore (or it is a brand-new job-<time> id)
 //    POST {action:'del', k}                            the tech who took it, or an admin
 //    GET  /photo/<job id>/<random id>.jpg              serves the photo; the random id makes the link unguessable (like an "anyone with the link" share)
+// 7) POST /mirror (v11.37.0) dashboard alerts and open tasks into the "Needs action" inbox, cloud-only.
+//    The hourly dashboard pipeline task (the only thing that can read the dashboard database) maps the
+//    alerts and tasks into inbox items and posts them here; the worker dispatches the dashboard-inbox
+//    workflow, which writes them to Firestore with the app's service account. The inbox never re-adds
+//    an id, so repeats are harmless.
+//    {guard: MIRROR_GUARD, items: [{id, title, detail, project, source, kind, from, url, due, at}]}
+//    MIRROR_GUARD  the guard string, shared with the pipeline task (Worker > Settings > Variables)
 const WORKFLOW = 'https://api.github.com/repos/ASBCINC/LaborCalculator/actions/workflows/sync-opportunities.yml/dispatches';
 const FS = 'https://firestore.googleapis.com/v1/projects/asbc-calculator/databases/(default)/documents/';
 const APP_ORIGIN = 'https://asbcinc.github.io';
@@ -652,6 +659,25 @@ async function booking(request, env) {
   return ok ? json({ ok: true }) : json({ error: 'Could not deliver the request. Please call the showroom.' }, 502);
 }
 
+const MIRROR_WORKFLOW = 'https://api.github.com/repos/ASBCINC/LaborCalculator/actions/workflows/dashboard-inbox.yml/dispatches';
+async function mirrorRoute(request, env) {
+  let body;
+  try { body = JSON.parse(await request.text()); } catch (e) { return json({ error: 'bad JSON' }, 400); }
+  if (!env.MIRROR_GUARD) return json({ error: 'MIRROR_GUARD not configured' }, 503);
+  if (!body || body.guard !== env.MIRROR_GUARD) return json({ error: 'bad guard' }, 401);
+  const items = body.items || [];
+  if (!Array.isArray(items) || !items.length) return json({ ok: true, skipped: 'no items' });
+  const payload = JSON.stringify(items);
+  if (payload.length > 60000) return json({ error: 'items too large for one dispatch (' + payload.length + ' chars); split them' }, 413);
+  const r = await fetch(MIRROR_WORKFLOW, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'asbc-dtools-relay', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ref: 'main', inputs: { items_json: payload } })
+  });
+  console.log('mirror dispatch', r.status, items.length, 'items');
+  return r.status === 204 ? json({ ok: true, items: items.length }) : json({ error: 'GitHub said ' + r.status }, 502);
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
@@ -687,6 +713,11 @@ export default {
     }
     if (path.startsWith('/photo/') && request.method === 'GET') return photoGet(path, env);
     if (path.startsWith('/ics/') && (request.method === 'GET' || request.method === 'HEAD')) return icsGet(path);
+    if (path === '/mirror') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      if (request.method === 'POST') return mirrorRoute(request, env);
+      return new Response('Not found', { status: 404 });
+    }
     if (path === '/recap') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return recap(request, env);

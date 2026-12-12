@@ -1,0 +1,37 @@
+name: Dashboard alerts and tasks to inbox (cloud)
+
+# Replaces the browser step that copied dashboard alerts (copied false) and open tasks into the
+# "Needs action" inbox. The hourly dashboard pipeline task posts them to the relay /mirror with a
+# guard string; the relay dispatches this workflow with the mapped inbox items. The inbox never
+# re-adds an id, so repeated copies are harmless. Dry mode prints and writes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      items_json:
+        description: 'Inbox items [{id, title, detail, project, source, kind, from, url, due, at}]'
+        type: string
+        default: '[]'
+      dry:
+        description: 'Dry run: print the items, write nothing'
+        type: boolean
+        default: false
+
+concurrency:
+  group: dashboard-inbox
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy into the Needs action inbox
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          ITEMS_JSON: ${{ inputs.items_json }}
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          node scripts/dashboard_inbox.mjs ${{ inputs.dry && '--dry' || '' }}
