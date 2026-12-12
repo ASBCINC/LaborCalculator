@@ -1,0 +1,54 @@
+name: Labor review data (cloud)
+
+# Replaces the browser half of the Friday 3:20 PM PT weekly labor review: this workflow runs
+# asbcLR's exact logic headlessly. The judging stays with the assistant's scheduled task, which
+# dispatches this workflow, reads the artifact, and dispatches back a save with the review.
+# Nothing here touches config/catalog: suggestions only, the Apply button stays in the browser.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'data = build the yearly labor dump; save = write a finished review'
+        type: choice
+        default: data
+        options: [data, save]
+      review_json:
+        description: 'For mode=save: the review JSON {summary, overruns, suggestions}'
+        type: string
+        default: ''
+
+concurrency:
+  group: lr-data
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the yearly labor data
+        if: inputs.mode == 'data'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          LR_OUT: /tmp/lr_data.json
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          node scripts/lr_data.mjs
+      - name: Upload the labor data
+        if: inputs.mode == 'data'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lr-data
+          path: /tmp/lr_data.json
+      - name: Save the reviewed suggestions
+        if: inputs.mode == 'save'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          LR_REVIEW_JSON: ${{ inputs.review_json }}
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          printf '%s' "$LR_REVIEW_JSON" > /tmp/review.json
+          node scripts/lr_data.mjs --save /tmp/review.json
