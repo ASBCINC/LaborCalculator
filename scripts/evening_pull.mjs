@@ -66,17 +66,6 @@ async function signIn(page) {
   console.log('after sign-in, page URL:', page.url(), '| password field still visible:', await page.locator('input[type="password"]').count());
 }
 
-async function signIn(page) {
-  const email = page.locator('input[type="email"], input[name*="user" i], input[name*="email" i], input[autocomplete="username"]').first();
-  const pass = page.locator('input[type="password"]').first();
-  await email.fill(EMAIL, { timeout: 15000 });
-  await pass.fill(PASS, { timeout: 10000 });
-  const btn = page.locator('button[type="submit"], button:has-text("Sign in"), button:has-text("Log in"), input[type="submit"]').first();
-  await btn.click({ timeout: 10000 });
-  await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
-  await page.waitForTimeout(8000);
-  if (await page.locator('input[type="password"]').count()) throw new Error('the sign-in form is still showing after submit (credentials rejected, or the site needs an extra step)');
-}
 
 async function main() {
   const browser = await chromium.launch({ headless: true });
