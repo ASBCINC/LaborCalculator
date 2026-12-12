@@ -59,15 +59,28 @@ async function signIn(page) {
   await pw.fill(PASS);
   await page.locator('button:has-text("Sign in"), button:has-text("Next"), button:has-text("Log in"), button[type="submit"], input[type="submit"]').first().click({ timeout: 10000 });
   // Microsoft-style "Stay signed in?" interstitial: answer Yes so the session sticks.
-  try {
-    const yes = page.locator('button:has-text("Yes")').first();
-    await yes.waitFor({ state: 'visible', timeout: 15000 });
-    await yes.click();
-    console.log('answered the stay-signed-in prompt');
-  } catch (e) { console.log('no stay-signed-in prompt (or it passed before we saw it)'); }
+  // The Yes control is not always a plain button and may sit in an iframe, so try every frame.
+  let answered = false;
+  for (let pass = 0; pass < 2 && !answered; pass++) {
+    for (const fr of page.frames()) {
+      const cands = [];
+      try { cands.push(fr.getByRole('button', { name: 'Yes', exact: true })); } catch (e) {}
+      try { cands.push(fr.locator('text="Yes"').first()); } catch (e) {}
+      for (const c of cands) { try { await c.click({ timeout: 2500 }); answered = true; break; } catch (e) {} }
+      if (answered) break;
+    }
+    if (!answered) await page.waitForTimeout(3000);
+  }
+  console.log(answered ? 'answered the stay-signed-in prompt' : 'no stay-signed-in prompt seen');
   await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
-  await page.waitForTimeout(8000);
+  await page.waitForURL(u => !String(u).includes('login.d-tools.cloud'), { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(5000);
   console.log('after sign-in, page URL:', page.url(), '| login form still visible:', await loginForm(page));
+  if (String(page.url()).includes('login.d-tools.cloud')) {
+    console.log('::error::sign-in did not land in the D-Tools app (still on the login host after the prompts)');
+    await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true });
+    process.exit(3);
+  }
 }
 
 
