@@ -19,7 +19,7 @@ function serviceAccount() {
   return json;
 }
 
-async function quoted(CATALOG, q) {
+function quoted(CATALOG, q) {
   let inst = 0, prog = 0; const lines = [];
   (q.items || []).forEach(it => { const c = it.isCustom ? it : (CATALOG.get(it.id) || {}), n = Number(it.qty) || 0; if (!n) return;
     const li = ((Number(c.installHours) || 0) + (it.addon ? Number(it.addon.installHours) || 0 : 0)) * n, lp = ((Number(c.programmingHours) || 0) + (it.addon ? Number(it.addon.programmingHours) || 0 : 0)) * n;
@@ -80,4 +80,4 @@ async function build(db, CATALOG, days) {
   console.log(`labor review data: ${data.jobsYear} job reports in the last ${days} days, ${data.overrunsYear} overruns >1.2, ${data.tiles.length} tiles with 2+ jobs, ${data.week.length} jobs this week; last review ${data.lastReview.weekOf || 'none'} (${data.lastReview.open.length} open)`);
   data.week.forEach(j => console.log(`  week: ${j.date} ${j.label} est ${j.est}h act ${j.act}h ratio ${j.ratio == null ? 'n/a' : j.ratio} — ${(j.issues || '').slice(0, 120)}`));
   console.log('dump written to ' + out);
-})().catch(e => { console.error('::error::' + (e.code || e.message)); process.exit(2); });
+})().catch(e => { console.error('::error::' + ((e && e.stack) || (e && e.code) || e.message)); process.exit(2); });
