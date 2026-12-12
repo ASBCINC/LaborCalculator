@@ -1,0 +1,36 @@
+name: Weekly app error-log check (cloud)
+
+# Replaces the Monday 11:12 AM PT scheduled task that opened users.html in the work laptop's
+# browser. cron is UTC: 19:12 UTC = 11:12 AM Pacific Standard Time (18:12 UTC once PDT returns
+# in March). Safe by default: a run only READS clientLogs and prints the summary, writing
+# nothing, until the repo variable ERRLOG_LIVE is true (Settings > Secrets and variables >
+# Actions > Variables). A manual dispatch can choose the dry input.
+on:
+  schedule:
+    - cron: '12 19 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Dry run: read clientLogs and print, write nothing'
+        type: boolean
+        default: true
+
+concurrency:
+  group: errlog-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read clientLogs (last 7 days)
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          DRY: ${{ (inputs.dry || github.event_name == 'schedule') && !(github.event_name == 'schedule' && vars.ERRLOG_LIVE == 'true') && '1' || '' }}
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          node scripts/errlog_check.mjs
