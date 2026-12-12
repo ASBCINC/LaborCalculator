@@ -34,3 +34,12 @@ jobs:
         run: |
           npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
           node scripts/errlog_check.mjs
+      - name: Tell the inbox
+        if: failure()
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          FAIL_SOURCE: Error-log check
+          FAIL_MSG: a step failed in the Monday error-log check
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          node scripts/sync_fail.mjs || true

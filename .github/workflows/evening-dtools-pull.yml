@@ -58,3 +58,12 @@ jobs:
           name: dtools-pull-failure
           path: /tmp/dt_fail.png
           if-no-files-found: ignore
+      - name: Tell the inbox
+        if: failure()
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          FAIL_SOURCE: Evening D-Tools pull
+          FAIL_MSG: a step failed in the evening pull
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          node scripts/sync_fail.mjs || true

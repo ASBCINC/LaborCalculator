@@ -38,6 +38,9 @@ jobs:
         run: |
           npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
           node scripts/pw_run.mjs
+      - name: Print the queue dump (readable from the run log, no token needed)
+        if: inputs.mode == 'dump'
+        run: cat /tmp/pw_data.json
       - name: Upload the queue dump
         if: inputs.mode == 'dump'
         uses: actions/upload-artifact@v4
@@ -53,3 +56,12 @@ jobs:
           npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
           printf '%s' "$PW_RESULTS_JSON" > /tmp/pw_results.json
           node scripts/pw_run.mjs --apply /tmp/pw_results.json
+      - name: Tell the inbox
+        if: failure()
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          FAIL_SOURCE: Product watch
+          FAIL_MSG: a step failed in the product watch job
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          node scripts/sync_fail.mjs || true
