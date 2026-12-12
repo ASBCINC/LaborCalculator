@@ -58,12 +58,16 @@ async function signIn(page) {
   await pw.waitFor({ state: 'visible', timeout: 20000 });
   await pw.fill(PASS);
   await page.locator('button:has-text("Sign in"), button:has-text("Next"), button:has-text("Log in"), button[type="submit"], input[type="submit"]').first().click({ timeout: 10000 });
-  await page.waitForTimeout(4000);
-  const accept = page.locator('button:has-text("Accept"), button:has-text("Agree")').first();  // a consent step, if any
-  if (await accept.count().catch(() => 0)) await accept.click({ timeout: 5000 }).catch(() => {});
+  // Microsoft-style "Stay signed in?" interstitial: answer Yes so the session sticks.
+  try {
+    const yes = page.locator('button:has-text("Yes")').first();
+    await yes.waitFor({ state: 'visible', timeout: 15000 });
+    await yes.click();
+    console.log('answered the stay-signed-in prompt');
+  } catch (e) { console.log('no stay-signed-in prompt (or it passed before we saw it)'); }
   await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
-  await page.waitForTimeout(6000);
-  console.log('after sign-in, page URL:', page.url(), '| password field still visible:', await page.locator('input[type="password"]').count());
+  await page.waitForTimeout(8000);
+  console.log('after sign-in, page URL:', page.url(), '| login form still visible:', await loginForm(page));
 }
 
 
