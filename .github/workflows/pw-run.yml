@@ -1,0 +1,55 @@
+name: Product watch (cloud)
+
+# Replaces the browser half of the daily 7:40 PM PT product watch: this workflow reads the
+# productWatch queue, the labor catalog and the Knowledge Center headlessly. The web search and
+# judgment stay with the assistant's scheduled task, which dispatches this workflow, reads the
+# dump, and dispatches back an apply with the manuals and (at most) one new labor tile per
+# product. Nothing else is ever written.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dump = read the queue and catalog; apply = write manuals/tiles and finish queue items'
+        type: choice
+        default: dump
+        options: [dump, apply]
+      results_json:
+        description: 'For mode=apply: the results JSON {items: [{key, manuals, tile, coveredBy, hours, note}]}'
+        type: string
+        default: ''
+
+concurrency:
+  group: pw-run
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the product watch queue
+        if: inputs.mode == 'dump'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          PW_OUT: /tmp/pw_data.json
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          node scripts/pw_run.mjs
+      - name: Upload the queue dump
+        if: inputs.mode == 'dump'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pw-data
+          path: /tmp/pw_data.json
+      - name: Apply manuals and tiles
+        if: inputs.mode == 'apply'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          PW_RESULTS_JSON: ${{ inputs.results_json }}
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          printf '%s' "$PW_RESULTS_JSON" > /tmp/pw_results.json
+          node scripts/pw_run.mjs --apply /tmp/pw_results.json
