@@ -3,7 +3,7 @@
 // real app problems adds ONE item to the "Needs action" inbox. Read-only otherwise. Dry mode
 // (DRY=1) prints everything and writes nothing.
 // usage: node scripts/errlog_check.mjs [--dry]
-import * as admin from 'firebase-admin';
+import admin from 'firebase-admin';
 import { addItems } from './inbox_lib.js';
 
 const DRY = process.env.DRY === '1' || process.argv.includes('--dry');
