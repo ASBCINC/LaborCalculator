@@ -1,0 +1,96 @@
+// v12.0.0 (branch cloud-takeover) Evening D-Tools calendar pull WITHOUT a laptop.
+// Replaces the scheduled task that opened d-tools.cloud in a signed-in browser on the work PC.
+// A headless Chromium job opens d-tools.cloud (signing in with credentials Anthony keeps in
+// GitHub secrets), captures the app's own request headers exactly like the "ASBC sync"
+// bookmark does, and replays the same three READ-ONLY calls the bookmark makes:
+//   POST Project/api/v1/Events/GetEvents3, POST Catalog/api/v1/GlobalCalendar/getGlobalCalendar,
+//   GET  Catalog/api/v1/Settings/GetCompanyHolidays?year=Y (this year and next).
+// No stage writes, no task writes, no project writes: reads only.
+// Output: the same {v:2, at, E, M, HO} payload the bookmark hands to calendar.html#dtsync=,
+// written to RAW_OUT for scripts/calendar_import.js to import with the Firebase Admin SDK.
+// Run: node scripts/evening_pull.mjs   (env: DTOOLS_EMAIL, DTOOLS_PASSWORD, RAW_OUT, DRY)
+// Exit codes: 0 read ok; 2 D-Tools API read failed; 3 could not sign in / session expired.
+import { chromium } from 'playwright';
+import fs from 'fs';
+
+const RAW_OUT = process.env.RAW_OUT || '/tmp/dtools_raw.json';
+const EMAIL = process.env.DTOOLS_EMAIL || '';
+const PASS = process.env.DTOOLS_PASSWORD || '';
+
+const READ_JS = async () => {
+  const H = {};
+  const orig = XMLHttpRequest.prototype.setRequestHeader;
+  XMLHttpRequest.prototype.setRequestHeader = function (k, v) { H[k] = v; return orig.apply(this, arguments); };
+  try {
+    history.pushState({}, '', location.pathname === '/projects' ? '/dashboard/opportunities' : '/projects');
+    dispatchEvent(new PopStateEvent('popstate'));
+    for (let i = 0; i < 24 && !H.DTToken; i++) await new Promise(r => setTimeout(r, 500));
+  } finally { XMLHttpRequest.prototype.setRequestHeader = orig; }
+  if (!H.DTToken) return { ok: false, reason: 'no DTToken captured (signed out, or the app did not fire a request)', headersSeen: Object.keys(H) };
+  const h = { Authorization: H.Authorization, 'Ocp-Apim-Subscription-Key': H['Ocp-Apim-Subscription-Key'], DTToken: H.DTToken, 'Content-Type': 'application/json', Accept: 'application/json', 'Referrer-Full-URL': location.href };
+  const A = 'https://api.d-tools.cloud/';
+  const post = (u, b) => fetch(A + u, { method: 'POST', headers: h, body: JSON.stringify(b) }).then(r => { if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); });
+  const dd = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+  const F = dd(-7), T = dd(60), Y = new Date().getFullYear();
+  try {
+    const ev = (await post('Project/api/v1/Events/GetEvents3', { typeIds: [3, 4, 2, 1], startDate: F, endDate: T, projectIds: [], resourceIds: [], ignoreCompletedProjectEvents: false, ignoreCompletedServiceCallEvents: true, search: '' })).events || [];
+    const gc = await post('Catalog/api/v1/GlobalCalendar/getGlobalCalendar', { typeIds: [1, 2], priorityIds: [], projectIds: [], startDate: F, endDate: T, search: '', userIds: [] });
+    let hol = [];
+    for (const y of [Y, Y + 1]) { try { hol = hol.concat(await fetch(A + 'Catalog/api/v1/Settings/GetCompanyHolidays?year=' + y, { headers: h }).then(r => r.json())); } catch (e) {} }
+    const ST = { 1: 'New', 2: 'In Progress', 3: 'Completed' };
+    const E = ev.map(e => { const t = e.tasks[0] || {}; return [e.projectId, e.project || e.name, e.projectNumber || '', e.client || '', e.projectStage || '', e.id, t.id || null, t.name || e.category || '', String(e.date || '').slice(0, 10), e.startTime, e.endTime, ST[t.statusId] || '', (e.resources || []).map(x => x.name), e.description || '', e.address || '']; });
+    const M = (gc.meetings || []).map(m => [m.id, m.title, !!m.allDay, m.startDateTime, m.endDateTime, m.location || '', (m.resources || []).map(x => x.name)]);
+    const HO = (Array.isArray(hol) ? hol : []).map(x => [String(x.date || x.holidayDate || x.startDate || '').slice(0, 10), x.name || x.title || x.description || 'Holiday']).filter(x => x[0] && x[0] !== 'Invalid Date');
+    return { ok: true, raw: { v: 2, at: new Date().toISOString(), E, M, HO } };
+  } catch (e) { return { ok: false, reason: 'D-Tools API read failed: ' + e.message }; }
+};
+
+const signedIn = async page => !(await page.locator('input[type="password"]').count());
+
+async function signIn(page) {
+  const email = page.locator('input[type="email"], input[name*="user" i], input[name*="email" i], input[autocomplete="username"]').first();
+  const pass = page.locator('input[type="password"]').first();
+  await email.fill(EMAIL, { timeout: 15000 });
+  await pass.fill(PASS, { timeout: 10000 });
+  const btn = page.locator('button[type="submit"], button:has-text("Sign in"), button:has-text("Log in"), input[type="submit"]').first();
+  await btn.click({ timeout: 10000 });
+  await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
+  await page.waitForTimeout(8000);
+  if (await page.locator('input[type="password"]').count()) throw new Error('the sign-in form is still showing after submit (credentials rejected, or the site needs an extra step)');
+}
+
+async function main() {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(60000);
+    await page.goto('https://d-tools.cloud/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForTimeout(5000);
+    let out = null;
+    for (let attempt = 1; attempt <= 2 && !out; attempt++) {
+      out = await page.evaluate(READ_JS).catch(e => ({ ok: false, reason: 'page evaluate failed: ' + e.message }));
+      if (out && out.ok) break;
+      if (attempt === 1) {
+        if (await signedIn(page)) { console.log('app is up but no token yet; waiting and retrying once'); await page.waitForTimeout(8000); }
+        else if (EMAIL && PASS) { console.log('not signed in: signing in with the stored credentials'); await signIn(page); }
+        else { console.log('::error::SESSION_EXPIRED: D-Tools session is out and no DTOOLS_EMAIL/DTOOLS_PASSWORD secrets are set to sign in'); await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }); process.exit(3); }
+      }
+    }
+    if (!out || !out.ok) {
+      const reason = (out && out.reason) || 'unknown failure';
+      console.log('::error::' + reason);
+      await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }).catch(() => {});
+      fs.writeFileSync('/tmp/dt_fail.html', await page.content().catch(() => ''));
+      process.exit(reason.includes('sign-in') || reason.includes('DTToken') ? 3 : 2);
+    }
+    const raw = out.raw;
+    fs.writeFileSync(RAW_OUT, JSON.stringify(raw));
+    console.log(`read ok: ${(raw.E || []).length} events, ${(raw.M || []).length} meetings, ${(raw.HO || []).length} holidays (pulled ${raw.at})`);
+    console.log('sample E row:', JSON.stringify((raw.E || [])[0] || null).slice(0, 400));
+    console.log('sample M row:', JSON.stringify((raw.M || [])[0] || null).slice(0, 300));
+    console.log('sample HO row:', JSON.stringify((raw.HO || [])[0] || null).slice(0, 200));
+    if (process.env.DRY) console.log('DRY: payload written to ' + RAW_OUT + ' for the dry-run import print; nothing was imported');
+  } finally { await browser.close().catch(() => {}); }
+}
+main().catch(e => { console.log('::error::' + e.stack); process.exitCode = 1; });
