@@ -28,6 +28,8 @@
 //    POST {action:'put', quote, image: JPEG data URL}  caller must be able to read that job in Firestore (or it is a brand-new job-<time> id)
 //    POST {action:'del', k}                            the tech who took it, or an admin
 //    GET  /photo/<job id>/<random id>.jpg              serves the photo; the random id makes the link unguessable (like an "anyone with the link" share)
+//    GET form: /dispatch?guard=<MIRROR_GUARD>&workflow=pw-run.yml&mode=dump (same for /mirror, items_json
+//    capped at 7000 chars) so a task that can only fetch a URL can reach the same routes.
 // 8) POST /dispatch (v11.38.0) same guard as /mirror, generic: {guard, workflow, inputs} dispatches one
 //    of the allowed workflows on main. This is how the cloud-only dashboard tasks reach GitHub Actions
 //    without holding a GitHub token of their own.
@@ -733,6 +735,24 @@ export default {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return photoRoute(request, env);
       return new Response('Not found', { status: 404 });
+    }
+    if ((path === '/dispatch' || path === '/mirror') && request.method === 'GET') {
+      const q = new URL(request.url).searchParams;
+      const g = q.get('guard') || '';
+      if (!env.MIRROR_GUARD) return json({ error: 'MIRROR_GUARD not configured' }, 503);
+      if (g !== env.MIRROR_GUARD) return json({ error: 'bad guard' }, 401);
+      if (path === '/mirror') {
+        const payload = q.get('items_json') || '[]';
+        if (payload.length > 7000) return json({ error: 'items_json too long for the GET form (' + payload.length + ' chars); use POST' }, 413);
+        const st = await dispatchGuarded(env, 'dashboard-inbox.yml', { items_json: payload });
+        return st === 204 ? json({ ok: true }) : json({ error: 'GitHub said ' + st }, 502);
+      }
+      const wf = String(q.get('workflow') || '');
+      if (ALLOWED_WORKFLOWS.indexOf(wf) === -1) return json({ error: 'workflow not allowed' }, 400);
+      const inputs = {};
+      q.forEach((v, k) => { if (k !== 'guard' && k !== 'workflow') inputs[k] = v; });
+      const st = await dispatchGuarded(env, wf, inputs);
+      return st === 204 ? json({ ok: true }) : json({ error: 'GitHub said ' + st }, 502);
     }
     if (path.startsWith('/photo/') && request.method === 'GET') return photoGet(path, env);
     if (path.startsWith('/ics/') && (request.method === 'GET' || request.method === 'HEAD')) return icsGet(path);
