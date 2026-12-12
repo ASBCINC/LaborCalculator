@@ -45,7 +45,26 @@ const READ_JS = async () => {
   } catch (e) { return { ok: false, reason: 'D-Tools API read failed: ' + e.message }; }
 };
 
-const signedIn = async page => !(await page.locator('input[type="password"]').count());
+// D-Tools sign-in is two steps: email first ("Enter your email address" + Next), then password.
+const loginForm = async page => !!(await page.locator('input[type="email"], input[placeholder*="email" i], input[type="password"]').count());
+
+async function signIn(page) {
+  const emailSel = 'input[type="email"], input[placeholder*="email" i]';
+  const el = page.locator(emailSel).first();
+  await el.waitFor({ state: 'visible', timeout: 20000 });
+  await el.fill(EMAIL);
+  await page.locator('button:has-text("Next"), button[type="submit"], input[type="submit"]').first().click({ timeout: 10000 });
+  const pw = page.locator('input[type="password"]').first();
+  await pw.waitFor({ state: 'visible', timeout: 20000 });
+  await pw.fill(PASS);
+  await page.locator('button:has-text("Sign in"), button:has-text("Next"), button:has-text("Log in"), button[type="submit"], input[type="submit"]').first().click({ timeout: 10000 });
+  await page.waitForTimeout(4000);
+  const accept = page.locator('button:has-text("Accept"), button:has-text("Agree")').first();  // a consent step, if any
+  if (await accept.count().catch(() => 0)) await accept.click({ timeout: 5000 }).catch(() => {});
+  await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
+  await page.waitForTimeout(6000);
+  console.log('after sign-in, page URL:', page.url(), '| password field still visible:', await page.locator('input[type="password"]').count());
+}
 
 async function signIn(page) {
   const email = page.locator('input[type="email"], input[name*="user" i], input[name*="email" i], input[autocomplete="username"]').first();
@@ -67,14 +86,19 @@ async function main() {
     page.setDefaultTimeout(60000);
     await page.goto('https://d-tools.cloud/', { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForTimeout(5000);
+    if (await loginForm(page)) {
+      if (EMAIL && PASS) { console.log('sign-in page detected: signing in with the stored credentials'); await signIn(page); }
+      else { console.log('::error::SESSION_EXPIRED: the sign-in page is showing and no DTOOLS_EMAIL/DTOOLS_PASSWORD secrets are set to sign in'); await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }); process.exit(3); }
+    }
     let out = null;
     for (let attempt = 1; attempt <= 2 && !out; attempt++) {
       out = await page.evaluate(READ_JS).catch(e => ({ ok: false, reason: 'page evaluate failed: ' + e.message }));
       if (out && out.ok) break;
       if (attempt === 1) {
-        if (await signedIn(page)) { console.log('app is up but no token yet; waiting and retrying once'); await page.waitForTimeout(8000); }
-        else if (EMAIL && PASS) { console.log('not signed in: signing in with the stored credentials'); await signIn(page); }
-        else { console.log('::error::SESSION_EXPIRED: D-Tools session is out and no DTOOLS_EMAIL/DTOOLS_PASSWORD secrets are set to sign in'); await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }); process.exit(3); }
+        if (await loginForm(page)) {
+          if (EMAIL && PASS) { console.log('not signed in: signing in with the stored credentials'); await signIn(page); }
+          else { console.log('::error::SESSION_EXPIRED: no DTOOLS_EMAIL/DTOOLS_PASSWORD secrets are set to sign in'); await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }); process.exit(3); }
+        } else { console.log('app is up but no token yet; waiting and retrying once'); await page.waitForTimeout(8000); }
       }
     }
     if (!out || !out.ok) {
