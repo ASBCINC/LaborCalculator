@@ -35,3 +35,12 @@ jobs:
         run: |
           npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
           node scripts/dashboard_inbox.mjs ${{ inputs.dry && '--dry' || '' }}
+      - name: Tell the inbox
+        if: failure()
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          FAIL_SOURCE: Dashboard inbox copy
+          FAIL_MSG: a step failed copying dashboard alerts and tasks
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          node scripts/sync_fail.mjs || true
