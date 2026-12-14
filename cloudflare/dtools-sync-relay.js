@@ -28,6 +28,18 @@
 //    POST {action:'put', quote, image: JPEG data URL}  caller must be able to read that job in Firestore (or it is a brand-new job-<time> id)
 //    POST {action:'del', k}                            the tech who took it, or an admin
 //    GET  /photo/<job id>/<random id>.jpg              serves the photo; the random id makes the link unguessable (like an "anyone with the link" share)
+//    GET form: /dispatch?guard=<MIRROR_GUARD>&workflow=pw-run.yml&mode=dump (same for /mirror, items_json
+//    capped at 7000 chars) so a task that can only fetch a URL can reach the same routes.
+// 8) POST /dispatch (v11.38.0) same guard as /mirror, generic: {guard, workflow, inputs} dispatches one
+//    of the allowed workflows on main. This is how the cloud-only dashboard tasks reach GitHub Actions
+//    without holding a GitHub token of their own.
+// 7) POST /mirror (v11.37.0) dashboard alerts and open tasks into the "Needs action" inbox, cloud-only.
+//    The hourly dashboard pipeline task (the only thing that can read the dashboard database) maps the
+//    alerts and tasks into inbox items and posts them here; the worker dispatches the dashboard-inbox
+//    workflow, which writes them to Firestore with the app's service account. The inbox never re-adds
+//    an id, so repeats are harmless.
+//    {guard: MIRROR_GUARD, items: [{id, title, detail, project, source, kind, from, url, due, at}]}
+//    MIRROR_GUARD  the guard string, shared with the pipeline task (Worker > Settings > Variables)
 const WORKFLOW = 'https://api.github.com/repos/ASBCINC/LaborCalculator/actions/workflows/sync-opportunities.yml/dispatches';
 const FS = 'https://firestore.googleapis.com/v1/projects/asbc-calculator/databases/(default)/documents/';
 const APP_ORIGIN = 'https://asbcinc.github.io';
@@ -675,6 +687,45 @@ async function booking(request, env) {
   return ok ? json({ ok: true }) : json({ error: 'Could not deliver the request. Please call the showroom.' }, 502);
 }
 
+const ALLOWED_WORKFLOWS = ['dashboard-inbox.yml', 'pw-run.yml', 'lr-data.yml'];
+function workflowUrl(wf) {
+  return 'https://api.github.com/repos/ASBCINC/LaborCalculator/actions/workflows/' + wf + '/dispatches';
+}
+async function dispatchGuarded(env, workflow, inputs) {
+  const r = await fetch(workflowUrl(workflow), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'asbc-dtools-relay', 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ ref: 'main' }, inputs && Object.keys(inputs).length ? { inputs: inputs } : {}))
+  });
+  console.log('dispatch', workflow, r.status);
+  return r.status;
+}
+async function guardCheck(request, env) {
+  let body;
+  try { body = JSON.parse(await request.text()); } catch (e) { return { err: json({ error: 'bad JSON' }, 400) }; }
+  if (!env.MIRROR_GUARD) return { err: json({ error: 'MIRROR_GUARD not configured' }, 503) };
+  if (!body || body.guard !== env.MIRROR_GUARD) return { err: json({ error: 'bad guard' }, 401) };
+  return { body: body };
+}
+async function mirrorRoute(request, env) {
+  const g = await guardCheck(request, env);
+  if (g.err) return g.err;
+  const items = g.body.items || [];
+  if (!Array.isArray(items) || !items.length) return json({ ok: true, skipped: 'no items' });
+  const payload = JSON.stringify(items);
+  if (payload.length > 60000) return json({ error: 'items too large for one dispatch (' + payload.length + ' chars); split them' }, 413);
+  const st = await dispatchGuarded(env, 'dashboard-inbox.yml', { items_json: payload });
+  return st === 204 ? json({ ok: true, items: items.length }) : json({ error: 'GitHub said ' + st }, 502);
+}
+async function dispatchRoute(request, env) {
+  const g = await guardCheck(request, env);
+  if (g.err) return g.err;
+  const wf = String(g.body.workflow || '');
+  if (ALLOWED_WORKFLOWS.indexOf(wf) === -1) return json({ error: 'workflow not allowed' }, 400);
+  const st = await dispatchGuarded(env, wf, g.body.inputs || {});
+  return st === 204 ? json({ ok: true }) : json({ error: 'GitHub said ' + st }, 502);
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
@@ -708,8 +759,36 @@ export default {
       if (request.method === 'POST') return photoRoute(request, env);
       return new Response('Not found', { status: 404 });
     }
+    if ((path === '/dispatch' || path === '/mirror') && request.method === 'GET') {
+      const q = new URL(request.url).searchParams;
+      const g = q.get('guard') || '';
+      if (!env.MIRROR_GUARD) return json({ error: 'MIRROR_GUARD not configured' }, 503);
+      if (g !== env.MIRROR_GUARD) return json({ error: 'bad guard' }, 401);
+      if (path === '/mirror') {
+        const payload = q.get('items_json') || '[]';
+        if (payload.length > 7000) return json({ error: 'items_json too long for the GET form (' + payload.length + ' chars); use POST' }, 413);
+        const st = await dispatchGuarded(env, 'dashboard-inbox.yml', { items_json: payload });
+        return st === 204 ? json({ ok: true }) : json({ error: 'GitHub said ' + st }, 502);
+      }
+      const wf = String(q.get('workflow') || '');
+      if (ALLOWED_WORKFLOWS.indexOf(wf) === -1) return json({ error: 'workflow not allowed' }, 400);
+      const inputs = {};
+      q.forEach((v, k) => { if (k !== 'guard' && k !== 'workflow') inputs[k] = v; });
+      const st = await dispatchGuarded(env, wf, inputs);
+      return st === 204 ? json({ ok: true }) : json({ error: 'GitHub said ' + st }, 502);
+    }
     if (path.startsWith('/photo/') && request.method === 'GET') return photoGet(path, env);
     if (path.startsWith('/ics/') && (request.method === 'GET' || request.method === 'HEAD')) return icsGet(path);
+    if (path === '/dispatch') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      if (request.method === 'POST') return dispatchRoute(request, env);
+      return new Response('Not found', { status: 404 });
+    }
+    if (path === '/mirror') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      if (request.method === 'POST') return mirrorRoute(request, env);
+      return new Response('Not found', { status: 404 });
+    }
     if (path === '/recap') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return recap(request, env);
