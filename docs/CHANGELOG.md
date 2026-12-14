@@ -614,3 +614,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ### v11.47.1 (Dec 11, 2026)
 - Client appointment email checklist ("Before we arrive, please have the following ready"): always lists Wi-Fi name/password for the technicians, streaming app/service logins if we set up streaming devices, pets secured away from the install area, install area cleared (outlets and equipment location reachable), plus the existing decision-maker/access/clear-path lines and product-based items.
+
+### v11.47.2 (Dec 14, 2026)
+- Install Calendar: an upcoming D-Tools event was shown faded (as done) when its PROJECT stage was Installed/Completed (e.g. a return visit on a project already marked Installed). Now an event fades only when its own status is Complete, or the project is Installed/Completed and the day has passed.
+- v11.47.3: client appointment email also on D-Tools calendar events with no calculator job (e.g. return visits, other PMs' installs): Install Calendar event card -> Client email row. Relay /clientEmail {event: id} builds it from config/dtoolsEvents (all upcoming visits of that project, start times, address, crew by first name) plus pipeline/data for the rep, client contact (email) and products. Log key "ev:<project>". sync_pipeline refetches each project once for the client email (clientContact v2).
