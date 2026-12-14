@@ -68,7 +68,10 @@ service cloud.firestore {
         && request.resource.data.team in ['SF', 'LA']
         && request.resource.data.type in ['Install', 'Repair', 'Store Help', 'Product Move', 'Event Help']
         && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
-        && request.resource.data.details is string && request.resource.data.details.size() <= 1000;
+        && request.resource.data.details is string && request.resource.data.details.size() <= 1000
+        // v11.48.0 several days and/or specific technicians
+        && (!('dates' in request.resource.data) || (request.resource.data.dates is list && request.resource.data.dates.size() <= 31))
+        && (!('techs' in request.resource.data) || (request.resource.data.techs is list && request.resource.data.techs.size() <= 4));
       allow update: if approved() && resource.data.status == 'hold' && request.resource.data.status in ['scheduled', 'cancelled']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedBy', 'closedAt'])
         && (admin() || resource.data.by == em() || teamSched(resource.data.team));

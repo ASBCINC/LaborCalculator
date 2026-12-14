@@ -251,10 +251,12 @@ async function notifyTeamReq(token, b, env, json) {
   const sched = Object.keys(users).filter(e => String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase() === TEAM_SCHED[r.team]).map(e => e.toLowerCase());
   const to = [...new Set(admins.concat(sched))].filter(work);
   if (!to.length) return json({ ok: true, sent: {}, note: 'no recipients' });
-  const when = dayTxt(r.date) + (r.start ? ' · ' + t12(r.start) + (r.end ? '–' + t12(r.end) : '') : '');
+  const rds = (Array.isArray(r.dates) && r.dates.length ? r.dates : [r.date]).slice().sort();  // v11.48.0 several days
+  const when = (rds.length > 1 ? dayTxt(rds[0]) + ' – ' + dayTxt(rds[rds.length - 1]) + ' (' + rds.length + ' days: ' + rds.map(dayTxt).join(', ') + ')' : dayTxt(rds[0])) + (r.start ? ' · ' + t12(r.start) + (r.end ? '–' + t12(r.end) : '') : '');
+  const techs = Array.isArray(r.techs) && r.techs.length ? r.techs.join(', ') : 'Anyone on the team';
   const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
     body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: clip('Team scheduling request: ' + r.type + ' · ' + TEAM_LBL[r.team], 140) },
-      { type: 'FactSet', facts: [{ title: 'Team', value: TEAM_LBL[r.team] }, { title: 'Type', value: clip(r.type, 40) }, { title: 'When', value: when },
+      { type: 'FactSet', facts: [{ title: 'Team', value: TEAM_LBL[r.team] }, { title: 'Technicians', value: clip(techs, 80) }, { title: 'Type', value: clip(r.type, 40) }, { title: 'When', value: clip(when, 400) },
         { title: 'Requested by', value: clip((users[r.by] || {}).name || r.byName || r.by, 80) }] },
       { type: 'TextBlock', wrap: true, text: clip(r.details, 1000) },
       { type: 'TextBlock', wrap: true, isSubtle: true, text: 'The date is on hold (yellow) on the Install Calendar until it is marked scheduled.' }],
@@ -278,7 +280,8 @@ async function notifyTeamReqDone(token, b, env, json) {
   const sched = Object.keys(users).filter(e => String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase() === TEAM_SCHED[r.team]).map(e => e.toLowerCase());
   const to = [...new Set([String(r.by || '').toLowerCase()].concat(admins, sched))].filter(e => work(e) && e !== caller);
   if (!to.length) return json({ ok: true, sent: {}, note: 'no recipients' });
-  const when = dayTxt(r.date) + (r.start ? ' · ' + t12(r.start) + (r.end ? '–' + t12(r.end) : '') : '');
+  const rds = (Array.isArray(r.dates) && r.dates.length ? r.dates : [r.date]).slice().sort();
+  const when = (rds.length > 1 ? dayTxt(rds[0]) + ' – ' + dayTxt(rds[rds.length - 1]) + ' (' + rds.length + ' days)' : dayTxt(rds[0])) + (r.start ? ' · ' + t12(r.start) + (r.end ? '–' + t12(r.end) : '') : '') + (Array.isArray(r.techs) && r.techs.length ? ' · ' + r.techs.join(', ') : '');
   const done = r.status === 'scheduled', what = r.type + ' · ' + TEAM_LBL[r.team];
   const how = sa ? 'D-Tools now has it on the calendar' + (r.event ? ': ' + r.event : '') + '. The hold is cleared.'
     : done ? nm(caller) + ' marked it scheduled. The hold is cleared.' : nm(caller) + ' cancelled the request. The hold is cleared.';

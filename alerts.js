@@ -34,7 +34,8 @@
       const SCHED = { LA: 'ivan', SF: 'eugene' }, f1 = String(ctx.name || '').trim().split(/\s+/)[0].toLowerCase();
       const mineR = r => ctx.access === 'admin' || r.by === ctx.email || SCHED[r.team] === f1;
       const rs = (await db.collection('teamRequests').where('status', 'in', ['hold', 'scheduled']).get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(mineR);
-      const line = r => new Date(r.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + r.team + ' · ' + r.type + (r.by !== ctx.email ? ' (' + (r.byName || r.by) + ')' : '');
+      const ds = r => (r.dates && r.dates.length ? r.dates : [r.date]).slice().sort(), dl = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const line = r => { const x = ds(r); return dl(x[0]) + (x.length > 1 ? ' – ' + dl(x[x.length - 1]) + ' (' + x.length + ' days)' : '') + ' · ' + ((r.techs || []).length ? r.techs.join(', ') : r.team) + ' · ' + r.type + (r.by !== ctx.email ? ' (' + (r.byName || r.by) + ')' : ''); };
       const open = rs.filter(r => r.status === 'hold' && r.date >= plus(t, -7)).sort((a, b) => a.date.localeCompare(b.date));
       const done = rs.filter(r => r.status === 'scheduled' && r.by === ctx.email && r.closedAt && r.closedAt.toMillis && Date.now() - r.closedAt.toMillis() < 7 * 864e5);
       const cal = l => './calendar.html?date=' + encodeURIComponent(l[0].date);

@@ -134,11 +134,16 @@ def holds(tok):
     if not reqs: print('  no open holds'); return
     evs = (get('config/dtoolsEvents') or {}).get('events') or []
     for rid, r in reqs:
-        on = [e for e in evs if e.get('date') == r.get('date') and team_of(e.get('people')) in (r.get('team'), 'BOTH')]
+        days = sorted(r.get('dates') or [r.get('date')])   # v11.48.0 several days
+        want = [str(t).lower() for t in (r.get('techs') or [])]   # v11.48.0 specific technicians (first names)
+        def fits(e):
+            if team_of(e.get('people')) not in (r.get('team'), 'BOTH'): return False
+            return not want or any(str(n or '').strip().split(' ')[0].lower() in want for n in e.get('people') or [])
+        on = [e for e in evs if e.get('date') in days and fits(e)]
         if 'baseline' not in r:   # made before v11.43.0: remember what's there now, match from the next run
             setraw('teamRequests/' + rid, {'baseline': {'arrayValue': {'values': [{'stringValue': str(e.get('id'))} for e in on]}}}); print('  baseline', rid, len(on)); continue
         new = [e for e in on if str(e.get('id')) not in (r.get('baseline') or [])]
-        if not new: continue
+        if not new or any(not any(x.get('date') == d for x in new) for d in days): continue   # every requested day needs its new event
         e = new[0]
         setraw('teamRequests/' + rid, {'status': fs.typed('scheduled'), 'closedBy': fs.typed('D-Tools'), 'closedAt': {'timestampValue': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')},
                                        'event': fs.typed(str(e.get('name') or 'D-Tools event')[:120]), 'eventId': fs.typed(str(e.get('id')))})
