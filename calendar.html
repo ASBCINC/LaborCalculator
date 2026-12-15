@@ -343,13 +343,25 @@ async function clientMailRow(q) {
   const row = document.createElement('div'); row.className = 'icr'; row.innerHTML = '<div class="ick">Client email</div><div class="icv" id="cmV">Checking…</div>';
   const end = box.lastElementChild; box.insertBefore(row, end);
   let last = null, cur = '';
-  try { const s = await db.collection('clientEmails').where('quote', '==', q._id).get(); last = s.docs.map(d => d.data()).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null; } catch (e) {}
+  try { const s = await db.collection('clientEmails').where('quote', '==', q._id).get(); last = s.docs.map(d => d.data()).filter(x => x.kind !== 'thanks').sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null; } catch (e) {}
   try { cur = (await relayPost('/clientEmail', Object.assign({ preview: true }, mailKey(q)))).when; } catch (e) {}
   const changed = last && cur && last.when !== cur;
   const v = row.querySelector('#cmV');
   v.innerHTML = (last ? `Sent ${esc(new Date(last.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))} by ${esc(String(last.byName || last.by).split(' ')[0])} to ${esc(last.to)}${changed ? '<br><b style="color:#B42318">The schedule changed since then.</b>' : ''}` : 'Not sent yet.') +
-    `<div style="margin-top:6px"><button class="btn" id="cmGo" style="height:32px;border-color:#1F6FD1;color:#1F6FD1">${changed ? 'Send updated appointment' : last ? 'Send again' : 'Email client appointment'}</button></div>`;
+    `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="cmGo" style="height:32px;border-color:#1F6FD1;color:#1F6FD1">${changed ? 'Send updated appointment' : last ? 'Send again' : 'Email client appointment'}</button>${['submitted', 'closed'].includes(q.status) ? '<button class="btn" id="cmTy" style="height:32px">Send thank-you + survey</button>' : ''}</div>`;
   v.querySelector('#cmGo').onclick = () => clientMailDialog(q, changed ? 'update' : 'confirm');
+  const ty = v.querySelector('#cmTy'); if (ty) ty.onclick = () => clientMailDialog(q, 'thanks');  /* v11.52.0 */
+  if (!q._evMail && ['admin', 'management', 'director', 'assistant'].includes(ME.access)) jobSpendRow(q, box);
+}
+/* v11.52.0 Ramp spend on this job (charges whose memo names the project, in the job's window) */
+async function jobSpendRow(q, box) {
+  const ds = ((q.schedule || {}).dates || []).slice().sort(); if (!ds.length) return;
+  const row = document.createElement('div'); row.className = 'icr'; row.innerHTML = '<div class="ick">Expenses (Ramp)</div><div class="icv">Checking…</div>';
+  box.insertBefore(row, box.lastElementChild);
+  const sh = (d, n) => ymd(new Date(new Date(d + 'T12:00:00').getTime() + n * 864e5));
+  try { const r = await relayPost('/ramp', { action: 'jobSpend', name: label(q), from: sh(ds[0], -60), to: sh(ds[ds.length - 1], 14) });
+    row.querySelector('.icv').innerHTML = r.count ? `<b>$${r.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> in ${r.count} charge${r.count === 1 ? '' : 's'}${r.noReceipt ? ` · <span style="color:#B42318">${r.noReceipt} without receipt</span>` : ''}<div style="font-size:12px;color:#4B5563;margin-top:2px">${r.items.slice(0, 5).map(i => esc(i.date.slice(5) + ' ' + i.merchant + ' $' + i.amount.toFixed(2))).join(' · ')}</div>` : 'No Ramp charges tagged to this project yet.';
+  } catch (e) { row.querySelector('.icv').textContent = 'Could not load: ' + e.message; }
 }
 async function clientMailDialog(q, kind) {
   let pv; try { pv = await relayPost('/clientEmail', Object.assign({ kind, preview: true }, mailKey(q))); } catch (e) { return flash('Could not build the client email: ' + esc(e.message)); }
@@ -358,7 +370,7 @@ async function clientMailDialog(q, kind) {
   bg.innerHTML = `<div class="ic rqf" style="width:min(680px,100%);max-height:92vh;overflow:auto" role="dialog" aria-label="Client appointment email"><div class="ich"><div class="ict">Email the client: ${esc(q._label || label(q))}</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
     <label for="cmTo">To (client)</label><input id="cmTo" type="email" value="${esc(pv.to)}" placeholder="client@example.com">
     <div style="font-size:12px;color:#4B5563;margin-top:4px">CC: ${esc((pv.cc || []).map(nameOf).join(', ') || 'nobody')} · Replies go to ${esc(nameOf(pv.replyTo) || 'the sales rep')}</div>
-    <label for="cmKind">Type</label><select id="cmKind"><option value="confirm" ${kind === 'confirm' ? 'selected' : ''}>Appointment confirmation</option><option value="update" ${kind === 'update' ? 'selected' : ''}>Updated appointment (schedule changed)</option></select>
+    <label for="cmKind">Type</label><select id="cmKind"><option value="confirm" ${kind === 'confirm' ? 'selected' : ''}>Appointment confirmation</option><option value="update" ${kind === 'update' ? 'selected' : ''}>Updated appointment (schedule changed)</option><option value="thanks" ${kind === 'thanks' ? 'selected' : ''}>Thank-you + satisfaction survey (after the job)</option></select>
     <label for="cmNote">Personal note (optional, shown above the checklist)</label><textarea id="cmNote" rows="2" maxlength="500"></textarea>
     <label>Preview</label><div style="font-size:13px;font-weight:700;margin-bottom:4px" id="cmSub">${esc(pv.subject)}</div><iframe id="cmPv" sandbox="" style="width:100%;height:360px;border:1px solid #E3E7EE;border-radius:10px;background:#fff"></iframe>
     <div id="cmErr" style="color:#B42318;font-size:13px;margin-top:6px"></div>

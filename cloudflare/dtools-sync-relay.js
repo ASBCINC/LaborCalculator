@@ -161,6 +161,7 @@ async function recap(request, env) {
       .concat([].concat(cd[store] || [])).map(e => String(e).trim().toLowerCase()))].filter(work);
     for (const d of dirs) sent['director ' + d.split('@')[0]] = (admins.includes(d) || d === repEmail || d === to) ? 'skipped (already sent)' : await postTeams(env, d, card);
     if (!dirs.length) sent.director = 'no director for ' + (store || 'unknown store'); }
+  if (env.SP_HOOK && !b.test) { try { sent.sharepoint = await spSaveRecap(env, q, id, users); } catch (e) { sent.sharepoint = 'error: ' + e.message; } }  // v11.52.0
   console.log('recap', id, JSON.stringify(sent));
   return json({ ok: true, sent });
 }
@@ -198,12 +199,13 @@ async function readRef(env, ref) {
   const [body, sig] = String(ref || '').split('.'); if (!body || !sig || !env.HOOK_SECRET || sig !== await hmac(env, body)) return null;
   try { const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); return o.exp > Date.now() ? o : null; } catch (e) { return null; }
 }
-async function postApproval(env, to, card, k, id, labels) {
+async function postApproval(env, to, card, k, id, labels, buttons) {
   if (!env.APPROVAL_HOOK || !env.HOOK_SECRET) return postTeams(env, to, card);
   const ref = await signRef(env, { k, id, to: String(to).toLowerCase(), exp: Date.now() + 30 * 864e5 });
   const c = JSON.parse(JSON.stringify(card));
   c.body.push({ type: 'Input.Text', id: 'reason', isMultiline: true, maxLength: 300, placeholder: 'Note or reason (optional)' });
-  c.actions = [{ type: 'Action.Submit', title: labels[0], style: 'positive', data: { decision: 'approved', ref } }, { type: 'Action.Submit', title: labels[1], style: 'destructive', data: { decision: 'denied', ref } }].concat(c.actions || []);
+  c.actions = (buttons ? buttons.map(bt => ({ type: 'Action.Submit', title: bt.title, data: { decision: bt.decision, ref } }))
+    : [{ type: 'Action.Submit', title: labels[0], style: 'positive', data: { decision: 'approved', ref } }, { type: 'Action.Submit', title: labels[1], style: 'destructive', data: { decision: 'denied', ref } }]).concat(c.actions || []);
   try { const r = await fetch(env.APPROVAL_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, card: JSON.stringify(c) }) });
     if (r.status >= 200 && r.status < 300) return r.status; } catch (e) {}
   return postTeams(env, to, card);
@@ -217,6 +219,7 @@ async function decide(request, env) {
   const ref = await readRef(env, b.ref), who = String(b.responder || '').trim().toLowerCase(), d = String(b.decision || '');
   if (!ref) return json({ error: 'expired or invalid card' }, 403);
   if (!who || who !== ref.to) return json({ error: 'this card was sent to someone else' }, 403);
+  if (ref.k === 'ramp') return rampTagged(env, ref, d, String(b.reason || ''), who, json);  // v11.52.0
   if (!['approved', 'denied'].includes(d)) return json({ error: 'bad decision' }, 400);
   if (env.PHOTOS) { const k = 'dec:' + ref.k + ':' + ref.id; if (await env.PHOTOS.get(k)) return json({ ok: true, note: 'already decided' }); await env.PHOTOS.put(k, who + ' ' + d, { expirationTtl: 60 * 60 * 24 * 40 }); }
   const st = await dispatchGuarded(env, 'apply-decision.yml', { kind: ref.k, id: String(ref.id), decision: d, reason: String(b.reason || '').slice(0, 300), responder: who });
@@ -364,7 +367,7 @@ async function clientEmail(request, env) {
   if (request.headers.get('Origin') !== APP_ORIGIN) return json({ error: 'not allowed' }, 403);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const id = String(b.quote || ''), evId = String(b.event || ''), kind = b.kind === 'update' ? 'update' : 'confirm';
+  const id = String(b.quote || ''), evId = String(b.event || ''), kind = ['update', 'thanks'].includes(b.kind) ? b.kind : 'confirm';
   if (!token || !(/^[\w-]{1,100}$/.test(id) || /^[\w.:-]{1,120}$/.test(evId))) return json({ error: 'bad request' }, 400);
   let users = {};
   try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'cannot read users: ' + e.message }, 403); }
@@ -409,6 +412,27 @@ async function clientEmail(request, env) {
   const longDay = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }); } catch (e) { return d; } };
   const client = (J.contact.name || J.client || '').trim(), hi = client ? 'Hello ' + client.split(/\s+/)[0] + ',' : 'Hello,';
   const crew = J.crewNames.map(n => String(n).split(/[\s@.]/)[0]).filter(Boolean), repLine = J.repName ? J.repName + (repEmail ? ' (' + repEmail + ')' : '') : 'your Bang & Olufsen store';
+  // v11.52.0 thank-you + satisfaction survey after a completed job (links in config/settings: surveyUrl, reviewUrls {store: url} or reviewUrl)
+  if (kind === 'thanks') {
+    let st = {}; try { st = await getDoc('config/settings', token); } catch (e) {}
+    const survey = /^https:\/\//.test(st.surveyUrl || '') ? st.surveyUrl : '';
+    if (!survey) return json({ error: 'Add the survey link first (config/settings.surveyUrl)' }, 409);
+    const store = (users[repEmail] || {}).store || '', review = (st.reviewUrls || {})[store] || st.reviewUrl || '';
+    const tsub = 'Thank you from Bang & Olufsen' + (J.client ? ', ' + J.client.split(/\s+/)[0] : '');
+    const thtml = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1F2937;line-height:1.5;max-width:620px"><p>${esch(hi)}</p>
+<p>Thank you for choosing Bang &amp; Olufsen. We hope you are enjoying your new system.</p>
+<p>Would you take one minute to tell us how the installation went? Your answers go straight to our team.</p>
+<p><a href="${esch(survey)}" style="display:inline-block;background:#1F2937;color:#FFFFFF;text-decoration:none;padding:10px 18px;border-radius:6px">Take the 1-minute survey</a></p>
+${review ? `<p>If you were happy with your experience, a short review helps others find us: <a href="${esch(review)}">leave a Google review</a>.</p>` : ''}
+${String(b.note || '').trim() ? `<p style="background:#F3F5F8;border-radius:8px;padding:10px 12px">${esch(String(b.note).trim().slice(0, 500))}</p>` : ''}
+<p>If anything isn't working the way you expected, reply to this email or contact ${esch(repLine)}.</p><p>Thank you,<br>Bang &amp; Olufsen · ASBC Installation Team</p></div>`;
+    if (b.preview) return json({ ok: true, to, cc: [repEmail].filter(work), replyTo: repEmail || admins[0] || '', subject: tsub, html: thtml, kind, when: 'thanks' });
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) return json({ error: 'no valid client email' }, 400);
+    if (!env.CLIENT_MAIL_HOOK) return json({ error: 'client email is not set up yet (CLIENT_MAIL_HOOK)' }, 503);
+    const r2 = await fetch(env.CLIENT_MAIL_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, cc: [repEmail].filter(work).join(';'), subject: tsub, html: thtml, replyTo: repEmail || admins[0] || '' }) });
+    if (!(r2.status >= 200 && r2.status < 300)) return json({ error: 'mail flow returned ' + r2.status }, 502);
+    return json({ ok: true, to, cc: [repEmail].filter(work), subject: tsub, kind, when: 'thanks' });
+  }
   const first = dates[0], subject = (kind === 'update' ? 'Updated: ' : '') + 'Your Bang & Olufsen installation: ' + dayTxt(first) + (dates.length > 1 ? ' (+' + (dates.length - 1) + ' more day' + (dates.length > 2 ? 's' : '') + ')' : '') + ', ' + arr(first);
   const note = String(b.note || '').trim().slice(0, 500);
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1F2937;line-height:1.5;max-width:620px">
@@ -439,15 +463,95 @@ async function health(env) {
     APPROVAL_HOOK: has('APPROVAL_HOOK'), GITHUB_TOKEN: has('GITHUB_TOKEN'), HOOK_SECRET: has('HOOK_SECRET'), RAMP: has('RAMP_CLIENT_ID') && has('RAMP_CLIENT_SECRET'), PHOTOS: has('PHOTOS') },
     lastWebhookRun: hook ? new Date(hook).toISOString() : null }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
+// ---------- v11.52.0 Ramp: one-tap project tagging ----------
+// Hourly (Worker cron) the relay reads new Ramp card charges with no memo and hands them to the ramp-tag GitHub workflow,
+// which finds the jobs that person was on around that day (Firestore, service account) and asks the relay to post a Teams card
+// ("Was this for NS-Smith?"). The answer comes back through /decide and the relay writes "Project: <name>" into the Ramp memo.
+async function rampScan(env) {
+  if (!env.RAMP_CLIENT_ID || !env.PHOTOS || !env.GITHUB_TOKEN) return;
+  const now = new Date(), since = (await env.PHOTOS.get('ramp:since')) || new Date(now - 2 * 864e5).toISOString();
+  const us = await rampUsers(env), byId = Object.fromEntries(us.map(u => [u.id, u]));
+  const tx = await rampAll(env, `transactions?page_size=100&from_date=${since.slice(0, 19)}Z`.replace('ZZ', 'Z'), 3);
+  const items = [];
+  for (const t of tx) {
+    if (String(t.memo || '').trim() || /declin/i.test(t.state || '') || items.length >= 20) continue;
+    if (await env.PHOTOS.get('rampseen:' + t.id)) continue;
+    const u = byId[(t.card_holder || {}).user_id || t.user_id] || {}; if (!u.email) continue;
+    await env.PHOTOS.put('rampseen:' + t.id, '1', { expirationTtl: 60 * 864e2 });
+    items.push({ txn: t.id, email: u.email, name: u.name, date: String(t.user_transaction_time || '').slice(0, 10), amount: money(t.amount), merchant: clip(t.merchant_name || t.merchant_descriptor || '', 60) });
+  }
+  await env.PHOTOS.put('ramp:since', new Date(now - 3600e3).toISOString());  // one hour overlap; rampseen stops repeats
+  if (items.length) console.log('ramp scan', items.length, await dispatchGuarded(env, 'ramp-tag.yml', { items_json: JSON.stringify(items) }));
+}
+async function rampTagCard(env, b, json) {
+  const txn = String(b.txn || ''), to = String(b.to || '').toLowerCase();
+  if (!/^[\w-]{6,80}$/.test(txn) || !/@(asbc\.us|asbis\.com)$/i.test(to)) return json({ error: 'bad request' }, 400);
+  const opts = (Array.isArray(b.options) ? b.options : []).map(x => clip(x, 80)).filter(Boolean).slice(0, 4);
+  if (env.PHOTOS) await env.PHOTOS.put('rampopts:' + txn, JSON.stringify(opts), { expirationTtl: 30 * 864e2 });
+  const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
+    body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: 'Which project was this charge for?' },
+      { type: 'FactSet', facts: [{ title: 'Amount', value: '$' + Number(b.amount || 0).toFixed(2) }, { title: 'Merchant', value: clip(b.merchant || '—', 60) }, { title: 'Date', value: dayTxt(String(b.date || '')) }] },
+      { type: 'TextBlock', wrap: true, isSubtle: true, text: opts.length ? 'Tap the job, or type another project name below and tap "Use what I typed".' : 'No job on your schedule that day. Type the project name below, or tap "Not for a job".' }],
+    actions: [{ type: 'Action.OpenUrl', title: 'Open Expenses', url: 'https://asbcinc.github.io/LaborCalculator/expenses.html' }] };
+  const buttons = opts.map((o, i) => ({ title: o, decision: 'o' + i })).concat([{ title: 'Use what I typed', decision: 'typed' }, { title: 'Not for a job', decision: 'none' }]);
+  const st = await postApproval(env, to, card, 'ramp', txn, null, buttons);
+  return json({ ok: true, sent: { [to]: st } });
+}
+async function rampTagged(env, ref, d, typed, who, json) {
+  let opts = []; try { opts = JSON.parse((env.PHOTOS && await env.PHOTOS.get('rampopts:' + ref.id)) || '[]'); } catch (e) {}
+  const name = /^o\d$/.test(d) ? opts[+d.slice(1)] : d === 'typed' ? clip(typed, 80) : d === 'none' ? 'Not for a job' : '';
+  if (!name) return json({ error: d === 'typed' ? 'type the project name first' : 'bad choice' }, 400);
+  if (env.PHOTOS) { const k = 'dec:ramp:' + ref.id; if (await env.PHOTOS.get(k)) return json({ ok: true, note: 'already tagged' }); await env.PHOTOS.put(k, who + ' ' + name, { expirationTtl: 40 * 864e2 }); }
+  const t = await ramp(env, 'transactions/' + ref.id), old = String(t.memo || '').trim(), memo = (d === 'none' ? 'Not for a job' : 'Project: ' + name) + (old ? ' · ' + old : '');
+  await ramp(env, 'memos/' + ref.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memo }) });
+  console.log('ramp tagged', ref.id, who, memo);
+  return json({ ok: true, memo });
+}
+// ---------- v11.52.0 Outlook invites for installs (Power Automate flows hold the calendar access) ----------
+// {kind:'invite', action:'create', subject, start, end, location, body, attendees} -> INVITE_HOOK, returns {id};
+// {kind:'invite', action:'delete', id} -> INVITE_DELETE_HOOK. Called by scripts/install_invites.py (service account) from the hourly sync.
+async function inviteProxy(env, b, json) {
+  const del = b.action === 'delete', hook = del ? env.INVITE_DELETE_HOOK : env.INVITE_HOOK;
+  if (!hook) return json({ error: (del ? 'INVITE_DELETE_HOOK' : 'INVITE_HOOK') + ' not set' }, 503);
+  const body = del ? { id: String(b.id || '') } : { subject: clip(b.subject, 200), start: String(b.start || ''), end: String(b.end || ''), location: clip(b.location, 300), body: String(b.body || '').slice(0, 4000),
+    attendees: (Array.isArray(b.attendees) ? b.attendees : []).filter(e => /@(asbc\.us|asbis\.com)$/i.test(e)).join(';') };
+  const r = await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const t = await r.text(); let j = {}; try { j = JSON.parse(t); } catch (e) {}
+  return json({ ok: r.status >= 200 && r.status < 300, status: r.status, id: j.id || '' }, r.status >= 200 && r.status < 300 ? 200 : 502);
+}
+// ---------- v11.52.0 job report + photos into SharePoint (env.SP_HOOK: Power Automate HTTP -> SharePoint "Create file") ----------
+async function spSaveRecap(env, q, id, users) {
+  const j = q.job || {}, p = q.project || {}, rec = j.recap || {}, nm = e => (users[e] || {}).name || e || '';
+  const proj = String(p.dtoolsProjectName || q.label || p.customerName || id).replace(/[\\/:*?"<>|#%]+/g, '-').slice(0, 80);
+  const day = String(j.submittedAt || new Date().toISOString()).slice(0, 10), folder = 'Job Recaps/' + proj;
+  const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#4B5563;vertical-align:top">${esch(k)}</td><td style="padding:4px 0">${esch(v)}</td></tr>` : '';
+  const sec = (k, v) => String(v || '').trim() ? `<h3 style="margin:14px 0 4px">${esch(k)}</h3><p style="white-space:pre-wrap;margin:0">${esch(v)}</p>` : '';
+  const pics = ((j.photos || {}).list || []).filter(x => x && PHOTO_KEY.test(String(x.k || '')));
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esch(proj)} job report ${day}</title></head><body style="font-family:Segoe UI,Arial,sans-serif;max-width:760px;margin:24px auto;color:#1F2937">
+<h1 style="font-size:22px">Job report: ${esch(proj)}</h1><table>${row('Status', j.jobStatus)}${row('Client', p.dtoolsClientName)}${row('D-Tools #', p.dtoolsOppNumber)}${row('Sales rep', p.salesManagerName)}
+${row('Technicians', ((q.schedule || {}).techs || []).map(nm).join(', '))}${row('Install days', ((q.schedule || {}).dates || []).join(', '))}${row('Submitted', nm(j.submittedBy) + ' · ' + pt(j.submittedAt))}
+${row('Time on site', (Math.round((j.log || []).reduce((a, r) => a + (Number(r.hours) || 0), 0) * 100) / 100) + ' hrs')}</table>
+${sec('Work completed', rec.work)}${sec('Problems', rec.issues)}${sec('Open items / return visit', rec.followups)}${sec('Client feedback', rec.client)}
+${(j.extras || []).filter(x => x && x.desc).map(x => `<p style="color:#B42318"><b>Possible change order:</b> ${esch(x.desc)}${x.hours ? ' (' + x.hours + ' hrs)' : ''}</p>`).join('')}
+${pics.length ? `<h3>Photos (${pics.length})</h3><p>Saved in this folder as "${day} photo N.jpg".</p>` : ''}
+<p style="margin-top:20px"><a href="https://asbcinc.github.io/LaborCalculator/jobs.html?quote=${encodeURIComponent(id)}">Open in ASBC Tools</a></p></body></html>`;
+  const b64 = bytes => { let s = ''; const a = new Uint8Array(bytes); for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
+  const put = async (name, content) => (await fetch(env.SP_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, name, content }) })).status;
+  const out = { report: await put(day + ' job report' + (Number(j.revision) > 1 ? ' rev ' + j.revision : '') + '.html', b64(new TextEncoder().encode(html))), photos: 0 };
+  for (let i = 0; i < pics.length && i < 30; i++) { const buf = env.PHOTOS ? await env.PHOTOS.get(pics[i].k, 'arrayBuffer') : null; if (buf && (await put(day + ' photo ' + (i + 1) + '.jpg', b64(buf))) < 300) out.photos++; }
+  return out;
+}
 function jwtEmail(token) { try { const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return String(p.email || '').toLowerCase(); } catch (e) { return ''; } }
 async function notifyTechs(request, env) {
   const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
   if (!env.TEAMS_HOOK) return json({ error: 'TEAMS_HOOK not set' }, 500);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const kind = ['nudge', 'prep', 'opp', 'admin', 'shift', 'shiftWeek', 'teamReq', 'teamReqDone'].includes(b.kind) ? b.kind : 'schedule';
+  const kind = ['nudge', 'prep', 'opp', 'admin', 'shift', 'shiftWeek', 'teamReq', 'teamReqDone', 'rampTag', 'invite'].includes(b.kind) ? b.kind : 'schedule';
   if (kind === 'teamReq') return notifyTeamReq(token, b, env, json);
   if (kind === 'teamReqDone') return notifyTeamReqDone(token, b, env, json);
+  if (kind === 'rampTag' || kind === 'invite') { const sa0 = await saCaller(token); if (!sa0) return json({ error: 'service account only' }, 403);
+    return kind === 'rampTag' ? rampTagCard(env, b, json) : inviteProxy(env, b, json); }
   if (kind === 'opp') return notifyOpp(token, b, env, json);
   const sa = await saCaller(token);
   if (kind === 'shift' || kind === 'shiftWeek') return notifyShift(token, b, env, json, sa);
@@ -568,6 +672,16 @@ async function rampRoute(request, env) {
       return json({ ok: true, txns: tx.map(t => { const uid = (t.card_holder || {}).user_id || t.user_id; const u = byId[uid] || {};
         return { id: t.id, amount: money(t.amount), date: String(t.user_transaction_time || t.settlement_date || '').slice(0, 10), merchant: t.merchant_name || t.merchant_descriptor || '',
           memo: t.memo || '', receipts: (t.receipts || []).length, state: t.state || '', email: u.email || '', who: u.name || [((t.card_holder || {}).first_name || ''), ((t.card_holder || {}).last_name || '')].join(' ').trim() }; }) });
+    }
+    // v11.52.0 Ramp spend on one job: charges in the job's window whose memo names the project (admins / management / directors)
+    if (b.action === 'jobSpend') {
+      if (!(boss || ['director', 'assistant'].includes(me.access))) return json({ error: 'not allowed' }, 403);
+      const name = String(b.name || '').trim(), from = String(b.from || '').slice(0, 10), to = String(b.to || '').slice(0, 10);
+      if (name.length < 3 || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return json({ error: 'name and from/to needed' }, 400);
+      const f = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+      const tx = (await rampAll(env, `transactions?page_size=100&from_date=${from}T00:00:00Z&to_date=${to}T23:59:59Z`, 6)).filter(t => f(t.memo).includes(f(name)));
+      return json({ ok: true, total: Math.round(tx.reduce((a, t) => a + money(t.amount), 0) * 100) / 100, count: tx.length,
+        noReceipt: tx.filter(t => !(t.receipts || []).length).length, items: tx.slice(0, 25).map(t => ({ date: String(t.user_transaction_time || '').slice(0, 10), amount: money(t.amount), merchant: t.merchant_name || '' })) });
     }
     if (b.action === 'attach') {
       const id = String(b.txn || ''); if (!/^[\w-]{6,80}$/.test(id)) return json({ error: 'bad txn' }, 400);
@@ -698,7 +812,7 @@ async function icsGet(path) {
 
 // v11.50.1 the B-OSF showroom booking page and its POST /booking endpoint were retired (page no longer used).
 
-const ALLOWED_WORKFLOWS = ['dashboard-inbox.yml', 'pw-run.yml', 'lr-data.yml', 'apply-decision.yml'];
+const ALLOWED_WORKFLOWS = ['dashboard-inbox.yml', 'pw-run.yml', 'lr-data.yml', 'apply-decision.yml', 'ramp-tag.yml'];
 function workflowUrl(wf) {
   return 'https://api.github.com/repos/ASBCINC/LaborCalculator/actions/workflows/' + wf + '/dispatches';
 }
@@ -812,5 +926,6 @@ export default {
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(startSync(env, 'cron'));
+    ctx.waitUntil(rampScan(env).catch(e => console.log('ramp scan', e.message)));  // v11.52.0
   }
 };

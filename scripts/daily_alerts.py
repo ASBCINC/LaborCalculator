@@ -36,6 +36,17 @@ def notify(tok, body):
     except Exception as e:
         print('  relay error', e); return 0
 
+def notify_json(tok, body):
+    """v11.52.0 like notify() but returns the relay's JSON answer (or None)"""
+    req = urllib.request.Request(RELAY, method='POST', data=json.dumps(body).encode(),
+        headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok, 'User-Agent': 'asbc-daily-alerts'})
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r: return json.loads(r.read().decode() or '{}')
+    except urllib.error.HTTPError as e:
+        print('  relay', e.code, e.read().decode('utf-8', 'replace')[:200]); return None
+    except Exception as e:
+        print('  relay error', e); return None
+
 def fold(s):
     s = unicodedata.normalize('NFD', str(s or ''))
     return re.sub(r'\s+', ' ', ''.join(ch for ch in s if not unicodedata.combining(ch)).lower()).strip()

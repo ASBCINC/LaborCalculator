@@ -68,6 +68,20 @@ jobs:
         run: python3 scripts/daily_alerts.py ${{ env.CAL_ONLY == 'true' && 'holds' || '' }}
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+      - name: Client contacts for the next 3 weeks (v11.52.0; quick webhook runs)
+        id: contacts
+        if: env.CAL_ONLY == 'true'
+        continue-on-error: true
+        run: python3 scripts/refresh_contacts.py
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
+      - name: Outlook invites for installers (v11.52.0)
+        id: invites
+        continue-on-error: true
+        run: python3 scripts/install_invites.py
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
       - name: Outlook calendar feeds (v11.28.0)
         id: ics
         if: env.CAL_ONLY != 'true'
@@ -109,7 +123,7 @@ jobs:
         if: always()
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
-          OUTCOMES: "opportunities=${{ steps.opps.outcome }} pipeline=${{ steps.pipeline.outcome }} sign-in=${{ steps.auth.outcome }} calendar-feed=${{ steps.feed.outcome }} reminders=${{ steps.alerts.outcome }} outlook-feeds=${{ steps.ics.outcome }}"
+          OUTCOMES: "opportunities=${{ steps.opps.outcome }} pipeline=${{ steps.pipeline.outcome }} sign-in=${{ steps.auth.outcome }} calendar-feed=${{ steps.feed.outcome }} reminders=${{ steps.alerts.outcome }} outlook-feeds=${{ steps.ics.outcome }} contacts=${{ steps.contacts.outcome }} invites=${{ steps.invites.outcome }}"
         run: |
           failed=$(echo "$OUTCOMES" | tr ' ' '\n' | grep '=failure$' | cut -d= -f1 | tr '\n' ' ')
           probs=$( [ -f "$SYNC_PROBLEMS" ] && sort -u "$SYNC_PROBLEMS" | head -5 | tr '\n' ' ' )

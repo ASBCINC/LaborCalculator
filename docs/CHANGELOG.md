@@ -639,3 +639,11 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ### v11.51.0 (Dec 14, 2026)
 - Time off and shift-move approvals stay in the store: a request goes to that store's Store Director and Assistant Store Director(s) (never the requester); a Store Director's own request goes to the assistant(s) and an assistant's to the director. Admins only get it when the store has no director/assistant or the person has no store. firestore.rules, the Store Calendar approval list, relay notifyShift and apply_decision.py updated to match. (Includes v11.50.1.)
+
+### v11.52.0 (Dec 14, 2026) Client contacts on webhook, Ramp tagging + job spend, Outlook invites, SharePoint recaps, thank-you survey
+- D-Tools webhook quick run also refreshes client contacts (name/phone/email) for jobs in the next 3 weeks (scripts/refresh_contacts.py, max 15).
+- Ramp one-tap tagging: relay hourly cron reads new memo-less charges (KV ramp:since / rampseen:<id>) -> ramp-tag.yml -> scripts/ramp_tag.py finds the cardholder's jobs around that day (assigned jobs and D-Tools visits +/-1 day; a rep's own jobs +/-7) -> relay {kind:'rampTag'} posts a Teams card with up to 4 job buttons + "Use what I typed" + "Not for a job" -> /decide writes "Project: <name>" to the Ramp memo.
+- Job card "Expenses (Ramp)" (admins/management/directors): relay /ramp {action:'jobSpend'} = charges in the job window (-60/+14 days) whose memo names the project: total, count, missing receipts, last 5.
+- Outlook invites: scripts/install_invites.py (hourly) sends each install day in the next 30 days as a meeting invite from Anthony's Outlook to the assigned installers (calculator jobs + D-Tools visits), cancels and re-sends on changes, cancels removed days (state config/installInvites; 25 changes/run). Through relay {kind:'invite'} -> INVITE_HOOK / INVITE_DELETE_HOOK (Power Automate).
+- SharePoint: when a job report is submitted the relay also saves "<date> job report.html" and the photos to "Job Recaps/<project>" through SP_HOOK (Power Automate -> SharePoint Create file on the ASBC Projects site).
+- Thank-you + survey: client email kind 'thanks' (button on completed jobs) with config/settings.surveyUrl and optional reviewUrls {store: url}/reviewUrl; CC the rep. Not counted as an appointment email for the "schedule changed" check.

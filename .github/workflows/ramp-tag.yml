@@ -1,0 +1,25 @@
+name: Ramp project tagging
+
+# v11.52.0 started by the relay's hourly cron with new Ramp charges that have no memo; posts "which project?" Teams cards.
+on:
+  workflow_dispatch:
+    inputs:
+      items_json: { description: 'JSON list of {txn, email, name, date, amount, merchant}', required: true }
+
+concurrency:
+  group: ramp-tag
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet google-auth
+      - run: python3 scripts/ramp_tag.py
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          ITEMS_JSON: ${{ github.event.inputs.items_json }}
