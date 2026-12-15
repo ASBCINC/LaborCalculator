@@ -31,7 +31,8 @@ def call(path, method='GET', body=None, params=None):
     url = f'{ROOT}/{path}' + (f'?{q}' if q else '')
     data = json.dumps(body).encode() if body is not None else None
     if data: headers['Content-Type'] = 'application/json'
-    for attempt in (1, 2):
+    waits = [10, 30, 60]   # v11.50.0: 429 (quota / burst limit) and brief Google errors get three tries with longer waits
+    for attempt in (1, 2, 3, 4):
         req = urllib.request.Request(url, method=method, headers=headers, data=data)
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
@@ -40,13 +41,23 @@ def call(path, method='GET', body=None, params=None):
         except urllib.error.HTTPError as e:
             detail = e.read().decode('utf-8', 'replace')[:400]
             # 429 = quota/rate limit; 5xx = brief Google-side error: wait and try once more
-            if attempt == 1 and e.code in (429, 500, 502, 503, 504):
-                time.sleep(5); continue
+            if attempt < 4 and e.code in (429, 500, 502, 503, 504):
+                print(f'  Firestore {e.code} on {method} {path.split("?")[0]}: retrying in {waits[attempt - 1]} s', flush=True)
+                time.sleep(waits[attempt - 1]); continue
+            if e.code == 429: note_problem(f'Firestore limit (HTTP 429) on {method} {path.split("?")[0]} after 4 tries')
             raise FirestoreError(e.code, method, path, detail) from None
         except urllib.error.URLError as e:
-            if attempt == 1:
-                time.sleep(5); continue
+            if attempt < 4:
+                time.sleep(waits[attempt - 1]); continue
             raise FirestoreError(0, method, path, str(e.reason)) from None
+
+def note_problem(msg):
+    """v11.50.0 remember a problem for the workflow's last step (it adds one Needs-action item a day)"""
+    path = os.environ.get('SYNC_PROBLEMS')
+    if not path: return
+    try:
+        with open(path, 'a') as fh: fh.write(str(msg)[:300] + '\n')
+    except Exception: pass
 
 class FirestoreError(Exception):
     """A Firestore REST call failed after a retry. .code is the HTTP status (429 = daily quota / rate limit)."""

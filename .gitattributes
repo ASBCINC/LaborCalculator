@@ -1,0 +1,12 @@
+# v11.50.0 one line-ending style for the repo: Git stores LF and ignores CRLF-only differences in your working copy,
+# so GitHub Desktop stops listing files nobody changed (labor-catalog.json, workflows, scripts).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.enc binary

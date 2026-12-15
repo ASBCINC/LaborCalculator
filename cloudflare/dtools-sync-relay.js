@@ -48,11 +48,11 @@ const PHOTO_BASE = 'https://yellow-cloud-830a.a-ward-612.workers.dev/photo/';
 const CORS = { 'Access-Control-Allow-Origin': APP_ORIGIN, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' };
 
-async function startSync(env, why) {
+async function startSync(env, why, mode) {
   const r = await fetch(WORKFLOW, {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'asbc-dtools-relay', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ref: 'main' })
+    body: JSON.stringify(mode ? { ref: 'main', inputs: { mode } } : { ref: 'main' })
   });
   console.log('dispatch', why, r.status);
   return r.status;
@@ -185,11 +185,50 @@ async function saCaller(token) {
 //   and the directors (FYI); approved / denied day off -> the requester; declined swap -> the requester.
 //   {kind:'shiftWeek', store, week}: the store's director (or an admin) tells the store's staff the week's schedule is ready.
 const STORE_URL = 'https://asbcinc.github.io/LaborCalculator/store-calendar.html';
-async function notifyShift(token, b, env, json) {
+// v11.50.0 Approve in Teams. When env.APPROVAL_HOOK is set (Power Automate: "When an HTTP request is received" -> "Post adaptive card
+// and wait for a response" -> HTTP POST the answer to /decide), requests that need a decision arrive as cards with buttons.
+// The card carries a signed reference (HMAC with HOOK_SECRET: kind, id, the person it was sent to, expiry), so /decide only
+// accepts an answer from that person, for that request. The decision itself is applied by the apply-decision GitHub workflow
+// (service account), which re-checks permissions and the request's status, then sends the usual Teams messages.
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function hmac(env, text) { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.HOOK_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64u(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text))); }
+async function signRef(env, o) { const body = b64u(new TextEncoder().encode(JSON.stringify(o))); return body + '.' + await hmac(env, body); }
+async function readRef(env, ref) {
+  const [body, sig] = String(ref || '').split('.'); if (!body || !sig || !env.HOOK_SECRET || sig !== await hmac(env, body)) return null;
+  try { const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); return o.exp > Date.now() ? o : null; } catch (e) { return null; }
+}
+async function postApproval(env, to, card, k, id, labels) {
+  if (!env.APPROVAL_HOOK || !env.HOOK_SECRET) return postTeams(env, to, card);
+  const ref = await signRef(env, { k, id, to: String(to).toLowerCase(), exp: Date.now() + 30 * 864e5 });
+  const c = JSON.parse(JSON.stringify(card));
+  c.body.push({ type: 'Input.Text', id: 'reason', isMultiline: true, maxLength: 300, placeholder: 'Note or reason (optional)' });
+  c.actions = [{ type: 'Action.Submit', title: labels[0], style: 'positive', data: { decision: 'approved', ref } }, { type: 'Action.Submit', title: labels[1], style: 'destructive', data: { decision: 'denied', ref } }].concat(c.actions || []);
+  try { const r = await fetch(env.APPROVAL_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, card: JSON.stringify(c) }) });
+    if (r.status >= 200 && r.status < 300) return r.status; } catch (e) {}
+  return postTeams(env, to, card);
+}
+async function decide(request, env) {
+  const json = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { 'Content-Type': 'application/json' } });
+  let b = {}; try { b = await request.json(); } catch (e) {}
+  // the flow posts the whole Teams response: {data: {decision, ref, reason}, responder: {email, userPrincipalName}}; a flat {ref, decision, reason, responder} also works
+  const data = b.data || b, rs = b.responder && typeof b.responder === 'object' ? (b.responder.email || b.responder.userPrincipalName) : b.responder;
+  b = { ref: data.ref, decision: data.decision, reason: data.reason, responder: rs };
+  const ref = await readRef(env, b.ref), who = String(b.responder || '').trim().toLowerCase(), d = String(b.decision || '');
+  if (!ref) return json({ error: 'expired or invalid card' }, 403);
+  if (!who || who !== ref.to) return json({ error: 'this card was sent to someone else' }, 403);
+  if (!['approved', 'denied'].includes(d)) return json({ error: 'bad decision' }, 400);
+  if (env.PHOTOS) { const k = 'dec:' + ref.k + ':' + ref.id; if (await env.PHOTOS.get(k)) return json({ ok: true, note: 'already decided' }); await env.PHOTOS.put(k, who + ' ' + d, { expirationTtl: 60 * 60 * 24 * 40 }); }
+  const st = await dispatchGuarded(env, 'apply-decision.yml', { kind: ref.k, id: String(ref.id), decision: d, reason: String(b.reason || '').slice(0, 300), responder: who });
+  return st === 204 ? json({ ok: true }) : json({ error: 'GitHub said ' + st }, 502);
+}
+async function notifyShift(token, b, env, json, sa) {
   if (!token) return json({ error: 'bad request' }, 400);
   let users = {}; try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'cannot read users: ' + e.message }, 403); }
-  const caller = jwtEmail(token), me = users[caller] || {}, isAdmin = (env.ADMIN_EMAIL && caller === String(env.ADMIN_EMAIL).toLowerCase()) || me.role === 'admin' || me.access === 'admin';
-  if (!users[caller] && !isAdmin) return json({ error: 'not approved' }, 403);
+  let caller = jwtEmail(token), me = users[caller] || {}, isAdmin = (env.ADMIN_EMAIL && caller === String(env.ADMIN_EMAIL).toLowerCase()) || me.role === 'admin' || me.access === 'admin';
+  if (!sa && !users[caller] && !isAdmin) return json({ error: 'not approved' }, 403);
+  if (sa && b.kind === 'shiftWeek') return json({ error: 'not for the service account' }, 403);
+  let approve = null;  // v11.50.0 set for requests that need a decision
   const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
   const nm = e => (users[e] || {}).name || e;
   const dirs = store => Object.keys(users).filter(e => ['director', 'assistant'].includes((users[e] || {}).access) && (users[e] || {}).store === store);
@@ -206,7 +245,9 @@ async function notifyShift(token, b, env, json) {
   } else {
     const id = String(b.req || ''); if (!/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad request' }, 400);
     let r; try { r = await getDoc('shiftRequests/' + id, token); } catch (e) { return json({ error: 'cannot read request: ' + e.message }, 403); }
+    if (sa) { if (!['approved', 'denied'].includes(r.status)) return json({ error: 'nothing to send' }, 400); caller = String(r.decidedBy || '').toLowerCase(); me = users[caller] || {}; isAdmin = true; }  // v11.50.0 decision made in Teams
     const when = (r.dates || []).map(day).join(', ') || day(r.date || '');
+    if (r.status === 'pending' && caller === r.from && ['off', 'move'].includes(r.kind)) approve = { k: 'shift', id };
     if (r.kind === 'swap') {
       const ret = r.dateB ? ' for your shift on ' + day(r.dateB) : ' (cover, nothing in return)';
       if (r.status === 'pending' && caller === r.from) { to = [r.to]; title = 'Shift swap request from ' + nm(r.from); lines = [nm(r.from) + ' asks you to take their shift on ' + day(r.date) + (r.timeA ? ' (' + r.timeA + ')' : '') + ret + '.', r.note ? 'Note: ' + r.note : '']; }
@@ -232,7 +273,7 @@ async function notifyShift(token, b, env, json) {
   const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
     body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: clip(title, 140) }].concat(lines.filter(Boolean).map(t => ({ type: 'TextBlock', wrap: true, text: clip(t, 400) }))),
     actions: [{ type: 'Action.OpenUrl', title: 'Open store calendar', url }] };
-  const sent = {}; for (const t of to.slice(0, 25)) sent[t] = await postTeams(env, t, card);
+  const sent = {}; for (const t of to.slice(0, 25)) sent[t] = approve ? await postApproval(env, t, card, approve.k, approve.id, ['Approve', 'Deny']) : await postTeams(env, t, card);
   console.log('notify shift', b.kind, JSON.stringify(sent));
   return json({ ok: true, sent });
 }
@@ -261,7 +302,7 @@ async function notifyTeamReq(token, b, env, json) {
       { type: 'TextBlock', wrap: true, text: clip(r.details, 1000) },
       { type: 'TextBlock', wrap: true, isSubtle: true, text: 'The date is on hold (yellow) on the Install Calendar until it is marked scheduled.' }],
     actions: [{ type: 'Action.OpenUrl', title: 'Open install calendar', url: 'https://asbcinc.github.io/LaborCalculator/calendar.html?date=' + encodeURIComponent(r.date) }] };
-  const sent = {}; for (const t of to.slice(0, 10)) sent[t] = await postTeams(env, t, card);
+  const sent = {}; for (const t of to.slice(0, 10)) sent[t] = await postApproval(env, t, card, 'team', id, ['Mark scheduled', 'Decline']);
   console.log('notify teamReq', id, JSON.stringify(sent));
   return json({ ok: true, sent });
 }
@@ -273,17 +314,19 @@ async function notifyTeamReqDone(token, b, env, json) {
   const sa = await saCaller(token), caller = sa ? '' : jwtEmail(token);
   let users = {}, r;
   try { users = (await getDoc('config/users', token)).users || {}; r = await getDoc('teamRequests/' + id, token); } catch (e) { return json({ error: 'cannot read request: ' + e.message }, 403); }
-  if (!['scheduled', 'cancelled'].includes(r.status) || !TEAM_SCHED[r.team] || !(sa ? r.closedBy === 'D-Tools' : r.closedBy === caller)) return json({ error: 'nothing to send for this request' }, 400);
+  if (!['scheduled', 'cancelled'].includes(r.status) || !TEAM_SCHED[r.team] || !(sa ? !!r.closedBy : r.closedBy === caller)) return json({ error: 'nothing to send for this request' }, 400);
   if (env.PHOTOS) { const k = 'trd:' + id; if (await env.PHOTOS.get(k)) return json({ ok: true, sent: {}, note: 'already sent' }); await env.PHOTOS.put(k, '1', { expirationTtl: 60 * 60 * 24 * 120 }); }
   const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || ''), nm = e => (users[e] || {}).name || e;
   const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
   const sched = Object.keys(users).filter(e => String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase() === TEAM_SCHED[r.team]).map(e => e.toLowerCase());
-  const to = [...new Set([String(r.by || '').toLowerCase()].concat(admins, sched))].filter(e => work(e) && e !== caller);
+  const closer = String(r.closedBy || '').toLowerCase();
+  const to = [...new Set([String(r.by || '').toLowerCase()].concat(admins, sched))].filter(e => work(e) && e !== caller && e !== closer);
   if (!to.length) return json({ ok: true, sent: {}, note: 'no recipients' });
   const rds = (Array.isArray(r.dates) && r.dates.length ? r.dates : [r.date]).slice().sort();
   const when = (rds.length > 1 ? dayTxt(rds[0]) + ' – ' + dayTxt(rds[rds.length - 1]) + ' (' + rds.length + ' days)' : dayTxt(rds[0])) + (r.start ? ' · ' + t12(r.start) + (r.end ? '–' + t12(r.end) : '') : '') + (Array.isArray(r.techs) && r.techs.length ? ' · ' + r.techs.join(', ') : '');
   const done = r.status === 'scheduled', what = r.type + ' · ' + TEAM_LBL[r.team];
-  const how = sa ? 'D-Tools now has it on the calendar' + (r.event ? ': ' + r.event : '') + '. The hold is cleared.'
+  const how = sa && r.closedBy === 'D-Tools' ? 'D-Tools now has it on the calendar' + (r.event ? ': ' + r.event : '') + '. The hold is cleared.'
+    : sa ? nm(closer) + (done ? ' marked it scheduled in Teams. The hold is cleared.' : ' declined it in Teams' + (r.reply ? ': ' + r.reply : '') + '. The hold is cleared.')
     : done ? nm(caller) + ' marked it scheduled. The hold is cleared.' : nm(caller) + ' cancelled the request. The hold is cleared.';
   const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
     body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: clip((done ? 'Team request scheduled: ' : 'Team request cancelled: ') + what, 140) },
@@ -388,6 +431,14 @@ ${note ? `<p style="background:#F3F5F8;border-radius:8px;padding:10px 12px">${es
   if (!(r.status >= 200 && r.status < 300)) return json({ error: 'mail flow returned ' + r.status }, 502);
   return json({ ok: true, to, cc, subject, kind, when });
 }
+// v11.50.0 GET /health for the weekly health check: which settings exist (true/false only, never their values) and the last webhook run.
+async function health(env) {
+  const has = k => !!env[k];
+  let hook = null; try { hook = env.PHOTOS ? +(await env.PHOTOS.get('hook:last') || 0) || null : null; } catch (e) {}
+  return new Response(JSON.stringify({ ok: true, settings: { TEAMS_HOOK: has('TEAMS_HOOK'), CLIENT_MAIL_HOOK: has('CLIENT_MAIL_HOOK'), BOOKING_HOOK: has('BOOKING_HOOK'),
+    APPROVAL_HOOK: has('APPROVAL_HOOK'), GITHUB_TOKEN: has('GITHUB_TOKEN'), HOOK_SECRET: has('HOOK_SECRET'), RAMP: has('RAMP_CLIENT_ID') && has('RAMP_CLIENT_SECRET'), PHOTOS: has('PHOTOS') },
+    lastWebhookRun: hook ? new Date(hook).toISOString() : null }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
 function jwtEmail(token) { try { const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return String(p.email || '').toLowerCase(); } catch (e) { return ''; } }
 async function notifyTechs(request, env) {
   const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -398,8 +449,8 @@ async function notifyTechs(request, env) {
   if (kind === 'teamReq') return notifyTeamReq(token, b, env, json);
   if (kind === 'teamReqDone') return notifyTeamReqDone(token, b, env, json);
   if (kind === 'opp') return notifyOpp(token, b, env, json);
-  if (kind === 'shift' || kind === 'shiftWeek') return notifyShift(token, b, env, json);
   const sa = await saCaller(token);
+  if (kind === 'shift' || kind === 'shiftWeek') return notifyShift(token, b, env, json, sa);
   if (kind === 'admin') {  // v11.10.0 system alert to the admin(s), e.g. "D-Tools calendar hasn't synced"
     let users = {}; try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'cannot read users: ' + e.message }, 403); }
     const caller = sa || jwtEmail(token);
@@ -408,7 +459,8 @@ async function notifyTechs(request, env) {
     if (!admins.length) return json({ error: 'no admin recipient' }, 500);
     const url = /^https:\/\/asbcinc\.github\.io\/LaborCalculator\//.test(String(b.url || '')) ? String(b.url) : 'https://asbcinc.github.io/LaborCalculator/calendar.html';
     const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
-      body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, color: 'Attention', text: clip(b.title || 'ASBC Tools alert', 120) }, { type: 'TextBlock', wrap: true, text: clip(b.text || '', 600) }],
+      body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, color: b.good ? 'Good' : 'Attention', text: clip(b.title || 'ASBC Tools alert', 120) }, { type: 'TextBlock', wrap: true, text: clip(b.text || '', 600) }]
+        .concat((Array.isArray(b.lines) ? b.lines : []).slice(0, 14).map(t => ({ type: 'TextBlock', wrap: true, spacing: 'Small', text: clip(t, 200) }))),  // v11.50.0 weekly health check lines
       actions: [{ type: 'Action.OpenUrl', title: clip(b.button || 'Open', 40), url }] };
     const sent = {}; for (const a of admins) sent[a] = await postTeams(env, a, card);
     console.log('notify admin', JSON.stringify(sent));
@@ -690,7 +742,7 @@ async function booking(request, env) {
   return ok ? json({ ok: true }) : json({ error: 'Could not deliver the request. Please call the showroom.' }, 502);
 }
 
-const ALLOWED_WORKFLOWS = ['dashboard-inbox.yml', 'pw-run.yml', 'lr-data.yml'];
+const ALLOWED_WORKFLOWS = ['dashboard-inbox.yml', 'pw-run.yml', 'lr-data.yml', 'apply-decision.yml'];
 function workflowUrl(wf) {
   return 'https://api.github.com/repos/ASBCINC/LaborCalculator/actions/workflows/' + wf + '/dispatches';
 }
@@ -737,6 +789,7 @@ export default {
       if (request.method === 'POST') return notifyTechs(request, env);
       return new Response('Not found', { status: 404 });
     }
+    if (path === '/decide' && request.method === 'POST') return decide(request, env);  // v11.50.0 Approve in Teams
     if (path === '/clientEmail') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return clientEmail(request, env);
@@ -797,9 +850,14 @@ export default {
       if (request.method === 'POST') return recap(request, env);
       return new Response('Not found', { status: 404 });
     }
+    if (path === '/health' && request.method === 'GET') return health(env);
     if (!env.HOOK_SECRET || path !== `/hook/${env.HOOK_SECRET}`) return new Response('Not found', { status: 404 });
-    const status = await startSync(env, 'webhook');
-    return new Response(status === 204 ? 'ok: sync started' : `GitHub said ${status}`, { status: status === 204 ? 200 : 502 });
+    // v11.50.0 a D-Tools change starts a light "calendar" run (calendar feed + team-request holds, ~1 min) instead of the full
+    // hourly sync, and a burst of webhook calls starts at most one run per 2 minutes (GitHub queues one more behind a running one).
+    if (env.PHOTOS) { const last = +(await env.PHOTOS.get('hook:last') || 0); if (Date.now() - last < 120000) return new Response('ok: run already started', { status: 200 });
+      await env.PHOTOS.put('hook:last', String(Date.now()), { expirationTtl: 3600 }); }
+    const status = await startSync(env, 'webhook', 'calendar');
+    return new Response(status === 204 ? 'ok: calendar sync started' : `GitHub said ${status}`, { status: status === 204 ? 200 : 502 });
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(startSync(env, 'cron'));

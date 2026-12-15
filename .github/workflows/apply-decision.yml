@@ -1,0 +1,33 @@
+name: Apply Teams decision
+
+# v11.50.0 started by the relay (/decide) when someone taps Approve/Deny (or Mark scheduled/Decline) on a Teams card.
+on:
+  workflow_dispatch:
+    inputs:
+      kind: { description: 'shift or team', required: true }
+      id: { description: 'request id', required: true }
+      decision: { description: 'approved or denied', required: true }
+      reason: { description: 'optional note', required: false, default: '' }
+      responder: { description: 'work email of the person who answered', required: true }
+
+concurrency:
+  group: apply-decision
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet google-auth
+      - run: python3 scripts/apply_decision.py
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          KIND: ${{ github.event.inputs.kind }}
+          ID: ${{ github.event.inputs.id }}
+          DECISION: ${{ github.event.inputs.decision }}
+          REASON: ${{ github.event.inputs.reason }}
+          RESPONDER: ${{ github.event.inputs.responder }}

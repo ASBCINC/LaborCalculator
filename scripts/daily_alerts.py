@@ -61,11 +61,16 @@ def checklist(names):
             'Clear path for delivery and removal of packaging', 'Any payment due before install has been collected']
     return out
 
+_SCHED = None
 def scheduled():
+    # v11.50.0 one read of the quotes per run (prep, nudge and the geocoder used to list them three times an hour)
+    global _SCHED
+    if _SCHED is not None: return _SCHED
     out = []
     for d in fs.list_docs('quotes'):
         q = fs.fields(d)
         if q.get('status') == 'scheduled' and not q.get('isTemplate') and not q.get('jobDeleted'): out.append((fs.doc_id(d), q))
+    _SCHED = out
     return out
 
 def pipeline():

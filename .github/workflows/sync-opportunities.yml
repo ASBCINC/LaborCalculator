@@ -3,7 +3,12 @@ name: Sync D-Tools opportunities
 on:
   schedule:
     - cron: '7 * * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'full (everything) or calendar (v11.50.0 D-Tools webhook: calendar feed + team-request holds only)'
+        required: false
+        default: 'full'
 
 # v8.18.0: webhook/cron bursts never pile up: at most one run at a time plus one waiting.
 concurrency:
@@ -17,15 +22,22 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    env:
+      SYNC_PROBLEMS: /tmp/sync_problems.txt   # v11.50.0 fs.py notes Firestore limit errors here; the last step reports them
+      CAL_ONLY: ${{ github.event.inputs.mode == 'calendar' }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install --quiet google-auth requests
-      - run: python3 scripts/sync_opportunities.py
+      - id: opps
+        if: env.CAL_ONLY != 'true'
+        run: python3 scripts/sync_opportunities.py
         env:
           DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           REPORT_ID: ${{ secrets.REPORT_ID }}
       - name: Project data from D-Tools (job cards, parts, quoted hours, reminders)
+        id: pipeline
+        if: env.CAL_ONLY != 'true'
         continue-on-error: true
         run: python3 scripts/sync_pipeline.py
         env:
@@ -33,11 +45,14 @@ jobs:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
       # v11.37.0 labor_revenue.py (Pipeline > Revenue) retired with the Pipeline page; the script stays in scripts/.
       - name: Sign-in status for User Roles (v11.1.0)
+        id: auth
+        if: env.CAL_ONLY != 'true'
         continue-on-error: true
         run: python3 scripts/auth_status.py
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
       - name: D-Tools calendar from the company feed (v11.11.0; no browser needed)
+        id: feed
         continue-on-error: true
         env:
           DTOOLS_ICS: ${{ secrets.DTOOLS_ICS }}
@@ -48,30 +63,57 @@ jobs:
           npm install --no-save --silent firebase-admin@12 google-auth-library@9 >/dev/null 2>&1
           node scripts/feed_import.js
       - name: Teams reminders and stale-calendar alert (v11.10.0; used to need the work computer)
+        id: alerts
         continue-on-error: true
-        run: python3 scripts/daily_alerts.py
+        run: python3 scripts/daily_alerts.py ${{ env.CAL_ONLY == 'true' && 'holds' || '' }}
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
       - name: Outlook calendar feeds (v11.28.0)
+        id: ics
+        if: env.CAL_ONLY != 'true'
         continue-on-error: true
         run: python3 scripts/ics_feeds.py
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
       - name: Catch up skipped schedules (backup daily, weekly report Fridays)
+        if: env.CAL_ONLY != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           last() { gh run list -R "$GITHUB_REPOSITORY" -w "$1" -s success -L 1 --json createdAt -q '.[0].createdAt' 2>/dev/null; }
           age_h() { [ -z "$1" ] && echo 9999 || echo $(( ( $(date -u +%s) - $(date -u -d "$1" +%s) ) / 3600 )); }
           b=$(age_h "$(last nightly-backup.yml)")
+          echo "BACKUP_AGE_H=$b" >> "$GITHUB_ENV"
           if [ "$b" -ge 26 ]; then echo "backup is ${b}h old: starting it"; gh workflow run nightly-backup.yml -R "$GITHUB_REPOSITORY"; fi
           dow=$(TZ=America/Los_Angeles date +%u); hr=$(TZ=America/Los_Angeles date +%H)
           w=$(age_h "$(last weekly-report.yml)")
           if [ "$dow" = "5" ] && [ "$hr" -ge 4 ] && [ "$w" -ge 48 ]; then echo "weekly report missing: starting it"; gh workflow run weekly-report.yml -R "$GITHUB_REPOSITORY"; fi
+      - name: Weekly health check (v11.50.0; Monday mornings, one Teams message)
+        id: health
+        if: env.CAL_ONLY != 'true'
+        continue-on-error: true
+        run: python3 scripts/health_check.py
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
       - name: Retire the old encrypted job list (v10.4.0; the D-Tools pull now reads job reports from the app)
+        if: env.CAL_ONLY != 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git ls-remote --exit-code "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data >/dev/null 2>&1 || { echo "data branch already removed"; exit 0; }
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" --delete data && echo "removed data branch (jobs.enc)"
+      # v11.50.0 failures used to be silent (a 429 just skipped the run). Any failed step or Firestore limit error now adds ONE
+      # "Needs action" item a day for Anthony (id sync-fail-<date>), and the weekly health check counts them.
+      - name: Report problems to the Needs-action inbox
+        if: always()
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          OUTCOMES: "opportunities=${{ steps.opps.outcome }} pipeline=${{ steps.pipeline.outcome }} sign-in=${{ steps.auth.outcome }} calendar-feed=${{ steps.feed.outcome }} reminders=${{ steps.alerts.outcome }} outlook-feeds=${{ steps.ics.outcome }}"
+        run: |
+          failed=$(echo "$OUTCOMES" | tr ' ' '\n' | grep '=failure$' | cut -d= -f1 | tr '\n' ' ')
+          probs=$( [ -f "$SYNC_PROBLEMS" ] && sort -u "$SYNC_PROBLEMS" | head -5 | tr '\n' ' ' )
+          if [ -z "$failed" ] && [ -z "$probs" ]; then echo "no problems"; exit 0; fi
+          echo "failed steps: $failed / $probs"
+          ls node_modules/firebase-admin >/dev/null 2>&1 || npm install --no-save --silent firebase-admin@12 >/dev/null 2>&1
+          FAIL_SOURCE="Hourly D-Tools sync" FAIL_MSG="$(date -u +%H:%MZ) ${failed:+failed steps: $failed. }$probs Open GitHub > Actions > Sync D-Tools opportunities for the log." node scripts/sync_fail.mjs || true

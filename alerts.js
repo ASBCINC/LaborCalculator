@@ -22,11 +22,12 @@
   }
   async function dashboard(ctx) {
     const db = firebase.firestore(), t = todayPT(), wk = plus(t, 6), two = plus(t, 2), mo = month();
+    const statsP = db.collection('stats').doc(mo).get().catch(() => null);  // v11.50.0 started alongside the jobs
     const qs = await load(ctx), jobs = qs.filter(isJob), alerts = [], cards = [];
     const add = (level, text, list, href, one) => { if (list.length) alerts.push({ level, text: text.replace('{n}', list.length), href: list.length === 1 && one ? one(list[0]) : href, items: list.slice(0, 10).map(x => typeof x === 'string' ? x : title(x)) }); };
     const users = ctx.users || {}, storeOfRep = n => ((Object.values(users).find(u => u && u.name === n)) || {}).store || '';
     const inStore = q => !ctx.store || ctx.store === 'none' || storeOfRep((q.project || {}).salesManagerName) === ctx.store;
-    let stats = {}; try { const s = await db.collection('stats').doc(mo).get(); stats = (s.exists && s.data().reps) || {}; } catch (e) {}
+    let stats = {}; try { const s = await statsP; stats = (s && s.exists && s.data().reps) || {}; } catch (e) {}
     const upcoming = l => l.filter(q => q.status === 'scheduled' && dates(q).some(d => d >= t && d <= wk));
     // v11.43.0 Install Calendar team scheduling requests, for the people involved: who asked, the team's scheduler
     // (LA Team: Ivan, SF Team: Eugene) and admins. Open holds, plus the asker's requests scheduled in the last 7 days.
