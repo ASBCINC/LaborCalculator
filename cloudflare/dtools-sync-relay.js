@@ -367,7 +367,7 @@ async function clientEmail(request, env) {
   if (request.headers.get('Origin') !== APP_ORIGIN) return json({ error: 'not allowed' }, 403);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const id = String(b.quote || ''), evId = String(b.event || ''), kind = ['update', 'thanks'].includes(b.kind) ? b.kind : 'confirm';
+  const id = String(b.quote || ''), evId = String(b.event || ''), kind = b.kind === 'update' ? 'update' : 'confirm';  // v11.53.0 thank-you/survey removed
   if (!token || !(/^[\w-]{1,100}$/.test(id) || /^[\w.:-]{1,120}$/.test(evId))) return json({ error: 'bad request' }, 400);
   let users = {};
   try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'cannot read users: ' + e.message }, 403); }
@@ -412,27 +412,6 @@ async function clientEmail(request, env) {
   const longDay = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }); } catch (e) { return d; } };
   const client = (J.contact.name || J.client || '').trim(), hi = client ? 'Hello ' + client.split(/\s+/)[0] + ',' : 'Hello,';
   const crew = J.crewNames.map(n => String(n).split(/[\s@.]/)[0]).filter(Boolean), repLine = J.repName ? J.repName + (repEmail ? ' (' + repEmail + ')' : '') : 'your Bang & Olufsen store';
-  // v11.52.0 thank-you + satisfaction survey after a completed job (links in config/settings: surveyUrl, reviewUrls {store: url} or reviewUrl)
-  if (kind === 'thanks') {
-    let st = {}; try { st = await getDoc('config/settings', token); } catch (e) {}
-    const survey = /^https:\/\//.test(st.surveyUrl || '') ? st.surveyUrl : '';
-    if (!survey) return json({ error: 'Add the survey link first (config/settings.surveyUrl)' }, 409);
-    const store = (users[repEmail] || {}).store || '', review = (st.reviewUrls || {})[store] || st.reviewUrl || '';
-    const tsub = 'Thank you from Bang & Olufsen' + (J.client ? ', ' + J.client.split(/\s+/)[0] : '');
-    const thtml = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1F2937;line-height:1.5;max-width:620px"><p>${esch(hi)}</p>
-<p>Thank you for choosing Bang &amp; Olufsen. We hope you are enjoying your new system.</p>
-<p>Would you take one minute to tell us how the installation went? Your answers go straight to our team.</p>
-<p><a href="${esch(survey)}" style="display:inline-block;background:#1F2937;color:#FFFFFF;text-decoration:none;padding:10px 18px;border-radius:6px">Take the 1-minute survey</a></p>
-${review ? `<p>If you were happy with your experience, a short review helps others find us: <a href="${esch(review)}">leave a Google review</a>.</p>` : ''}
-${String(b.note || '').trim() ? `<p style="background:#F3F5F8;border-radius:8px;padding:10px 12px">${esch(String(b.note).trim().slice(0, 500))}</p>` : ''}
-<p>If anything isn't working the way you expected, reply to this email or contact ${esch(repLine)}.</p><p>Thank you,<br>Bang &amp; Olufsen · ASBC Installation Team</p></div>`;
-    if (b.preview) return json({ ok: true, to, cc: [repEmail].filter(work), replyTo: repEmail || admins[0] || '', subject: tsub, html: thtml, kind, when: 'thanks' });
-    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) return json({ error: 'no valid client email' }, 400);
-    if (!env.CLIENT_MAIL_HOOK) return json({ error: 'client email is not set up yet (CLIENT_MAIL_HOOK)' }, 503);
-    const r2 = await fetch(env.CLIENT_MAIL_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, cc: [repEmail].filter(work).join(';'), subject: tsub, html: thtml, replyTo: repEmail || admins[0] || '' }) });
-    if (!(r2.status >= 200 && r2.status < 300)) return json({ error: 'mail flow returned ' + r2.status }, 502);
-    return json({ ok: true, to, cc: [repEmail].filter(work), subject: tsub, kind, when: 'thanks' });
-  }
   const first = dates[0], subject = (kind === 'update' ? 'Updated: ' : '') + 'Your Bang & Olufsen installation: ' + dayTxt(first) + (dates.length > 1 ? ' (+' + (dates.length - 1) + ' more day' + (dates.length > 2 ? 's' : '') + ')' : '') + ', ' + arr(first);
   const note = String(b.note || '').trim().slice(0, 500);
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1F2937;line-height:1.5;max-width:620px">

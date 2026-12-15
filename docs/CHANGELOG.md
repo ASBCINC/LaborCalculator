@@ -647,3 +647,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - Outlook invites: scripts/install_invites.py (hourly) sends each install day in the next 30 days as a meeting invite from Anthony's Outlook to the assigned installers (calculator jobs + D-Tools visits), cancels and re-sends on changes, cancels removed days (state config/installInvites; 25 changes/run). Through relay {kind:'invite'} -> INVITE_HOOK / INVITE_DELETE_HOOK (Power Automate).
 - SharePoint: when a job report is submitted the relay also saves "<date> job report.html" and the photos to "Job Recaps/<project>" through SP_HOOK (Power Automate -> SharePoint Create file on the ASBC Projects site).
 - Thank-you + survey: client email kind 'thanks' (button on completed jobs) with config/settings.surveyUrl and optional reviewUrls {store: url}/reviewUrl; CC the rep. Not counted as an appointment email for the "schedule changed" check.
+
+## v11.53.0 (Dec 14, 2026)
+- Removed the client thank-you + satisfaction survey email (button, dialog option and relay kind). Anthony decided not to use a survey.
