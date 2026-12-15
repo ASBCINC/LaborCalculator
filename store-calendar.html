@@ -90,7 +90,7 @@ th[data-dn] .dn:not(.add) { cursor:pointer; } .full { white-space:pre-wrap; word
 // v11.23.0 Store Sales Calendar (Anthony, Dec 4 2026). Everyone views; the store's Store Director / Assistant Store Director (and admins) schedule;
 // sales staff ask for days off (director approves) and swap or hand over shifts with a coworker (done when the coworker
 // accepts). Teams messages go through the relay (/notify kind shift / shiftWeek), built there from Firestore.
-// Data: shifts/{id} {store, week (Monday), date, email, start, end, note, updatedBy, updatedAt, swapRef?}
+// Data: shifts/{id} {store, week (Monday-based key; the page shows Sun-Sat since v11.49.0), date, email, start, end, note, updatedBy, updatedAt, swapRef?}
 //       shiftRequests/{id} {kind: off|swap, store, from, status: pending|accepted|declined|approved|denied|cancelled, at,
 //         off: dates[], note, reply | swap: to, shiftA, date, timeA, shiftB?, dateB?, timeB?, note}
 //       storeSettings/{store} {presets: [{name, start, end}]}
@@ -108,6 +108,12 @@ const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.get
 const parseD = s => new Date(s + 'T12:00:00');
 const addD = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); };
 const monday = s => { const d = parseD(s); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return ymd(d); };
+/* v11.49.0 the calendar shows Sunday-Saturday weeks (WEEK = the Sunday). Shifts still store week = their Monday-based week,
+   so one Sun-Sat view reads two stored weeks: the Sunday's (monday(WEEK)) and Mon-Sat's (WEEK + 1). */
+const sunday = s => { const d = parseD(s); d.setDate(d.getDate() - d.getDay()); return ymd(d); };
+const weekKeys = w => [monday(w), addD(w, 1)];
+async function weekShifts(w) { const ds = [0, 1, 2, 3, 4, 5, 6].map(i => addD(w, i));
+  return (await db.collection('shifts').where('store', '==', STORE).where('week', 'in', weekKeys(w)).get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(x => ds.includes(x.date)); }
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 const days = () => [0, 1, 2, 3, 4, 5, 6].map(i => addD(WEEK, i));
 const dayLbl = (s, o) => parseD(s).toLocaleDateString('en-US', Object.assign({ weekday: 'short', month: 'short', day: 'numeric' }, o || {}));
@@ -143,11 +149,11 @@ const canRemoveOff = r => !!ME && r.kind === 'off' && ['pending', 'approved'].in
 function offOn(e, d) { return REQS.find(r => r.kind === 'off' && r.from === e && (r.dates || []).includes(d) && ['approved', 'pending'].includes(r.status)); }
 async function load() {
   const [sh, rq, mine, set] = await Promise.all([
-    db.collection('shifts').where('store', '==', STORE).where('week', '==', WEEK).get(),
+    weekShifts(WEEK),
     db.collection('shiftRequests').where('store', '==', STORE).get(),
     db.collection('shiftRequests').where('from', '==', ME.email).get(),
     db.collection('storeSettings').doc(STORE).get().catch(() => null)]);
-  SHIFTS = sh.docs.map(d => ({ id: d.id, ...d.data() }));
+  SHIFTS = sh;
   const keep = r => r.status === 'pending' || String(r.at || '') >= addD(today(), -30);
   REQS = rq.docs.map(d => ({ id: d.id, ...d.data() })).filter(keep);
   MYREQS = mine.docs.map(d => ({ id: d.id, ...d.data() })).filter(keep);
@@ -376,13 +382,13 @@ async function decide(r, status) {
   load();
 }
 async function copyLastWeek() {
-  const prev = addD(WEEK, -7), src = (await db.collection('shifts').where('store', '==', STORE).where('week', '==', prev).get()).docs.map(d => d.data());
+  const prev = addD(WEEK, -7), src = await weekShifts(prev);
   if (!src.length) return alert('No shifts last week to copy.');
   const add = src.filter(s => !SHIFTS.some(x => x.email === s.email && x.date === addD(s.date, 7) && x.start === s.start));
   if (!add.length) return alert("This week already has all of last week's shifts.");
   if (!confirm(`Copy ${add.length} shift(s) from the week of ${dayLbl(prev)} into this week?`)) return;
   const now = new Date().toISOString(), batch = db.batch();
-  add.forEach(s => batch.set(db.collection('shifts').doc(), { store: STORE, week: WEEK, date: addD(s.date, 7), email: s.email, start: s.start, end: s.end, note: s.note || '', updatedBy: ME.email, updatedAt: now }));
+  add.forEach(s => batch.set(db.collection('shifts').doc(), { store: STORE, week: monday(addD(s.date, 7)), date: addD(s.date, 7), email: s.email, start: s.start, end: s.end, note: s.note || '', updatedBy: ME.email, updatedAt: now }));
   try { await batch.commit(); load(); } catch (e) { alert('Could not copy: ' + (e.code || e.message)); }
 }
 async function publish() {
@@ -400,7 +406,7 @@ document.addEventListener('click', e => {
   const ptd = CLIP && BOSS && t.closest('td.day.can'); if (ptd) return pasteShift(ptd.dataset.e, ptd.dataset.d);
   if (t.closest('#prev')) { WEEK = addD(WEEK, -7); return go(); }
   if (t.closest('#next')) { WEEK = addD(WEEK, 7); return go(); }
-  if (t.closest('#thisWk')) { WEEK = monday(today()); return go(); }
+  if (t.closest('#thisWk')) { WEEK = sunday(today()); return go(); }
   if (t.closest('#offBtn')) return offDialog();
   if (t.closest('#olBtn')) return window.ASBCOutlook && ASBCOutlook.open();
   if (t.closest('#copyBtn')) return copyLastWeek();
@@ -433,7 +439,7 @@ firebase.auth().onAuthStateChanged(async u => {
   if (!ASBCRoles.can(ME.access, 'storecal')) return ASBCRoles.deny('storecal', app());
   const q = new URLSearchParams(location.search);
   STORE = STORES.includes(q.get('store')) ? q.get('store') : (ME.store || STORES[0]);
-  WEEK = /^\d{4}-\d{2}-\d{2}$/.test(q.get('week') || '') ? monday(q.get('week')) : monday(today());
+  WEEK = /^\d{4}-\d{2}-\d{2}$/.test(q.get('week') || '') ? sunday(q.get('week')) : sunday(today());
   window.ASBCDiag && ASBCDiag.ready('storecal');
   go();
 });

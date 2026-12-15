@@ -621,3 +621,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ### v11.48.0 (Dec 14, 2026)
 - Request Team Scheduling: several days (First day / Last day, "Weekdays only" on by default; up to 31 days) and optional specific technicians (checkboxes for the chosen team; none = anyone on the team). teamRequests gains dates[] and techs[] (date = first day, kept for older code). Every requested day turns yellow, labels show the technicians, dashboards/alerts show the range. Teams cards list the days and technicians. Auto-clear needs a NEW D-Tools event on every requested day (and, when technicians were picked, with one of them assigned). firestore.rules allow dates (<=31) and techs (<=4).
+
+### v11.49.0 (Dec 14, 2026)
+- Store Calendar weeks run Sunday-Saturday (WEEK = the Sunday; ?week= any date opens its Sun-Sat week). Stored shifts keep their Monday-based week key, so nothing is migrated: a view reads both stored weeks it overlaps (week in [monday(Sun), Mon]) and filters to the 7 days. Copy last week, publish and This week follow the new weeks.
