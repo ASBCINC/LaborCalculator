@@ -139,7 +139,7 @@ function staff() {  // the store's sales staff, plus anyone with a shift here th
 const OFF_TYPES = { vacation: 'Vacation', sick: 'Sick', personal: 'Personal', off: 'Day off', bereavement: 'Bereavement', jury: 'Jury duty', holiday: 'Holiday' };
 const OFF_BACK = ['sick', 'bereavement'];  /* can be logged up to 2 weeks back */
 const offLbl = r => OFF_TYPES[r.type || 'vacation'] || 'Day off';
-const approverLbl = () => !ME.store || ME.access === 'director' ? 'an admin' : 'your ' + ME.store + ' Store Director';
+const approverLbl = () => !ME.store ? 'an admin' : ME.access === 'director' ? 'your ' + ME.store + ' Assistant Store Director' : ME.access === 'assistant' ? 'your ' + ME.store + ' Store Director' : 'your ' + ME.store + ' Store Director / Assistant';
 /* v11.43.1 time off can be removed (status cancelled) by the person, the store's director, or an admin; firestore.rules already allow it */
 function rmOff(r) {
   if (!confirm(`Remove ${r.from === ME.email ? 'your' : first(r.from) + "'s"} ${offLbl(r).toLowerCase()} time off (${(r.dates || []).map(d => dayLbl(d)).join(', ')})?${r.status === 'approved' ? '\n\nShifts removed when it was approved are not added back; add them again if needed.' : ''}`)) return;
@@ -193,7 +193,7 @@ function render() {
 function requestsHtml() {
   const R = REQS.concat(MYREQS.filter(m => !REQS.some(r => r.id === m.id)));
   const toMe = R.filter(r => r.kind === 'swap' && r.to === ME.email && r.status === 'pending');
-  const boss = BOSS || ME.access === 'admin' ? REQS.filter(r => ['off', 'move'].includes(r.kind) && r.status === 'pending' && (ME.access === 'admin' ? (r.store === STORE || !r.store || ASBCRoles.accessOf(USERS[r.from], r.from) === 'director') : r.from !== ME.email && ASBCRoles.accessOf(USERS[r.from], r.from) !== 'director')) : [];
+  const boss = BOSS || ME.access === 'admin' ? REQS.filter(r => ['off', 'move'].includes(r.kind) && r.status === 'pending' && (ME.access === 'admin' ? (r.store === STORE || !r.store || ASBCRoles.accessOf(USERS[r.from], r.from) === 'director') : r.from !== ME.email)) : [];  /* v11.51.0 directors and assistants approve each other's */
   const mine = R.filter(r => r.from === ME.email).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 15);
   const other = BOSS ? REQS.filter(r => r.store === STORE && r.from !== ME.email && !(['off', 'move'].includes(r.kind) && r.status === 'pending')).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 15) : [];
   const desc = r => r.kind === 'move' ? `${esc(first(r.from))}: move shift ${esc(dayLbl(r.date))} (${esc(r.timeA || '')}) → ${esc(dayLbl(r.dateB))} (${esc(r.timeB || '')})` : r.kind === 'off' ? `${esc(first(r.from))}: ${esc(offLbl(r).toLowerCase())} time off ${esc((r.dates || []).map(d => dayLbl(d)).join(', '))}${r.store ? '' : ' (no store)'}` : `${esc(first(r.from))} → ${esc(first(r.to))}: shift ${esc(dayLbl(r.date))}${r.timeA ? ' (' + esc(r.timeA) + ')' : ''}${r.dateB ? ' for ' + esc(first(r.to)) + "'s " + esc(dayLbl(r.dateB)) : ' (cover)'}`;

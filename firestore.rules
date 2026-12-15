@@ -57,7 +57,7 @@ service cloud.firestore {
       allow update: if approved() && (
           (resource.data.from == em() && request.resource.data.status == 'cancelled')
        || (resource.data.kind == 'swap' && resource.data.to == em() && resource.data.status == 'pending' && request.resource.data.status in ['accepted', 'declined'])
-       || (storeBoss(resource.data.store) && (admin() || (resource.data.from != em() && users().get(resource.data.from, {}).get('access', '') != 'director'))));  // v11.25.0 nobody approves their own time off; a Store Director's goes to an admin
+       || (storeBoss(resource.data.store) && (admin() || resource.data.from != em())));  // v11.25.0 nobody approves their own; v11.51.0 a Store Director's goes to the Assistant Store Director (and the reverse)
     }
     // v11.42.0 Install Calendar "Request Team Scheduling": anyone approved asks for an installer team on a date (a yellow hold).
     // The requester, an admin, or the team's scheduler (LA Team: Ivan, SF Team: Eugene) marks it scheduled or cancelled.

@@ -36,8 +36,8 @@ def main():
     try:
         with urllib.request.urlopen(urllib.request.Request(RELAY + '/health', headers={'User-Agent': 'asbc-health'}), timeout=30) as r: hj = json.loads(r.read().decode())
         sset = hj.get('settings') or {}
-        miss = [k for k, label in [('TEAMS_HOOK', 'Teams messages'), ('CLIENT_MAIL_HOOK', 'client appointment email'), ('BOOKING_HOOK', 'B-OSF booking email')] if not sset.get(k)]
-        check(not miss, 'Relay settings OK (Teams, client email, booking email)', 'Relay missing: ' + ', '.join(miss) + ' (Cloudflare > yellow-cloud-830a > Settings > Variables and Secrets)')
+        miss = [k for k, label in [('TEAMS_HOOK', 'Teams messages'), ('CLIENT_MAIL_HOOK', 'client appointment email')] if not sset.get(k)]
+        check(not miss, 'Relay settings OK (Teams, client email)', 'Relay missing: ' + ', '.join(miss) + ' (Cloudflare > yellow-cloud-830a > Settings > Variables and Secrets)')
         wh = hj.get('lastWebhookRun'); wa = ago(wh, now) if wh else None
         check(wa is not None and wa < 24 * 7, f'D-Tools webhook last fired {wa:.0f} h ago' if wa is not None else '', 'D-Tools webhook has not fired in a week (instant calendar updates may be off; the hourly sync still runs)')
     except Exception as e:

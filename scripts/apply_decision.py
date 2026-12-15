@@ -27,7 +27,7 @@ def main():
         if not r: print('request not found'); return 0
         if r.get('status') != 'pending': print('already', r.get('status')); return 0
         boss = me.get('access') in ('director', 'assistant') and r.get('store') and me.get('store') == r.get('store')
-        if not (admin or (boss and r.get('from') != who and (users.get(r.get('from')) or {}).get('access') != 'director')):
+        if not (admin or (boss and r.get('from') != who)):   # v11.51.0 directors and assistants approve each other's
             print('not allowed:', who); return 0
         upd = {'status': fs.typed(dec), 'decidedAt': fs.typed(now), 'decidedBy': fs.typed(who), 'decidedIn': fs.typed('teams')}
         if reason: upd['reply'] = fs.typed(reason)
