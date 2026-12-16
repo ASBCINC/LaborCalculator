@@ -264,9 +264,15 @@ const BO_CATALOG = [
   { id: 'Beolab_19', name: 'Beolab 19 Subwoofer', shortName: 'Beolab 19 Sub', category: 'living', widthIn: 14.4, heightIn: 13.5, depthIn: 13.8, mount: 'floor', renderType: 'beolab19', defaultMetal: 'natural', defaultCover: null, metalOptions: ['natural', 'anthracite', 'gold', 'bronze', 'brass', 'copper'], coverOptions: [] },
   { id: 'Beosound_Edge', name: 'Beosound Edge', shortName: 'Beosound Edge', category: 'living', widthIn: 19.8, heightIn: 19.8, depthIn: 5.1, mount: 'floor', renderType: 'edge', defaultMetal: 'natural', defaultCover: 'anthraciteFabric', metalOptions: ['natural', 'anthracite', 'gold', 'brass', 'bronze'], coverOptions: ['anthraciteFabric', 'warmGrey', 'parisBlue'] },
   { id: 'Beosound_Level', name: 'Beosound Level', shortName: 'Beosound Level', category: 'living', widthIn: 13.7, heightIn: 9.1, depthIn: 2.2, mount: 'wall', renderType: 'level', defaultMetal: 'natural', defaultCover: 'anthraciteFabric', metalOptions: ['natural', 'gold', 'anthracite', 'bronze'], coverOptions: ['anthraciteFabric', 'lightOak', 'warmGrey', 'forestGreen'] },
-  { id: 'Celestial_Round_Grille', name: 'Celestial Architectural Grille', shortName: 'Celestial Round', category: 'architectural', widthIn: 11.5, heightIn: 11.5, depthIn: 11.5, mount: 'wall', renderType: 'arch_round', defaultMetal: 'natural', defaultCover: null, metalOptions: ['natural', 'anthracite', 'gold', 'bronze', 'brass'], coverOptions: [] },
+  { id: 'Celestial_Round_Grille', name: 'Celestial Architectural Grille', shortName: 'Celestial Round', category: 'architectural', widthIn: 11.5, heightIn: 11.5, depthIn: 11.5, mount: 'ceiling', renderType: 'arch_round', defaultMetal: 'natural', defaultCover: null, metalOptions: ['natural', 'anthracite', 'gold', 'bronze', 'brass'], coverOptions: [] },
   { id: 'Palatial_Rect_Grille', name: 'Palatial Architectural Grille', shortName: 'Palatial Rect', category: 'architectural', widthIn: 17.5, heightIn: 9.0, depthIn: 9.0, mount: 'wall', renderType: 'arch_rect', defaultMetal: 'natural', defaultCover: null, metalOptions: ['natural', 'anthracite', 'gold', 'bronze', 'brass'], coverOptions: [] }
 ];
+
+/* v11.55.0 ceiling speakers: assumed 9 ft ceiling, 3.5 ft seated ear height, ~90° conical spread (45° each side),
+   so each covers a circle about 11 ft across at ear level. Shown as an even wash, not a beam. */
+const CEILING_FT = 9, EAR_FT = 3.5, CEIL_HALF_ANGLE = 45;
+const ceilCoverIn = () => 2 * (CEILING_FT - EAR_FT) * Math.tan(CEIL_HALF_ANGLE * Math.PI / 180) * 12;  // coverage diameter at ear level, inches
+const isCeiling = p => p && p.mount === 'ceiling';
 
 /* 3. STATE */
 let roomState = { viewMode: 'elevation', theme: 'darkLuxury', wallWidthFt: 18, roomDepthFt: 14, customBgImg: null, showGuides: true, items: [], selectedUid: null, uploadedPngs: {} };
@@ -641,8 +647,8 @@ function generateTopDownAsset(product, metalId, coverId) {
     if (cover) { ctx.fillStyle = cover.hex; ctx.beginPath(); ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2); ctx.fill(); }
     ctx.fillStyle = metal.light; ctx.beginPath(); ctx.arc(cx, cy, r * 0.34, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#C5A46D';
-    ctx.beginPath(); ctx.moveTo(cx - 6, cy + r * 0.85); ctx.lineTo(cx + 6, cy + r * 0.85); ctx.lineTo(cx, cy + r * 0.99); ctx.closePath(); ctx.fill();
+    if (!isCeiling(product)) { ctx.fillStyle = '#C5A46D';
+    ctx.beginPath(); ctx.moveTo(cx - 6, cy + r * 0.85); ctx.lineTo(cx + 6, cy + r * 0.85); ctx.lineTo(cx, cy + r * 0.99); ctx.closePath(); ctx.fill(); }
   } else if (type === 'beolab90') {
     const cx = w / 2, cy = h / 2, rx = w * 0.45, ry = h * 0.45;
     ctx.fillStyle = '#181A1E';
@@ -662,6 +668,20 @@ function generateTopDownAsset(product, metalId, coverId) {
   const url = canvas.toDataURL('image/png');
   assetCache[cacheKey] = url;
   return url;
+}
+
+/* v11.55.0 ceiling speaker seen from the front: a flush trim ring in the ceiling */
+function generateCeilingEdgeAsset(product, metalId) {
+  const mId = metalId || product.defaultMetal || 'natural', key = `CEILEDGE__${product.id}__${mId}`;
+  if (assetCache[key]) return assetCache[key];
+  const metal = METAL_FINISHES[mId] || METAL_FINISHES.natural, c = document.createElement('canvas');
+  c.width = 400; c.height = 36;
+  const ctx = c.getContext('2d'), g = ctx.createLinearGradient(0, 0, 400, 0);
+  g.addColorStop(0, metal.dark); g.addColorStop(0.3, metal.light); g.addColorStop(0.7, metal.mid); g.addColorStop(1, metal.dark);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(0, 0, 400, 10, 3); ctx.fill();
+  ctx.fillStyle = '#16181C'; ctx.beginPath(); ctx.ellipse(200, 10, 180, 14, 0, 0, Math.PI); ctx.fill();
+  ctx.strokeStyle = metal.mid; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(200, 10, 180, 14, 0, 0, Math.PI); ctx.stroke();
+  return (assetCache[key] = c.toDataURL('image/png'));
 }
 
 /* 5. ROOM BACKDROP */
@@ -830,9 +850,9 @@ function addItemToRoom(productId, customCoords = {}) {
   const prod = BO_CATALOG.find(p => p.id === productId);
   if (!prod) return;
   const uid = 'item_' + (uidCounter++);
-  const defaultY = prod.mount === 'floor' ? 84.5 : 46.0;
-  const defaultDepthPct = prod.mount === 'wall' ? 11.5 : 17.5;
-  const defaultToeIn = customCoords.xPct !== undefined ? (customCoords.xPct < 42 ? -18 : (customCoords.xPct > 58 ? 18 : 0)) : 0;
+  const defaultY = prod.mount === 'floor' ? 84.5 : isCeiling(prod) ? 0 : 46.0;
+  const defaultDepthPct = isCeiling(prod) ? 45 : prod.mount === 'wall' ? 11.5 : 17.5;
+  const defaultToeIn = isCeiling(prod) ? 0 : customCoords.xPct !== undefined ? (customCoords.xPct < 42 ? -18 : (customCoords.xPct > 58 ? 18 : 0)) : 0;
   const catFin = catalogSelectedFinishes[productId] || {};
   roomState.items.push({
     uid, productId: prod.id,
@@ -862,7 +882,8 @@ function renderPlacedItems() {
     if (!prod) return;
     const usableWidthRatio = isFloorPlan ? 0.86 : 1.0;
     const widthPct = (prod.widthIn / wallInches) * 100 * usableWidthRatio * item.scale;
-    const imgUrl = isFloorPlan ? generateTopDownAsset(prod, item.metalId, item.coverId) : generateProductAsset(prod, item.metalId, item.coverId);
+    const ceil = isCeiling(prod);
+    const imgUrl = isFloorPlan ? generateTopDownAsset(prod, item.metalId, item.coverId) : ceil ? generateCeilingEdgeAsset(prod, item.metalId) : generateProductAsset(prod, item.metalId, item.coverId);
     const el = document.createElement('div');
     el.dataset.uid = item.uid;
     el.className = 'placed-item absolute cursor-grab active:cursor-grabbing rounded-md' + (roomState.selectedUid === item.uid ? ' selected' : '');
@@ -872,7 +893,16 @@ function renderPlacedItems() {
     if (isFloorPlan) {
       el.style.top = `${item.depthPct}%`;
       el.style.transform = `translate(-50%, -50%) rotate(${item.toeInDeg || 0}deg)`;
-      if (roomState.showGuides && prod.category !== 'tv') {
+      if (roomState.showGuides && ceil) {
+        // even coverage circle centred on the speaker, sized to the room scale
+        const wash = document.createElement('div');
+        wash.className = 'pointer-events-none absolute left-1/2 top-1/2 rounded-full';
+        wash.style.width = (ceilCoverIn() / (prod.widthIn * item.scale) * 100) + '%';
+        wash.style.aspectRatio = '1'; wash.style.transform = 'translate(-50%, -50%)'; wash.style.zIndex = '-1';
+        wash.style.background = 'radial-gradient(circle, rgba(197,164,109,0.26) 0%, rgba(197,164,109,0.16) 55%, rgba(197,164,109,0.05) 85%, rgba(197,164,109,0) 100%)';
+        wash.style.border = '1px dashed rgba(197,164,109,0.35)';
+        el.appendChild(wash);
+      } else if (roomState.showGuides && prod.category !== 'tv') {
         const cone = document.createElement('div');
         cone.className = 'pointer-events-none absolute left-1/2 top-full -translate-x-1/2';
         cone.style.width = '240%'; cone.style.height = '150px';
@@ -884,6 +914,18 @@ function renderPlacedItems() {
       tag.className = 'pointer-events-none absolute left-1/2 -top-5 -translate-x-1/2 whitespace-nowrap text-[9px] font-mono px-1.5 py-0.5 rounded bg-obsidian/85 text-brasslight border border-white/10';
       tag.textContent = prod.shortName;
       el.appendChild(tag);
+    } else if (ceil) {
+      el.style.top = '0%';
+      el.style.transform = 'translate(-50%, 0)';
+      if (roomState.showGuides) {
+        // wide downward wash to seated ear level (the 42" line sits at 66% of the stage height)
+        const wash = document.createElement('div');
+        const wPct = ceilCoverIn() / wallInches * 100;
+        wash.className = 'pointer-events-none absolute';
+        Object.assign(wash.style, { left: item.xPct + '%', top: '0', width: wPct + '%', height: '66%', transform: 'translateX(-50%)', zIndex: '1',
+          background: 'linear-gradient(to bottom, rgba(197,164,109,0.22), rgba(197,164,109,0.04))', clipPath: 'polygon(46% 0%, 54% 0%, 100% 100%, 0% 100%)' });
+        layer.appendChild(wash);
+      }
     } else if (prod.mount === 'floor') {
       el.style.top = `${item.yPct}%`;
       el.style.transform = `translate(-50%, -100%) scaleX(${item.flipped ? -1 : 1})`;
@@ -920,8 +962,8 @@ function startDraggingItem(e, item, el) {
       el.style.left = `${item.xPct}%`; el.style.top = `${item.depthPct}%`;
     } else {
       item.xPct = Math.max(2, Math.min(98, origXPct + dxPct));
-      item.yPct = Math.max(5, Math.min(98, origYPct + dyPct));
-      el.style.left = `${item.xPct}%`; el.style.top = `${item.yPct}%`;
+      if (!isCeiling(BO_CATALOG.find(p => p.id === item.productId))) { item.yPct = Math.max(5, Math.min(98, origYPct + dyPct)); el.style.top = `${item.yPct}%`; }
+      el.style.left = `${item.xPct}%`;
     }
   }
   function onUp() {
@@ -949,12 +991,12 @@ function updateInspector() {
   const prod = BO_CATALOG.find(p => p.id === item.productId);
   emptyEl.classList.add('hidden'); ctrlEl.classList.remove('hidden'); ctrlEl.classList.add('flex');
   document.getElementById('inspName').textContent = prod.name;
-  document.getElementById('inspDims').textContent = `${Math.round(prod.widthIn * item.scale)}" W × ${Math.round(prod.heightIn * item.scale)}" H`;
+  document.getElementById('inspDims').textContent = isCeiling(prod) ? `${Math.round(prod.widthIn * item.scale)}" round · ceiling · ~${Math.round(ceilCoverIn() / 12)} ft coverage` : `${Math.round(prod.widthIn * item.scale)}" W × ${Math.round(prod.heightIn * item.scale)}" H`;
   document.getElementById('inspScale').value = item.scale;
   document.getElementById('inspScaleVal').textContent = `${Math.round(item.scale * 100)}%`;
 
   const rotGroup = document.getElementById('inspRotateGroup');
-  if (roomState.viewMode === 'floorplan') {
+  if (roomState.viewMode === 'floorplan' && !isCeiling(prod)) {
     rotGroup.classList.remove('hidden'); rotGroup.classList.add('flex');
     document.getElementById('inspRotation').value = item.toeInDeg || 0;
     document.getElementById('inspRotationVal').textContent = `${item.toeInDeg || 0}°`;
@@ -1077,8 +1119,8 @@ function applyPreset(presetKey) {
     addItemToRoom('Beovision_Contour', { xPct: 50, yPct: 84.5, depthPct: 14, toeInDeg: 0, metalId: 'natural', coverId: 'lightOak' });
     addItemToRoom('Beolab_28', { xPct: 26, yPct: 84.5, depthPct: 18, toeInDeg: -15, metalId: 'natural', coverId: 'lightOak' });
     addItemToRoom('Beolab_28', { xPct: 74, yPct: 84.5, depthPct: 18, toeInDeg: 15, flipped: true, metalId: 'natural', coverId: 'lightOak' });
-    addItemToRoom('Celestial_Round_Grille', { xPct: 26, yPct: 16, depthPct: 52, toeInDeg: 0, metalId: 'natural' });
-    addItemToRoom('Celestial_Round_Grille', { xPct: 74, yPct: 16, depthPct: 52, toeInDeg: 0, metalId: 'natural' });
+    addItemToRoom('Celestial_Round_Grille', { xPct: 30, yPct: 0, depthPct: 50, toeInDeg: 0, metalId: 'natural' });
+    addItemToRoom('Celestial_Round_Grille', { xPct: 70, yPct: 0, depthPct: 50, toeInDeg: 0, metalId: 'natural' });
   } else if (presetKey === 'stereoAudiophile') {
     setWidth(16);
     addItemToRoom('Beolab_18', { xPct: 27, yPct: 84.5, depthPct: 20, toeInDeg: -18, metalId: 'brass', coverId: 'smokedOak' });
@@ -1196,13 +1238,20 @@ function exportRoomImage() {
   Promise.all(sortedItems.map(item => new Promise(res => {
     const prod = BO_CATALOG.find(p => p.id === item.productId), img = new Image();
     img.onload = () => res({ item, prod, img }); img.onerror = () => res(null);
-    img.src = isFloorPlan ? generateTopDownAsset(prod, item.metalId, item.coverId) : generateProductAsset(prod, item.metalId, item.coverId);
+    img.src = isFloorPlan ? generateTopDownAsset(prod, item.metalId, item.coverId) : isCeiling(prod) ? generateCeilingEdgeAsset(prod, item.metalId) : generateProductAsset(prod, item.metalId, item.coverId);
   }))).then(list => {
     list.filter(Boolean).forEach(({ item, prod, img }) => {
       const usableRatio = isFloorPlan ? 0.86 : 1.0;
       const drawW = (prod.widthIn / wallInches) * 1920 * usableRatio * item.scale;
       const drawH = drawW * (img.naturalHeight / img.naturalWidth);
-      const cx = (item.xPct / 100) * 1920, cy = ((isFloorPlan ? item.depthPct : item.yPct) / 100) * 1080;
+      const cx = (item.xPct / 100) * 1920, cy = isCeiling(prod) && !isFloorPlan ? 0 : ((isFloorPlan ? item.depthPct : item.yPct) / 100) * 1080;
+      if (roomState.showGuides && isCeiling(prod)) {
+        const rr = (ceilCoverIn() / wallInches) * 1920 * usableRatio / 2;
+        ctx.save();
+        if (isFloorPlan) { const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr); rg.addColorStop(0, 'rgba(197,164,109,0.26)'); rg.addColorStop(0.85, 'rgba(197,164,109,0.05)'); rg.addColorStop(1, 'rgba(197,164,109,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.fill(); }
+        else { const lg = ctx.createLinearGradient(0, 0, 0, 1080 * 0.66); lg.addColorStop(0, 'rgba(197,164,109,0.22)'); lg.addColorStop(1, 'rgba(197,164,109,0.04)'); ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(cx - rr * 0.08, 0); ctx.lineTo(cx + rr * 0.08, 0); ctx.lineTo(cx + rr, 1080 * 0.66); ctx.lineTo(cx - rr, 1080 * 0.66); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+      }
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 12;
       ctx.translate(cx, cy);
@@ -1211,7 +1260,8 @@ function exportRoomImage() {
         ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
       } else {
         if (item.flipped) ctx.scale(-1, 1);
-        if (prod.mount === 'floor') ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+        if (isCeiling(prod)) ctx.drawImage(img, -drawW / 2, 0, drawW, drawH);
+        else if (prod.mount === 'floor') ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
         else ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
       }
       ctx.restore();
@@ -1248,6 +1298,7 @@ window.addEventListener('keydown', (e) => {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
   const item = selected(); if (!item) return;
   const fp = roomState.viewMode === 'floorplan', key = fp ? 'depthPct' : 'yPct';
+  if (!fp && isCeiling(BO_CATALOG.find(p => p.id === item.productId)) && /^Arrow(Up|Down)$/.test(e.key)) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); item.xPct = Math.max(2, item.xPct - 0.5); renderPlacedItems(); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); item.xPct = Math.min(98, item.xPct + 0.5); renderPlacedItems(); }

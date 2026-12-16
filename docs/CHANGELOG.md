@@ -653,3 +653,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.54.0 (Dec 15, 2026)
 - New Design Center tool: Room Placement Studio (tool-room.html). Place B&O speakers and TVs on a front elevation or floor plan to scale, change finishes, load product PNGs or a client wall photo, export a 1920x1080 PNG. Runs in the browser; nothing saved. Added to the Design Center tool list (seed v4), the offline cache and the sidebar.
+
+## v11.55.0 (Dec 15, 2026)
+- Room Placement Studio: Celestial round grilles are ceiling mounted. Front view shows them flush in the ceiling with a wide downward wash to ear level; floor plan shows an even coverage circle (about 11 ft across: 9 ft ceiling, 3.5 ft ear height, 90 degree spread) instead of a directional beam. No toe-in for ceiling speakers; export matches.
