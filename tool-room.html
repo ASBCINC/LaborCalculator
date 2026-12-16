@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0F1012">
+<meta name="robots" content="noindex">
+<title>Room Placement Studio | ASBC Tools</title>
+<link rel="icon" href="./tools-favicon.svg">
+<link rel="manifest" href="./manifest.json">
+<script src="./diag.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-auth-compat.js"></script>
+<script src="./roles.js"></script>
+<script src="./nav.js" defer></script>
+<script src="./update-check.js" defer></script>
+<script>window.ASBC_TOOLS = true;</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./tools.css">
+<!-- v11.54.0 Room Placement Studio (Design Center tool). Tailwind's reset is off so the ASBC sidebar keeps its look;
+     the small reset below applies only inside #studio. Runs entirely in the browser; nothing is saved. -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    corePlugins: { preflight: false },
+    theme: { extend: {
+      fontFamily: { sans: ['Inter', 'sans-serif'], serif: ['Cormorant Garamond', 'serif'] },
+      colors: { obsidian: '#0F1012', charcoal: '#17191D', slatepanel: '#1F2228', brass: '#C5A46D', brasslight: '#DFC598', warmgray: '#9CA3AF' }
+    } }
+  };
+</script>
+<style>
+  html, body { background: #0F1012 !important; }
+  #asbcNav { display: none; }
+  #studio { font-family: Inter, system-ui, sans-serif; color: #F3F4F6; background: #0F1012; min-height: 100vh; }
+  :where(#studio) *, :where(#studio) ::before, :where(#studio) ::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: currentColor; }
+  :where(#studio) h1, :where(#studio) p { margin: 0; }
+  :where(#studio) button { background: transparent; color: inherit; font: inherit; padding: 0; cursor: pointer; line-height: inherit; }
+  :where(#studio) select { font: inherit; }
+  :where(#studio) img, :where(#studio) canvas { display: block; }
+  :where(#studio) img { max-width: 100%; }
+  #studio .back { color: #C5A46D; text-decoration: none; font-size: 12px; font-weight: 600; }
+  #studio input[type="checkbox"], #studio input[type="range"] { background: transparent; min-height: 0; padding: 0; width: auto; }
+  #studio ::-webkit-scrollbar { width: 6px; height: 6px; }
+  #studio ::-webkit-scrollbar-track { background: #141518; }
+  #studio ::-webkit-scrollbar-thumb { background: #2E323B; border-radius: 9999px; }
+  #studio ::-webkit-scrollbar-thumb:hover { background: #C5A46D; }
+  .room-grid-overlay { background-size: 40px 40px; background-image: linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px); }
+  .placed-item { user-select: none; touch-action: none; transition: filter 0.15s ease; }
+  .placed-item.selected { outline: 1.5px solid #C5A46D; outline-offset: 4px; background: rgba(197,164,109,0.06); }
+  .placed-item:hover:not(.selected) { outline: 1px dashed rgba(255,255,255,0.35); outline-offset: 3px; }
+  #studio input[type="range"] { accent-color: #C5A46D; }
+</style>
+</head>
+<body>
+<nav id="asbcNav" data-page="design"></nav>
+<div id="studio" class="antialiased flex flex-col overflow-x-hidden">
+
+  <!-- TOP BAR -->
+  <header class="bg-charcoal border-b border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 z-30">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-full border border-brass/60 flex items-center justify-center bg-obsidian text-brass font-serif text-lg tracking-wider font-semibold">B&amp;O</div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-medium tracking-widest uppercase text-white">Room Placement Studio</h1>
+          <a class="back" href="./design.html">‹ Design Center</a>
+        </div>
+        <p class="text-xs text-warmgray">Place Bang &amp; Olufsen speakers and TVs on a wall or floor plan, try finishes, export a PNG for the client.</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-[11px] uppercase tracking-wider text-warmgray hidden lg:inline">Presets:</span>
+      <button onclick="applyPreset('flagship51')" class="px-3 py-1.5 rounded-lg bg-slatepanel hover:bg-brass/20 hover:text-brasslight border border-white/10 text-xs font-medium transition">Flagship 5.1 Theatre</button>
+      <button onclick="applyPreset('harmonySculpture')" class="px-3 py-1.5 rounded-lg bg-slatepanel hover:bg-brass/20 hover:text-brasslight border border-white/10 text-xs font-medium transition">Harmony Sculpture</button>
+      <button onclick="applyPreset('architecturalLiving')" class="px-3 py-1.5 rounded-lg bg-slatepanel hover:bg-brass/20 hover:text-brasslight border border-white/10 text-xs font-medium transition">Architectural Living</button>
+      <button onclick="applyPreset('stereoAudiophile')" class="px-3 py-1.5 rounded-lg bg-slatepanel hover:bg-brass/20 hover:text-brasslight border border-white/10 text-xs font-medium transition">2-Ch Audiophile</button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="hidden xl:flex items-center gap-1.5 bg-obsidian/70 border border-white/10 rounded-lg px-2.5 py-1">
+        <span class="text-[10px] uppercase tracking-wider text-warmgray mr-1">Room Finish:</span>
+        <button onclick="applyGlobalFinish('gold', 'lightOak')" title="Gold Tone & Light Oak" class="w-4 h-4 rounded-full border border-white/30 hover:scale-110 transition" style="background: linear-gradient(135deg, #D5BE8B 50%, #C6A273 50%);"></button>
+        <button onclick="applyGlobalFinish('natural', 'lightOak')" title="Natural Aluminium & Light Oak" class="w-4 h-4 rounded-full border border-white/30 hover:scale-110 transition" style="background: linear-gradient(135deg, #D7DCE0 50%, #C6A273 50%);"></button>
+        <button onclick="applyGlobalFinish('anthracite', 'smokedOak')" title="Black Anthracite & Smoked Oak" class="w-4 h-4 rounded-full border border-white/30 hover:scale-110 transition" style="background: linear-gradient(135deg, #2B2D30 50%, #5B4330 50%);"></button>
+        <button onclick="applyGlobalFinish('bronze', 'walnut')" title="Bronze Tone & Walnut" class="w-4 h-4 rounded-full border border-white/30 hover:scale-110 transition" style="background: linear-gradient(135deg, #987A61 50%, #4E3524 50%);"></button>
+        <button onclick="applyGlobalFinish('brass', 'parisBlue')" title="Brass Tone & Paris Blue" class="w-4 h-4 rounded-full border border-white/30 hover:scale-110 transition" style="background: linear-gradient(135deg, #C7A464 50%, #24456E 50%);"></button>
+      </div>
+
+      <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-slatepanel hover:bg-white/10 border border-white/15 text-xs font-medium flex items-center gap-1.5 transition" title="Load B&O product PNGs (matched by file name) to replace the drawn models">
+        <svg class="w-3.5 h-3.5 text-brass" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span>Load PNGs</span>
+        <input type="file" id="pngBatchInput" accept="image/png,image/webp" multiple class="hidden" />
+      </label>
+
+      <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-slatepanel hover:bg-white/10 border border-white/15 text-xs font-medium flex items-center gap-1.5 transition" title="Use a photo of the client's wall as the background">
+        <svg class="w-3.5 h-3.5 text-brass" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>Client Wall</span>
+        <input type="file" id="customBgInput" accept="image/*" class="hidden" />
+      </label>
+
+      <button onclick="exportRoomImage()" class="px-3.5 py-1.5 rounded-lg bg-brass hover:bg-brasslight text-obsidian font-semibold text-xs flex items-center gap-1.5 shadow-lg shadow-brass/10 transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span>Export PNG</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- CATALOG -->
+    <aside class="w-full lg:w-[370px] xl:w-[410px] shrink-0 bg-charcoal border-b lg:border-b-0 lg:border-r border-white/10 flex flex-col h-[340px] lg:h-[calc(100vh-61px)]">
+      <div class="p-3 border-b border-white/10 flex flex-wrap gap-1.5 shrink-0">
+        <button data-cat="all" class="cat-btn active px-2.5 py-1 rounded-md text-xs font-medium bg-brass text-obsidian">All Models</button>
+        <button data-cat="tv" class="cat-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slatepanel text-gray-300 hover:text-white">Beovision TVs</button>
+        <button data-cat="soundbar" class="cat-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slatepanel text-gray-300 hover:text-white">Soundbars</button>
+        <button data-cat="floor" class="cat-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slatepanel text-gray-300 hover:text-white">Beolab Floor</button>
+        <button data-cat="living" class="cat-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slatepanel text-gray-300 hover:text-white">Home &amp; Sub</button>
+        <button data-cat="architectural" class="cat-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slatepanel text-gray-300 hover:text-white">Architectural</button>
+      </div>
+      <div id="catalogGrid" class="p-3 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3 content-start flex-1 min-h-0"></div>
+      <div class="px-3 py-2 bg-obsidian/70 border-t border-white/10 text-[11px] text-warmgray flex items-center justify-between shrink-0">
+        <span>Click swatches to preview a finish; click a card to place it.</span>
+        <button onclick="clearRoom()" class="text-red-400 hover:text-red-300 underline ml-2">Clear</button>
+      </div>
+    </aside>
+
+    <!-- ROOM -->
+    <main class="flex-1 flex flex-col bg-obsidian relative overflow-hidden">
+      <div class="bg-charcoal/80 backdrop-blur border-b border-white/10 px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs z-20">
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center bg-obsidian border border-white/15 rounded-lg p-0.5 mr-1">
+            <button onclick="setViewMode('elevation')" id="view-elevation" class="px-2.5 py-1 rounded-md bg-brass text-obsidian font-semibold transition">Front Elevation</button>
+            <button onclick="setViewMode('floorplan')" id="view-floorplan" class="px-2.5 py-1 rounded-md text-gray-300 hover:text-white font-medium transition">Top-Down Floor Plan</button>
+          </div>
+          <span class="text-warmgray uppercase tracking-wider text-[10px]">Room Style:</span>
+          <button onclick="setRoomTheme('darkLuxury')" id="theme-darkLuxury" class="room-theme-btn px-2.5 py-1 rounded-md bg-brass/20 text-brasslight border border-brass/40 font-medium">Dark Media Wall</button>
+          <button onclick="setRoomTheme('warmTravertine')" id="theme-warmTravertine" class="room-theme-btn px-2.5 py-1 rounded-md bg-slatepanel text-gray-300 hover:text-white border border-white/10">Warm Travertine &amp; Oak</button>
+          <button onclick="setRoomTheme('nordicGallery')" id="theme-nordicGallery" class="room-theme-btn px-2.5 py-1 rounded-md bg-slatepanel text-gray-300 hover:text-white border border-white/10">Minimalist Gallery</button>
+        </div>
+        <div class="flex items-center gap-4 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="text-warmgray text-[11px]">Width:</span>
+            <input type="range" id="wallWidthSlider" min="12" max="24" step="1" value="18" class="w-20 cursor-pointer" />
+            <span id="wallWidthLabel" class="font-mono text-brass font-medium w-9">18 ft</span>
+          </div>
+          <div id="roomDepthControl" class="hidden items-center gap-2">
+            <span class="text-warmgray text-[11px]">Depth:</span>
+            <input type="range" id="roomDepthSlider" min="10" max="24" step="1" value="14" class="w-20 cursor-pointer" />
+            <span id="roomDepthLabel" class="font-mono text-brass font-medium w-9">14 ft</span>
+          </div>
+          <label class="flex items-center gap-1.5 cursor-pointer text-gray-300">
+            <input type="checkbox" id="toggleGuides" checked />
+            <span>Acoustic &amp; Grid</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex-1 flex items-center justify-center p-3 sm:p-5 overflow-hidden relative" id="stageOuter">
+        <div id="roomStage" class="relative w-full max-w-6xl aspect-[16/9] rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-charcoal select-none">
+          <canvas id="roomBackdropCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+          <div id="gridOverlay" class="absolute inset-0 room-grid-overlay pointer-events-none transition-opacity duration-200">
+            <div id="eyeLevelLine" class="absolute left-0 right-0 border-t border-dashed border-brass/35 flex justify-end pr-3 pointer-events-none" style="bottom: 34%;">
+              <span class="text-[10px] font-mono text-brass/80 bg-obsidian/75 px-1.5 py-0.5 rounded -mt-2.5">42" Seated Acoustic &amp; Eye Level</span>
+            </div>
+            <div class="absolute top-0 bottom-0 left-1/2 border-l border-dashed border-white/15 pointer-events-none"></div>
+          </div>
+          <div id="placedItemsLayer" class="absolute inset-0 overflow-hidden"></div>
+          <div id="toastBanner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 bg-obsidian/90 border border-brass/50 text-brasslight px-4 py-2 rounded-full text-xs shadow-xl z-40"></div>
+        </div>
+      </div>
+
+      <div class="bg-charcoal border-t border-white/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs z-20">
+        <div id="inspectorEmpty" class="text-warmgray flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-brass animate-pulse"></span>
+          <span>Click any speaker or TV in the room to change its finish, scale or position.</span>
+        </div>
+        <div id="inspectorControls" class="hidden flex-wrap items-center gap-3 w-full justify-between">
+          <div class="flex flex-wrap items-center gap-3">
+            <span id="inspName" class="font-semibold text-brasslight tracking-wide">Beolab 90</span>
+            <span id="inspDims" class="text-[11px] font-mono text-warmgray bg-obsidian px-2 py-0.5 rounded border border-white/10">21" W × 49" H</span>
+            <div id="inspMetalGroup" class="flex items-center gap-1.5 bg-obsidian/70 px-2.5 py-1 rounded-lg border border-white/10">
+              <span class="text-[10px] uppercase tracking-wider text-warmgray">Metal:</span>
+              <div id="inspMetalSwatches" class="flex items-center gap-1"></div>
+            </div>
+            <div id="inspCoverGroup" class="flex items-center gap-1.5 bg-obsidian/70 px-2.5 py-1 rounded-lg border border-white/10">
+              <span class="text-[10px] uppercase tracking-wider text-warmgray">Front:</span>
+              <div id="inspCoverSwatches" class="flex items-center gap-1"></div>
+            </div>
+            <div id="inspComboGroup" class="hidden sm:flex items-center gap-1.5">
+              <select id="inspComboSelect" onchange="applyCuratedCombo(this.value)" class="bg-slatepanel border border-white/15 rounded-lg px-2 py-1 text-[11px] text-gray-200 focus:outline-none focus:border-brass cursor-pointer"></select>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="inspRotateGroup" class="hidden items-center gap-1.5 bg-obsidian/60 px-2 py-1 rounded-lg border border-white/10">
+              <span class="text-warmgray text-[11px]">Toe-In:</span>
+              <input type="range" id="inspRotation" min="-180" max="180" step="5" value="0" class="w-16 cursor-pointer" />
+              <span id="inspRotationVal" class="font-mono text-[11px] w-8">0°</span>
+            </div>
+            <div class="flex items-center gap-1.5 bg-obsidian/60 px-2 py-1 rounded-lg border border-white/10">
+              <span class="text-warmgray text-[11px]">Scale:</span>
+              <input type="range" id="inspScale" min="0.6" max="1.6" step="0.02" value="1" class="w-16 cursor-pointer" />
+              <span id="inspScaleVal" class="font-mono text-[11px] w-8">100%</span>
+            </div>
+            <button onclick="centerSelectedHorizontally()" class="px-2 py-1 rounded bg-slatepanel hover:bg-white/10 border border-white/10 transition text-[11px]" title="Center horizontally on wall">Center</button>
+            <button onclick="mirrorSelected()" class="px-2 py-1 rounded bg-slatepanel hover:bg-white/10 border border-white/10 transition text-[11px]" title="Flip horizontally">Flip</button>
+            <button onclick="bringForward()" class="px-2 py-1 rounded bg-slatepanel hover:bg-white/10 border border-white/10 transition text-[11px]" title="Move layer forward">Layer +</button>
+            <button onclick="duplicateSelected()" class="px-2 py-1 rounded bg-slatepanel hover:bg-white/10 border border-white/10 transition text-[11px]" title="Create stereo pair partner">Duplicate</button>
+            <button onclick="deleteSelected()" class="px-2 py-1 rounded bg-red-950/80 hover:bg-red-800 text-red-200 border border-red-700/40 transition text-[11px]">Remove</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+firebase.initializeApp({ apiKey: "AIzaSyCSf560VkBf2esIH5rC-_Vcx349o7iIC-0", authDomain: "asbc-calculator.firebaseapp.com", projectId: "asbc-calculator" });
+
+/* 1. FINISHES */
+const METAL_FINISHES = {
+  natural:    { id: 'natural',    name: 'Natural Aluminium', hex: '#D7DCE0', light: '#F2F4F7', mid: '#C7CDD4', dark: '#7A8088', hueShift: 0,  satMult: 0.15, brightMult: 1.06 },
+  gold:       { id: 'gold',       name: 'Gold Tone',         hex: '#D5BE8B', light: '#EFE0BC', mid: '#C9AE74', dark: '#7E6536', hueShift: 36, satMult: 1.25, brightMult: 1.03 },
+  anthracite: { id: 'anthracite', name: 'Black Anthracite',  hex: '#2B2D30', light: '#4C5057', mid: '#26282C', dark: '#101113', hueShift: 0,  satMult: 0.1,  brightMult: 0.42 },
+  bronze:     { id: 'bronze',     name: 'Bronze Tone',       hex: '#987A61', light: '#C4A68C', mid: '#8D6F57', dark: '#4A3626', hueShift: 22, satMult: 1.15, brightMult: 0.78 },
+  brass:      { id: 'brass',      name: 'Brass Tone',        hex: '#C7A464', light: '#E8CD96', mid: '#B8924F', dark: '#694F21', hueShift: 40, satMult: 1.4,  brightMult: 0.96 },
+  copper:     { id: 'copper',     name: 'Copper Tone',       hex: '#B57256', light: '#DF9D81', mid: '#A66347', dark: '#592E1C', hueShift: 14, satMult: 1.45, brightMult: 0.85 }
+};
+
+const COVER_FINISHES = {
+  lightOak:  { id: 'lightOak',  name: 'Light Oak',  type: 'wood', hex: '#C6A273', tone1: '#D2B082', tone2: '#BA9362', gap: '#191613' },
+  smokedOak: { id: 'smokedOak', name: 'Smoked Oak', type: 'wood', hex: '#5B4330', tone1: '#6B503B', tone2: '#4A3525', gap: '#110E0C' },
+  darkOak:   { id: 'darkOak',   name: 'Dark Oak',   type: 'wood', hex: '#3E2B1E', tone1: '#4C3627', tone2: '#302016', gap: '#0D0B09' },
+  walnut:    { id: 'walnut',    name: 'Walnut',     type: 'wood', hex: '#6E4730', tone1: '#80553B', tone2: '#593723', gap: '#120E0B' },
+  anthraciteFabric: { id: 'anthraciteFabric', name: 'Anthracite Fabric', type: 'fabric', hex: '#222428', base: '#1E2024', weave: 'rgba(255,255,255,0.06)' },
+  warmGrey:    { id: 'warmGrey',    name: 'Warm Grey Kvadrat', type: 'fabric', hex: '#B5ADA1', base: '#B8B0A4', weave: 'rgba(55,48,40,0.12)' },
+  peachPink:   { id: 'peachPink',   name: 'Peach Pink',   type: 'fabric', hex: '#D99B8C', base: '#D99B8C', weave: 'rgba(90,45,35,0.12)' },
+  parisBlue:   { id: 'parisBlue',   name: 'Paris Blue',   type: 'fabric', hex: '#24456E', base: '#24456E', weave: 'rgba(255,255,255,0.09)' },
+  forestGreen: { id: 'forestGreen', name: 'Forest Green', type: 'fabric', hex: '#2D4A3E', base: '#2D4A3E', weave: 'rgba(255,255,255,0.08)' },
+  whiteCover:  { id: 'whiteCover',  name: 'White',        type: 'fabric', hex: '#ECEAE4', base: '#ECEAE4', weave: 'rgba(0,0,0,0.06)' }
+};
+
+/* 2. CATALOG (inches) */
+const BO_CATALOG = [
+  { id: 'Beovision_Harmony', name: 'Beovision Harmony 77"', shortName: 'Beovision Harmony', category: 'tv', widthIn: 68.0, heightIn: 52.0, depthIn: 14.5, mount: 'floor', renderType: 'harmony', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite', 'bronze', 'brass'], coverOptions: ['lightOak', 'smokedOak', 'walnut', 'warmGrey', 'anthraciteFabric'] },
+  { id: 'Beovision_Eclipse', name: 'Beovision Eclipse 65"', shortName: 'Beovision Eclipse', category: 'tv', widthIn: 57.5, heightIn: 48.0, depthIn: 14.0, mount: 'floor', renderType: 'eclipse', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite', 'bronze', 'brass'], coverOptions: ['lightOak', 'smokedOak', 'walnut', 'anthraciteFabric', 'parisBlue'] },
+  { id: 'Beovision_Contour', name: 'Beovision Contour 55"', shortName: 'Beovision Contour', category: 'tv', widthIn: 48.5, heightIn: 45.0, depthIn: 13.5, mount: 'floor', renderType: 'contour', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite', 'bronze'], coverOptions: ['lightOak', 'smokedOak', 'anthraciteFabric', 'warmGrey'] },
+  { id: 'Wall_OLED_77', name: '77" Flush Wall OLED', shortName: '77" Flush Wall TV', category: 'tv', widthIn: 67.8, heightIn: 38.8, depthIn: 2.5, mount: 'wall', renderType: 'wall_tv', defaultMetal: 'anthracite', defaultCover: null, metalOptions: ['anthracite', 'natural', 'gold', 'bronze'], coverOptions: [] },
+  { id: 'Beosound_Theatre_Gold_Tone', name: 'Beosound Theatre (Gold Tone)', shortName: 'Beosound Theatre Gold', category: 'soundbar', widthIn: 48.1, heightIn: 7.8, depthIn: 6.2, mount: 'wall', renderType: 'theatre', defaultMetal: 'gold', defaultCover: 'lightOak', metalOptions: ['gold', 'natural', 'anthracite', 'bronze', 'brass', 'copper'], coverOptions: ['lightOak', 'smokedOak', 'anthraciteFabric', 'warmGrey'] },
+  { id: 'Beosound_Theatre_Natural_Aluminium', name: 'Beosound Theatre (Silver)', shortName: 'Beosound Theatre Silver', category: 'soundbar', widthIn: 48.1, heightIn: 7.8, depthIn: 6.2, mount: 'wall', renderType: 'theatre', defaultMetal: 'natural', defaultCover: 'anthraciteFabric', metalOptions: ['natural', 'gold', 'anthracite', 'bronze', 'brass', 'copper'], coverOptions: ['anthraciteFabric', 'lightOak', 'smokedOak', 'warmGrey'] },
+  { id: 'Beosound_Theatre_Black_Anthracite', name: 'Beosound Theatre (Anthracite)', shortName: 'Beosound Theatre Black', category: 'soundbar', widthIn: 48.1, heightIn: 7.8, depthIn: 6.2, mount: 'wall', renderType: 'theatre', defaultMetal: 'anthracite', defaultCover: 'anthraciteFabric', metalOptions: ['anthracite', 'natural', 'gold', 'bronze', 'brass'], coverOptions: ['anthraciteFabric', 'smokedOak', 'lightOak', 'walnut'] },
+  { id: 'Beosound_Stage', name: 'Beosound Stage', shortName: 'Beosound Stage', category: 'soundbar', widthIn: 43.3, heightIn: 6.7, depthIn: 3.1, mount: 'wall', renderType: 'stage', defaultMetal: 'natural', defaultCover: 'anthraciteFabric', metalOptions: ['natural', 'bronze', 'gold', 'anthracite'], coverOptions: ['anthraciteFabric', 'smokedOak', 'warmGrey', 'parisBlue'] },
+  { id: 'Beolab_90', name: 'Beolab 90', shortName: 'Beolab 90', category: 'floor', widthIn: 21.1, heightIn: 49.3, depthIn: 29.4, mount: 'floor', renderType: 'beolab90', defaultMetal: 'natural', defaultCover: 'anthraciteFabric', metalOptions: ['natural', 'gold', 'anthracite', 'bronze', 'brass'], coverOptions: ['anthraciteFabric', 'warmGrey', 'parisBlue', 'whiteCover'] },
+  { id: 'Beolab_50', name: 'Beolab 50', shortName: 'Beolab 50', category: 'floor', widthIn: 17.9, heightIn: 40.8, depthIn: 15.2, mount: 'floor', renderType: 'beolab50', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite', 'bronze', 'brass'], coverOptions: ['lightOak', 'smokedOak', 'walnut', 'warmGrey', 'anthraciteFabric'] },
+  { id: 'Beolab_28', name: 'Beolab 28', shortName: 'Beolab 28', category: 'floor', widthIn: 10.0, heightIn: 53.9, depthIn: 10.0, mount: 'floor', renderType: 'beolab28', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite', 'bronze', 'brass'], coverOptions: ['lightOak', 'smokedOak', 'walnut', 'warmGrey', 'anthraciteFabric'] },
+  { id: 'Beolab_18', name: 'Beolab 18', shortName: 'Beolab 18', category: 'floor', widthIn: 7.9, heightIn: 52.1, depthIn: 7.9, mount: 'floor', renderType: 'beolab18', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite', 'bronze', 'brass'], coverOptions: ['lightOak', 'smokedOak', 'walnut', 'whiteCover', 'anthraciteFabric'] },
+  { id: 'Beosound_A9', name: 'Beosound A9 (5th Gen)', shortName: 'Beosound A9', category: 'living', widthIn: 27.6, heightIn: 35.7, depthIn: 16.2, mount: 'floor', renderType: 'a9', defaultMetal: 'gold', defaultCover: 'warmGrey', metalOptions: ['gold', 'natural', 'anthracite', 'bronze', 'brass'], coverOptions: ['warmGrey', 'anthraciteFabric', 'peachPink', 'parisBlue', 'forestGreen', 'whiteCover'] },
+  { id: 'Beosound_2', name: 'Beosound 2 (3rd Gen)', shortName: 'Beosound 2', category: 'living', widthIn: 7.9, heightIn: 17.0, depthIn: 7.9, mount: 'floor', renderType: 'beosound2', defaultMetal: 'anthracite', defaultCover: null, metalOptions: ['anthracite', 'natural', 'gold', 'bronze', 'brass', 'copper'], coverOptions: [] },
+  { id: 'Beosound_Balance', name: 'Beosound Balance', shortName: 'Beosound Balance', category: 'living', widthIn: 7.9, heightIn: 15.0, depthIn: 7.9, mount: 'floor', renderType: 'balance', defaultMetal: 'gold', defaultCover: 'warmGrey', metalOptions: ['gold', 'natural', 'anthracite', 'bronze', 'brass'], coverOptions: ['warmGrey', 'anthraciteFabric', 'whiteCover', 'forestGreen'] },
+  { id: 'Beolab_19', name: 'Beolab 19 Subwoofer', shortName: 'Beolab 19 Sub', category: 'living', widthIn: 14.4, heightIn: 13.5, depthIn: 13.8, mount: 'floor', renderType: 'beolab19', defaultMetal: 'natural', defaultCover: null, metalOptions: ['natural', 'anthracite', 'gold', 'bronze', 'brass', 'copper'], coverOptions: [] },
+  { id: 'Beosound_Edge', name: 'Beosound Edge', shortName: 'Beosound Edge', category: 'living', widthIn: 19.8, heightIn: 19.8, depthIn: 5.1, mount: 'floor', renderType: 'edge', defaultMetal: 'natural', defaultCover: 'anthraciteFabric', metalOptions: ['natural', 'anthracite', 'gold', 'brass', 'bronze'], coverOptions: ['anthraciteFabric', 'warmGrey', 'parisBlue'] },
+  { id: 'Beosound_Level', name: 'Beosound Level', shortName: 'Beosound Level', category: 'living', widthIn: 13.7, heightIn: 9.1, depthIn: 2.2, mount: 'wall', renderType: 'level', defaultMetal: 'natural', defaultCover: 'anthraciteFabric', metalOptions: ['natural', 'gold', 'anthracite', 'bronze'], coverOptions: ['anthraciteFabric', 'lightOak', 'warmGrey', 'forestGreen'] },
+  { id: 'Celestial_Round_Grille', name: 'Celestial Architectural Grille', shortName: 'Celestial Round', category: 'architectural', widthIn: 11.5, heightIn: 11.5, depthIn: 11.5, mount: 'wall', renderType: 'arch_round', defaultMetal: 'natural', defaultCover: null, metalOptions: ['natural', 'anthracite', 'gold', 'bronze', 'brass'], coverOptions: [] },
+  { id: 'Palatial_Rect_Grille', name: 'Palatial Architectural Grille', shortName: 'Palatial Rect', category: 'architectural', widthIn: 17.5, heightIn: 9.0, depthIn: 9.0, mount: 'wall', renderType: 'arch_rect', defaultMetal: 'natural', defaultCover: null, metalOptions: ['natural', 'anthracite', 'gold', 'bronze', 'brass'], coverOptions: [] }
+];
+
+/* 3. STATE */
+let roomState = { viewMode: 'elevation', theme: 'darkLuxury', wallWidthFt: 18, roomDepthFt: 14, customBgImg: null, showGuides: true, items: [], selectedUid: null, uploadedPngs: {} };
+const catalogSelectedFinishes = {};
+BO_CATALOG.forEach(p => { catalogSelectedFinishes[p.id] = { metal: p.defaultMetal, cover: p.defaultCover }; });
+const assetCache = {};
+
+function getFinishLabel(metalId, coverId) {
+  const mName = metalId && METAL_FINISHES[metalId] ? METAL_FINISHES[metalId].name : '';
+  const cName = coverId && COVER_FINISHES[coverId] ? COVER_FINISHES[coverId].name : '';
+  if (mName && cName) return `${mName} / ${cName}`;
+  return mName || cName || 'Signature Finish';
+}
+
+/* 4. PRODUCT RENDERER (front view) */
+function generateProductAsset(product, metalId, coverId) {
+  const mId = metalId || product.defaultMetal || 'natural';
+  const cId = coverId !== undefined ? coverId : product.defaultCover;
+  const cacheKey = `${product.id}__${mId}__${cId || 'none'}__${roomState.uploadedPngs[product.id] ? 'custom' : 'photo'}`;
+  if (assetCache[cacheKey]) return assetCache[cacheKey];
+
+  if (roomState.uploadedPngs[product.id]) {
+    const tintedUrl = createTintedPngAsset(product, mId, cId);
+    if (tintedUrl) { assetCache[cacheKey] = tintedUrl; return tintedUrl; }
+    return roomState.uploadedPngs[product.id].dataUrl;
+  }
+
+  const metal = METAL_FINISHES[mId] || METAL_FINISHES.natural;
+  const cover = cId ? (COVER_FINISHES[cId] || COVER_FINISHES.lightOak) : null;
+  const aspect = product.widthIn / product.heightIn;
+  const baseH = 560;
+  const baseW = Math.max(160, Math.round(baseH * aspect));
+  const canvas = document.createElement('canvas');
+  canvas.width = baseW; canvas.height = baseH;
+  const ctx = canvas.getContext('2d');
+
+  function drawMetalGradient(x, y, w, h, vertical = false) {
+    const g = vertical ? ctx.createLinearGradient(x, y, x, y + h) : ctx.createLinearGradient(x, y, x + w, y);
+    g.addColorStop(0.00, metal.dark); g.addColorStop(0.14, metal.mid); g.addColorStop(0.28, metal.light);
+    g.addColorStop(0.45, metal.mid); g.addColorStop(0.62, metal.light); g.addColorStop(0.84, metal.mid); g.addColorStop(1.00, metal.dark);
+    return g;
+  }
+
+  function drawScreenGlass(x, y, w, h) {
+    const sg = ctx.createLinearGradient(x, y, x + w, y + h);
+    sg.addColorStop(0, '#14171D'); sg.addColorStop(0.45, '#090A0D'); sg.addColorStop(1, '#050608');
+    ctx.fillStyle = sg; ctx.fillRect(x, y, w, h);
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    const sheen = ctx.createLinearGradient(x, y, x + w * 0.7, y + h * 0.7);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.07)'); sheen.addColorStop(0.45, 'rgba(255,255,255,0.015)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen; ctx.fillRect(x, y, w, h); ctx.restore();
+  }
+
+  function drawCoverSurface(x, y, w, h, verticalSlats = false, curved = false) {
+    if (!cover) { ctx.fillStyle = '#141619'; ctx.fillRect(x, y, w, h); return; }
+    if (cover.type === 'wood') {
+      ctx.fillStyle = cover.gap; ctx.fillRect(x, y, w, h);
+      if (verticalSlats) {
+        const slatCount = Math.max(14, Math.floor(w / 4.5)), step = w / slatCount;
+        for (let i = 0; i < slatCount; i++) {
+          const sx = x + i * step, norm = (i / slatCount) * 2 - 1, shade = curved ? Math.cos(norm * 0.75) : 1;
+          ctx.fillStyle = i % 2 === 0 ? cover.tone1 : cover.tone2;
+          ctx.fillRect(sx + 0.5, y, Math.max(1.5, step - 1.3), h);
+          ctx.fillStyle = `rgba(255,255,255,${0.12 * shade})`;
+          ctx.fillRect(sx + 0.5, y, 0.8, h);
+        }
+      } else {
+        const slatCount = Math.max(12, Math.floor(h / 4)), step = h / slatCount;
+        for (let i = 0; i < slatCount; i++) {
+          const sy = y + i * step;
+          ctx.fillStyle = i % 2 === 0 ? cover.tone1 : cover.tone2;
+          ctx.fillRect(x, sy + 0.5, w, Math.max(1.5, step - 1.3));
+          ctx.fillStyle = 'rgba(255,255,255,0.10)';
+          ctx.fillRect(x, sy + 0.5, w, 0.8);
+        }
+      }
+    } else {
+      ctx.fillStyle = cover.base; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = cover.weave;
+      for (let py = y; py < y + h; py += 3) ctx.fillRect(x, py, w, 1);
+      for (let px = x; px < x + w; px += 3) ctx.fillRect(px, y, 1, h);
+      const cyl = ctx.createLinearGradient(x, y, x + w, y);
+      cyl.addColorStop(0, 'rgba(0,0,0,0.28)'); cyl.addColorStop(0.25, 'rgba(255,255,255,0.06)'); cyl.addColorStop(0.5, 'rgba(255,255,255,0.10)');
+      cyl.addColorStop(0.75, 'rgba(0,0,0,0.05)'); cyl.addColorStop(1, 'rgba(0,0,0,0.32)');
+      ctx.fillStyle = cyl; ctx.fillRect(x, y, w, h);
+    }
+  }
+
+  function drawDriverCone(cx, cy, r) {
+    const outer = ctx.createRadialGradient(cx, cy, r * 0.65, cx, cy, r);
+    outer.addColorStop(0, '#111215'); outer.addColorStop(0.7, '#2A2D33'); outer.addColorStop(1, '#090A0C');
+    ctx.fillStyle = outer; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    const cone = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.05, cx, cy, r * 0.72);
+    cone.addColorStop(0, '#444851'); cone.addColorStop(0.55, '#1D1F24'); cone.addColorStop(1, '#0E0F12');
+    ctx.fillStyle = cone; ctx.beginPath(); ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const type = product.renderType;
+
+  if (type === 'harmony') {
+    const tvH = baseH * 0.56, spkH = baseH * 0.34, standH = baseH * 0.10;
+    drawScreenGlass(baseW * 0.02, 2, baseW * 0.96, tvH);
+    ctx.strokeStyle = metal.mid; ctx.lineWidth = 2.5; ctx.strokeRect(baseW * 0.02, 2, baseW * 0.96, tvH);
+    const wingW = baseW * 0.472;
+    drawCoverSurface(baseW * 0.02, tvH + 5, wingW, spkH, false);
+    drawCoverSurface(baseW * 0.508, tvH + 5, wingW, spkH, false);
+    ctx.fillStyle = drawMetalGradient(baseW * 0.02, tvH + 5, 5, spkH, true);
+    ctx.fillRect(baseW * 0.02, tvH + 5, 5, spkH);
+    ctx.fillRect(baseW * 0.98 - 5, tvH + 5, 5, spkH);
+    ctx.fillStyle = '#181A1E';
+    ctx.fillRect(baseW * 0.36, tvH + spkH + 5, 8, standH * 0.65);
+    ctx.fillRect(baseW * 0.64 - 8, tvH + spkH + 5, 8, standH * 0.65);
+    ctx.fillRect(baseW * 0.36, tvH + spkH + standH * 0.55, baseW * 0.28, 6);
+    ctx.fillStyle = drawMetalGradient(baseW * 0.36, baseH - 12, baseW * 0.28, 10);
+    ctx.beginPath(); ctx.ellipse(baseW * 0.5, baseH - 7, baseW * 0.15, 6, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 'eclipse') {
+    const tvH = baseH * 0.60, barH = baseH * 0.30, standH = baseH * 0.10;
+    ctx.fillStyle = drawMetalGradient(baseW * 0.04, 2, baseW * 0.92, tvH + barH);
+    ctx.fillRect(baseW * 0.04, 2, baseW * 0.92, tvH + barH);
+    drawScreenGlass(baseW * 0.055, 7, baseW * 0.89, tvH - 6);
+    drawCoverSurface(baseW * 0.055, tvH + 4, baseW * 0.89, barH - 8, false);
+    ctx.fillStyle = drawMetalGradient(baseW * 0.35, tvH + barH + 2, baseW * 0.30, standH);
+    ctx.fillRect(baseW * 0.47, tvH + barH + 2, baseW * 0.06, standH * 0.65);
+    ctx.fillRect(baseW * 0.35, baseH - 10, baseW * 0.30, 8);
+  } else if (type === 'contour') {
+    const tvH = baseH * 0.61, barH = baseH * 0.17, standH = baseH * 0.22;
+    ctx.fillStyle = drawMetalGradient(baseW * 0.05, 2, baseW * 0.90, tvH + barH);
+    ctx.fillRect(baseW * 0.05, 2, baseW * 0.90, tvH + barH);
+    drawScreenGlass(baseW * 0.065, 6, baseW * 0.87, tvH - 4);
+    ctx.fillStyle = drawMetalGradient(baseW * 0.12, tvH + 4, baseW * 0.76, barH - 6);
+    ctx.beginPath(); ctx.roundRect(baseW * 0.12, tvH + 4, baseW * 0.76, barH - 6, 14); ctx.fill();
+    drawCoverSurface(baseW * 0.14, tvH + 6, baseW * 0.72, barH - 12, true);
+    ctx.fillStyle = drawMetalGradient(baseW * 0.38, tvH + barH + 2, baseW * 0.24, standH);
+    ctx.beginPath();
+    ctx.moveTo(baseW * 0.41, tvH + barH + 2); ctx.lineTo(baseW * 0.59, tvH + barH + 2);
+    ctx.lineTo(baseW * 0.56, baseH - 8); ctx.lineTo(baseW * 0.44, baseH - 8);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(baseW * 0.5, baseH - 6, baseW * 0.15, 5, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 'wall_tv') {
+    ctx.fillStyle = drawMetalGradient(0, 0, baseW, baseH); ctx.fillRect(0, 0, baseW, baseH);
+    drawScreenGlass(5, 5, baseW - 10, baseH - 10);
+  } else if (type === 'theatre') {
+    const bodyH = baseH * 0.74, bodyY = baseH * 0.14;
+    ctx.fillStyle = drawMetalGradient(baseW * 0.34, bodyY + bodyH - 2, baseW * 0.32, 12);
+    ctx.beginPath(); ctx.roundRect(baseW * 0.34, bodyY + bodyH - 2, baseW * 0.32, 11, 5); ctx.fill();
+    ctx.fillStyle = drawMetalGradient(4, bodyY, baseW - 8, bodyH);
+    ctx.beginPath(); ctx.roundRect(4, bodyY, baseW - 8, bodyH, 18); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(baseW * 0.11, bodyY); ctx.lineTo(baseW * 0.11, bodyY + bodyH);
+    ctx.moveTo(baseW * 0.89, bodyY); ctx.lineTo(baseW * 0.89, bodyY + bodyH);
+    ctx.stroke();
+    const slotX = baseW * 0.06, slotY = bodyY + bodyH * 0.26, slotW = baseW * 0.88, slotH = bodyH * 0.48;
+    ctx.fillStyle = '#111215';
+    ctx.beginPath(); ctx.roundRect(slotX, slotY, slotW, slotH, slotH * 0.5); ctx.fill();
+    if (cover && cover.type === 'wood') {
+      ctx.save(); ctx.beginPath();
+      ctx.roundRect(slotX + 3, slotY + 3, slotW - 6, slotH - 6, (slotH - 6) * 0.5); ctx.clip();
+      drawCoverSurface(slotX + 3, slotY + 3, slotW - 6, slotH - 6, true);
+      ctx.restore();
+    } else {
+      drawDriverCone(slotX + slotH * 0.55, slotY + slotH * 0.5, slotH * 0.38);
+      drawDriverCone(slotX + slotW - slotH * 0.55, slotY + slotH * 0.5, slotH * 0.38);
+      ctx.fillStyle = '#1B1D22';
+      ctx.beginPath();
+      ctx.ellipse(baseW * 0.31, slotY + slotH * 0.55, slotW * 0.08, slotH * 0.24, 0, 0, Math.PI * 2);
+      ctx.ellipse(baseW * 0.69, slotY + slotH * 0.55, slotW * 0.08, slotH * 0.24, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#1D1F24';
+    ctx.beginPath(); ctx.roundRect(baseW * 0.44, slotY + 2, baseW * 0.12, slotH - 4, 14); ctx.fill();
+    drawDriverCone(baseW * 0.50, slotY + slotH * 0.54, slotH * 0.24);
+    ctx.fillStyle = '#0D0E10';
+    ctx.beginPath(); ctx.arc(baseW * 0.50, slotY + 2, slotH * 0.34, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = drawMetalGradient(baseW * 0.465, slotY - slotH * 0.16, baseW * 0.07, slotH * 0.28);
+    ctx.beginPath(); ctx.ellipse(baseW * 0.50, slotY + 1, slotH * 0.28, slotH * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 'stage') {
+    const bodyH = baseH * 0.72, bodyY = baseH * 0.15;
+    ctx.fillStyle = drawMetalGradient(4, bodyY, baseW - 8, bodyH);
+    ctx.beginPath(); ctx.roundRect(4, bodyY, baseW - 8, bodyH, 14); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(10, bodyY + 5, baseW - 20, bodyH - 16, 10); ctx.clip();
+    drawCoverSurface(10, bodyY + 5, baseW - 20, bodyH - 16, true);
+    ctx.restore();
+  } else if (type === 'beolab90') {
+    ctx.fillStyle = '#181A1E';
+    ctx.beginPath();
+    ctx.moveTo(baseW * 0.18, baseH * 0.05); ctx.lineTo(baseW * 0.50, baseH * 0.03); ctx.lineTo(baseW * 0.82, baseH * 0.05);
+    ctx.lineTo(baseW * 0.94, baseH * 0.92); ctx.lineTo(baseW * 0.50, baseH * 0.96); ctx.lineTo(baseW * 0.06, baseH * 0.92);
+    ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.beginPath();
+    ctx.moveTo(baseW * 0.16, baseH * 0.25); ctx.lineTo(baseW * 0.84, baseH * 0.25);
+    ctx.lineTo(baseW * 0.90, baseH * 0.76); ctx.lineTo(baseW * 0.10, baseH * 0.76);
+    ctx.closePath(); ctx.clip();
+    drawCoverSurface(baseW * 0.08, baseH * 0.24, baseW * 0.84, baseH * 0.54, false);
+    ctx.restore();
+    ctx.strokeStyle = metal.light; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(baseW * 0.16, baseH * 0.26); ctx.lineTo(baseW * 0.50, baseH * 0.49); ctx.lineTo(baseW * 0.84, baseH * 0.26);
+    ctx.moveTo(baseW * 0.10, baseH * 0.75); ctx.lineTo(baseW * 0.50, baseH * 0.51); ctx.lineTo(baseW * 0.90, baseH * 0.75);
+    ctx.stroke();
+    ctx.fillStyle = drawMetalGradient(baseW * 0.06, baseH * 0.74, baseW * 0.88, baseH * 0.22);
+    ctx.beginPath();
+    ctx.moveTo(baseW * 0.10, baseH * 0.75); ctx.lineTo(baseW * 0.50, baseH * 0.95); ctx.lineTo(baseW * 0.90, baseH * 0.75);
+    ctx.lineTo(baseW * 0.94, baseH * 0.92); ctx.lineTo(baseW * 0.50, baseH * 0.96); ctx.lineTo(baseW * 0.06, baseH * 0.92);
+    ctx.closePath(); ctx.fill();
+  } else if (type === 'beolab50') {
+    ctx.fillStyle = drawMetalGradient(baseW * 0.14, baseH * 0.10, baseW * 0.72, baseH * 0.84);
+    ctx.beginPath(); ctx.roundRect(baseW * 0.14, baseH * 0.10, baseW * 0.72, baseH * 0.84, 38); ctx.fill();
+    ctx.fillStyle = '#121316';
+    ctx.beginPath(); ctx.roundRect(baseW * 0.25, baseH * 0.12, baseW * 0.50, baseH * 0.76, 26); ctx.fill();
+    drawDriverCone(baseW * 0.50, baseH * 0.25, baseW * 0.16);
+    drawDriverCone(baseW * 0.50, baseH * 0.48, baseW * 0.16);
+    drawDriverCone(baseW * 0.50, baseH * 0.71, baseW * 0.16);
+    ctx.save(); ctx.beginPath(); ctx.roundRect(baseW * 0.16, baseH * 0.14, baseW * 0.11, baseH * 0.74, 12); ctx.clip();
+    drawCoverSurface(baseW * 0.16, baseH * 0.14, baseW * 0.11, baseH * 0.74, true, true);
+    ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(baseW * 0.73, baseH * 0.14, baseW * 0.11, baseH * 0.74, 12); ctx.clip();
+    drawCoverSurface(baseW * 0.73, baseH * 0.14, baseW * 0.11, baseH * 0.74, true, true);
+    ctx.restore();
+    ctx.fillStyle = drawMetalGradient(baseW * 0.34, baseH * 0.03, baseW * 0.32, baseH * 0.07);
+    ctx.beginPath(); ctx.roundRect(baseW * 0.34, baseH * 0.03, baseW * 0.32, baseH * 0.06, 6); ctx.fill();
+  } else if (type === 'beolab28') {
+    ctx.fillStyle = drawMetalGradient(baseW * 0.12, baseH * 0.10, baseW * 0.76, baseH * 0.80);
+    ctx.beginPath(); ctx.roundRect(baseW * 0.12, baseH * 0.10, baseW * 0.76, baseH * 0.80, 32); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(baseW * 0.19, baseH * 0.12, baseW * 0.62, baseH * 0.72, 22); ctx.clip();
+    drawCoverSurface(baseW * 0.19, baseH * 0.12, baseW * 0.62, baseH * 0.72, true, true);
+    ctx.restore();
+    ctx.fillStyle = drawMetalGradient(baseW * 0.14, baseH * 0.91, baseW * 0.72, baseH * 0.06);
+    ctx.beginPath(); ctx.ellipse(baseW * 0.5, baseH * 0.94, baseW * 0.38, baseH * 0.04, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 'beolab18') {
+    ctx.save(); ctx.beginPath(); ctx.roundRect(baseW * 0.22, baseH * 0.05, baseW * 0.56, baseH * 0.65, 8); ctx.clip();
+    drawCoverSurface(baseW * 0.22, baseH * 0.05, baseW * 0.56, baseH * 0.65, true, true);
+    ctx.restore();
+    ctx.fillStyle = drawMetalGradient(baseW * 0.32, baseH * 0.01, baseW * 0.36, baseH * 0.04);
+    ctx.fillRect(baseW * 0.32, baseH * 0.01, baseW * 0.36, baseH * 0.035);
+    ctx.fillStyle = drawMetalGradient(baseW * 0.32, baseH * 0.70, baseW * 0.36, baseH * 0.22);
+    ctx.beginPath();
+    ctx.moveTo(baseW * 0.32, baseH * 0.70); ctx.lineTo(baseW * 0.68, baseH * 0.70);
+    ctx.lineTo(baseW * 0.58, baseH * 0.91); ctx.lineTo(baseW * 0.42, baseH * 0.91);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = drawMetalGradient(baseW * 0.08, baseH * 0.91, baseW * 0.84, baseH * 0.08);
+    ctx.beginPath(); ctx.ellipse(baseW * 0.5, baseH * 0.95, baseW * 0.44, baseH * 0.04, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 'a9') {
+    const cx = baseW * 0.5, cy = baseH * 0.39, r = Math.min(baseW * 0.45, baseH * 0.36);
+    ctx.strokeStyle = '#C9A878'; ctx.lineWidth = Math.max(6, baseW * 0.032); ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.45, cy + r * 0.78); ctx.lineTo(baseW * 0.16, baseH - 6);
+    ctx.moveTo(cx + r * 0.45, cy + r * 0.78); ctx.lineTo(baseW * 0.84, baseH - 6);
+    ctx.moveTo(cx - r * 0.12, cy + r * 0.85); ctx.lineTo(baseW * 0.38, baseH - 18);
+    ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+    drawCoverSurface(cx - r, cy - r, r * 2, r * 2, false);
+    const dome = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
+    dome.addColorStop(0, 'rgba(255,255,255,0.14)'); dome.addColorStop(0.7, 'rgba(0,0,0,0)'); dome.addColorStop(1, 'rgba(0,0,0,0.28)');
+    ctx.fillStyle = dome; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+    ctx.strokeStyle = metal.light; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  } else if (type === 'beosound2') {
+    ctx.fillStyle = drawMetalGradient(baseW * 0.14, baseH * 0.16, baseW * 0.72, baseH * 0.80);
+    ctx.beginPath();
+    ctx.moveTo(baseW * 0.30, baseH * 0.16); ctx.lineTo(baseW * 0.70, baseH * 0.16);
+    ctx.lineTo(baseW * 0.86, baseH * 0.94); ctx.lineTo(baseW * 0.14, baseH * 0.94);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#111215';
+    for (let i = 0; i < 18; i++) { const sx = baseW * 0.31 + i * ((baseW * 0.38) / 18); ctx.fillRect(sx, baseH * 0.17, 2.5, baseH * 0.27); }
+    ctx.fillStyle = drawMetalGradient(baseW * 0.30, baseH * 0.03, baseW * 0.40, baseH * 0.08);
+    ctx.beginPath(); ctx.roundRect(baseW * 0.31, baseH * 0.03, baseW * 0.38, baseH * 0.08, 4); ctx.fill();
+  } else if (type === 'balance') {
+    ctx.save(); ctx.beginPath(); ctx.roundRect(baseW * 0.18, baseH * 0.04, baseW * 0.64, baseH * 0.58, 28); ctx.clip();
+    drawCoverSurface(baseW * 0.18, baseH * 0.04, baseW * 0.64, baseH * 0.58, false);
+    ctx.restore();
+    ctx.fillStyle = drawMetalGradient(baseW * 0.20, baseH * 0.55, baseW * 0.60, baseH * 0.10);
+    ctx.fillRect(baseW * 0.20, baseH * 0.55, baseW * 0.60, baseH * 0.09);
+    const oakGrad = ctx.createLinearGradient(baseW * 0.18, 0, baseW * 0.82, 0);
+    oakGrad.addColorStop(0, '#9E7B52'); oakGrad.addColorStop(0.35, '#D2B184'); oakGrad.addColorStop(0.75, '#B89364'); oakGrad.addColorStop(1, '#8C6A43');
+    ctx.fillStyle = oakGrad;
+    ctx.beginPath(); ctx.roundRect(baseW * 0.18, baseH * 0.64, baseW * 0.64, baseH * 0.32, 10); ctx.fill();
+  } else if (type === 'beolab19') {
+    const cx = baseW * 0.5, cy = baseH * 0.5, r = Math.min(baseW, baseH) * 0.44;
+    ctx.fillStyle = drawMetalGradient(cx - r, cy - r, r * 2, r * 2);
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i - Math.PI / 6, px = cx + r * Math.cos(a), py = cy + r * Math.sin(a);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3; ctx.setLineDash([2, 4]);
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    drawDriverCone(cx, cy, r * 0.62);
+  } else if (type === 'edge') {
+    const cx = baseW * 0.5, cy = baseH * 0.5, r = Math.min(baseW, baseH) * 0.46;
+    ctx.fillStyle = drawMetalGradient(cx - r, cy - r, r * 2, r * 2);
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r * 0.87, 0, Math.PI * 2); ctx.clip();
+    drawCoverSurface(cx - r, cy - r, r * 2, r * 2, false);
+    ctx.restore();
+  } else if (type === 'level') {
+    ctx.fillStyle = drawMetalGradient(8, 12, baseW - 16, baseH - 24);
+    ctx.beginPath(); ctx.roundRect(8, 12, baseW - 16, baseH - 24, 16); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(16, 20, baseW - 32, baseH - 40, 10); ctx.clip();
+    drawCoverSurface(16, 20, baseW - 32, baseH - 40, true);
+    ctx.restore();
+  } else if (type === 'arch_round') {
+    const cx = baseW * 0.5, cy = baseH * 0.5, r = Math.min(baseW, baseH) * 0.46;
+    ctx.fillStyle = drawMetalGradient(cx - r, cy - r, r * 2, r * 2);
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#181A1E'; ctx.lineWidth = 2.2;
+    for (let y = cy - r * 0.85; y < cy + r * 0.72; y += 6) {
+      const halfW = Math.sqrt(Math.max(0, (r * 0.92) ** 2 - (y - cy) ** 2));
+      ctx.beginPath(); ctx.moveTo(cx - halfW, y); ctx.lineTo(cx + halfW, y); ctx.stroke();
+    }
+  } else if (type === 'arch_rect') {
+    ctx.fillStyle = drawMetalGradient(8, 8, baseW - 16, baseH - 16);
+    ctx.fillRect(8, 8, baseW - 16, baseH - 16);
+    ctx.strokeStyle = '#181A1E'; ctx.lineWidth = 2.5;
+    for (let y = 18; y < baseH - 28; y += 6) { ctx.beginPath(); ctx.moveTo(16, y); ctx.lineTo(baseW - 16, y); ctx.stroke(); }
+  }
+
+  const url = canvas.toDataURL('image/png');
+  assetCache[cacheKey] = url;
+  return url;
+}
+
+/* Color-grade loaded PNGs when the finish changes */
+function createTintedPngAsset(product, metalId, coverId) {
+  const entry = roomState.uploadedPngs[product.id];
+  if (!entry || !entry.imgEl) return null;
+  const metal = METAL_FINISHES[metalId] || METAL_FINISHES.natural;
+  const cover = coverId ? COVER_FINISHES[coverId] : null;
+  const c = document.createElement('canvas');
+  c.width = entry.imgEl.naturalWidth || 600;
+  c.height = entry.imgEl.naturalHeight || 600;
+  const ctx = c.getContext('2d');
+  if (metalId === product.defaultMetal && (!coverId || coverId === product.defaultCover)) {
+    ctx.drawImage(entry.imgEl, 0, 0);
+    return c.toDataURL('image/png');
+  }
+  ctx.save();
+  ctx.filter = `hue-rotate(${metal.hueShift}deg) saturate(${metal.satMult}) brightness(${metal.brightMult})`;
+  ctx.drawImage(entry.imgEl, 0, 0);
+  ctx.restore();
+  if (cover && cover.id !== product.defaultCover) {
+    ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = 0.18;
+    ctx.fillStyle = cover.hex; ctx.fillRect(0, 0, c.width, c.height); ctx.restore();
+  }
+  return c.toDataURL('image/png');
+}
+
+/* 4B. TOP-DOWN FOOTPRINTS (floor plan) */
+function generateTopDownAsset(product, metalId, coverId) {
+  const mId = metalId || product.defaultMetal || 'natural';
+  const cId = coverId !== undefined ? coverId : product.defaultCover;
+  const cacheKey = `TOPDOWN__${product.id}__${mId}__${cId || 'none'}`;
+  if (assetCache[cacheKey]) return assetCache[cacheKey];
+  const metal = METAL_FINISHES[mId] || METAL_FINISHES.natural;
+  const cover = cId ? (COVER_FINISHES[cId] || COVER_FINISHES.lightOak) : null;
+  const wIn = product.widthIn, dIn = product.depthIn || Math.max(6, product.widthIn * 0.65), pxPerIn = 14;
+  const w = Math.max(90, Math.round(wIn * pxPerIn)), h = Math.max(60, Math.round(dIn * pxPerIn));
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, metal.light); g.addColorStop(0.5, metal.mid); g.addColorStop(1, metal.dark);
+  const type = product.renderType;
+  const isRound = ['beolab28', 'beolab18', 'beosound2', 'balance', 'beolab19', 'arch_round'].includes(type);
+
+  if (isRound) {
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.45;
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    if (cover) { ctx.fillStyle = cover.hex; ctx.beginPath(); ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = metal.light; ctx.beginPath(); ctx.arc(cx, cy, r * 0.34, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#C5A46D';
+    ctx.beginPath(); ctx.moveTo(cx - 6, cy + r * 0.85); ctx.lineTo(cx + 6, cy + r * 0.85); ctx.lineTo(cx, cy + r * 0.99); ctx.closePath(); ctx.fill();
+  } else if (type === 'beolab90') {
+    const cx = w / 2, cy = h / 2, rx = w * 0.45, ry = h * 0.45;
+    ctx.fillStyle = '#181A1E';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - ry); ctx.lineTo(cx + rx, cy - ry * 0.35); ctx.lineTo(cx + rx * 0.82, cy + ry);
+    ctx.lineTo(cx - rx * 0.82, cy + ry); ctx.lineTo(cx - rx, cy - ry * 0.35);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = metal.light; ctx.lineWidth = 4; ctx.stroke();
+    if (cover) { ctx.fillStyle = cover.hex; ctx.beginPath(); ctx.arc(cx, cy, Math.min(rx, ry) * 0.45, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#C5A46D'; ctx.fillRect(cx - 10, cy + ry - 5, 20, 5);
+  } else {
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.roundRect(4, 4, w - 8, h - 8, Math.min(12, h * 0.25)); ctx.fill();
+    if (cover) { ctx.fillStyle = cover.hex; ctx.fillRect(8, h - 14, w - 16, 8); }
+    ctx.fillStyle = '#C5A46D'; ctx.fillRect(w * 0.42, h - 6, w * 0.16, 4);
+  }
+  const url = canvas.toDataURL('image/png');
+  assetCache[cacheKey] = url;
+  return url;
+}
+
+/* 5. ROOM BACKDROP */
+function renderRoomBackdrop() {
+  const canvas = document.getElementById('roomBackdropCanvas');
+  if (!canvas) return;
+  canvas.width = 1600; canvas.height = 900;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  if (roomState.viewMode === 'floorplan') { renderTopDownFloorPlanBackdrop(ctx, W, H); return; }
+  const floorY = H * 0.84;
+
+  if (roomState.customBgImg) {
+    const img = roomState.customBgImg, scale = Math.max(W / img.width, H / img.height);
+    const nw = img.width * scale, nh = img.height * scale;
+    ctx.drawImage(img, (W - nw) / 2, (H - nh) / 2, nw, nh);
+    return;
+  }
+
+  if (roomState.theme === 'darkLuxury') {
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+    wallGrad.addColorStop(0, '#181A1E'); wallGrad.addColorStop(0.5, '#22252B'); wallGrad.addColorStop(1, '#141519');
+    ctx.fillStyle = wallGrad; ctx.fillRect(0, 0, W, floorY);
+    ctx.fillStyle = '#151210'; ctx.fillRect(W * 0.16, 0, W * 0.68, floorY);
+    ctx.fillStyle = 'rgba(255,255,255,0.025)';
+    for (let x = W * 0.16; x < W * 0.84; x += 22) ctx.fillRect(x, 0, 10, floorY);
+    const glowL = ctx.createRadialGradient(W * 0.16, H * 0.4, 10, W * 0.16, H * 0.4, 280);
+    glowL.addColorStop(0, 'rgba(218, 178, 110, 0.24)'); glowL.addColorStop(1, 'rgba(218, 178, 110, 0)');
+    ctx.fillStyle = glowL; ctx.fillRect(0, 0, W * 0.4, floorY);
+    const glowR = ctx.createRadialGradient(W * 0.84, H * 0.4, 10, W * 0.84, H * 0.4, 280);
+    glowR.addColorStop(0, 'rgba(218, 178, 110, 0.24)'); glowR.addColorStop(1, 'rgba(218, 178, 110, 0)');
+    ctx.fillStyle = glowR; ctx.fillRect(W * 0.6, 0, W * 0.4, floorY);
+    ctx.fillStyle = '#0B0C0E'; ctx.fillRect(0, floorY - 12, W, 12);
+    const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+    floorGrad.addColorStop(0, '#2C221B'); floorGrad.addColorStop(1, '#17120E');
+    ctx.fillStyle = floorGrad; ctx.fillRect(0, floorY, W, H - floorY);
+  } else if (roomState.theme === 'warmTravertine') {
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+    wallGrad.addColorStop(0, '#DCD5C9'); wallGrad.addColorStop(1, '#C7BEB0');
+    ctx.fillStyle = wallGrad; ctx.fillRect(0, 0, W, floorY);
+    ctx.strokeStyle = 'rgba(130, 120, 105, 0.25)'; ctx.lineWidth = 2;
+    for (let r = 1; r <= 3; r++) { ctx.beginPath(); ctx.moveTo(0, (floorY / 4) * r); ctx.lineTo(W, (floorY / 4) * r); ctx.stroke(); }
+    for (let c = 1; c <= 4; c++) { ctx.beginPath(); ctx.moveTo((W / 5) * c, 0); ctx.lineTo((W / 5) * c, floorY); ctx.stroke(); }
+    ctx.fillStyle = '#B2A898'; ctx.fillRect(0, floorY - 14, W, 14);
+    const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+    floorGrad.addColorStop(0, '#B99872'); floorGrad.addColorStop(1, '#8C6D4B');
+    ctx.fillStyle = floorGrad; ctx.fillRect(0, floorY, W, H - floorY);
+  } else {
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+    wallGrad.addColorStop(0, '#EAECEF'); wallGrad.addColorStop(1, '#D5D9DF');
+    ctx.fillStyle = wallGrad; ctx.fillRect(0, 0, W, floorY);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, floorY - 14, W, 14);
+    const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+    floorGrad.addColorStop(0, '#9A9EA4'); floorGrad.addColorStop(1, '#757980');
+    ctx.fillStyle = floorGrad; ctx.fillRect(0, floorY, W, H - floorY);
+  }
+}
+
+function renderTopDownFloorPlanBackdrop(ctx, W, H) {
+  const palettes = {
+    darkLuxury: { outerBg: '#0B0C0E', floorFill: '#1A1715', plankLine: 'rgba(255,255,255,0.03)', wallStroke: '#484D57', rugFill: 'rgba(197, 164, 109, 0.08)', rugBorder: 'rgba(197, 164, 109, 0.28)', sofaFill: '#272A30', sofaStroke: '#525763', text: '#C5A46D' },
+    warmTravertine: { outerBg: '#161412', floorFill: '#C5AA87', plankLine: 'rgba(90,65,40,0.12)', wallStroke: '#575046', rugFill: 'rgba(245, 240, 232, 0.45)', rugBorder: 'rgba(140, 120, 95, 0.45)', sofaFill: '#EAE4DA', sofaStroke: '#9E9382', text: '#5A4632' },
+    nordicGallery: { outerBg: '#15171A', floorFill: '#D4D7DC', plankLine: 'rgba(0,0,0,0.06)', wallStroke: '#4B5058', rugFill: 'rgba(255, 255, 255, 0.55)', rugBorder: 'rgba(120, 125, 135, 0.4)', sofaFill: '#3B3F46', sofaStroke: '#1F2226', text: '#2B2F36' }
+  };
+  const pal = palettes[roomState.theme] || palettes.darkLuxury;
+  ctx.fillStyle = pal.outerBg; ctx.fillRect(0, 0, W, H);
+  const padX = 110, padY = 64, roomW = W - padX * 2, roomH = H - padY * 2;
+  ctx.fillStyle = pal.floorFill; ctx.fillRect(padX, padY, roomW, roomH);
+  ctx.strokeStyle = pal.plankLine; ctx.lineWidth = 1.5;
+  for (let x = padX; x < padX + roomW; x += 36) { ctx.beginPath(); ctx.moveTo(x, padY); ctx.lineTo(x, padY + roomH); ctx.stroke(); }
+  const rugW = roomW * 0.56, rugH = roomH * 0.48, rugX = (W - rugW) / 2, rugY = padY + roomH * 0.34;
+  ctx.fillStyle = pal.rugFill; ctx.strokeStyle = pal.rugBorder; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(rugX, rugY, rugW, rugH, 12); ctx.fill(); ctx.stroke();
+  const sofaW = roomW * 0.34, sofaH = 92, sofaX = (W - sofaW) / 2, sofaY = padY + roomH * 0.67;
+  ctx.fillStyle = pal.sofaFill; ctx.strokeStyle = pal.sofaStroke; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(sofaX, sofaY, sofaW, sofaH, 16); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.roundRect(sofaX + 14, sofaY + sofaH - 22, sofaW - 28, 16, 6);
+  ctx.roundRect(sofaX + 4, sofaY + 8, 16, sofaH - 16, 6);
+  ctx.roundRect(sofaX + sofaW - 20, sofaY + 8, 16, sofaH - 16, 6);
+  ctx.stroke();
+  const sweetX = W / 2, sweetY = sofaY + 36;
+  ctx.strokeStyle = 'rgba(197, 164, 109, 0.55)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(sweetX, sweetY, 16, 0, Math.PI * 2);
+  ctx.moveTo(sweetX - 24, sweetY); ctx.lineTo(sweetX + 24, sweetY);
+  ctx.moveTo(sweetX, sweetY - 24); ctx.lineTo(sweetX, sweetY + 24);
+  ctx.stroke();
+  ctx.strokeStyle = pal.wallStroke; ctx.lineWidth = 14; ctx.strokeRect(padX, padY, roomW, roomH);
+  ctx.strokeStyle = '#C5A46D'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(padX, padY); ctx.lineTo(padX + roomW, padY); ctx.stroke();
+  ctx.fillStyle = pal.text; ctx.font = '600 15px Inter, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(`PRIMARY MEDIA WALL  (${roomState.wallWidthFt} FT SPAN)`, W / 2, padY - 22);
+  ctx.fillText('PRIMARY LISTENING SWEET SPOT', sweetX, sofaY + sofaH + 26);
+  ctx.save(); ctx.translate(padX - 28, H / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText(`ROOM DEPTH (${roomState.roomDepthFt} FT)`, 0, 0);
+  ctx.restore(); ctx.textAlign = 'left';
+}
+
+/* 6. CATALOG CARDS */
+function renderCatalog(filterCat = 'all') {
+  const grid = document.getElementById('catalogGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const filtered = filterCat === 'all' ? BO_CATALOG : BO_CATALOG.filter(p => p.category === filterCat);
+  filtered.forEach(prod => {
+    const selFin = catalogSelectedFinishes[prod.id] || { metal: prod.defaultMetal, cover: prod.defaultCover };
+    const thumbUrl = generateProductAsset(prod, selFin.metal, selFin.cover);
+    const card = document.createElement('div');
+    card.className = 'group bg-slatepanel/80 hover:bg-slatepanel border border-white/10 hover:border-brass/60 rounded-xl p-2.5 flex flex-col justify-between min-h-[180px] transition shadow-sm cursor-pointer';
+    const topRow = document.createElement('div');
+    topRow.className = 'w-full flex items-center justify-between text-[10px] text-warmgray mb-1';
+    topRow.innerHTML = `<span>${prod.widthIn}" W × ${prod.heightIn}" H</span><span class="uppercase text-brass/90">${prod.mount}</span>`;
+    const imgWrap = document.createElement('div');
+    imgWrap.className = 'w-full h-24 flex items-center justify-center my-1 overflow-hidden';
+    const img = document.createElement('img');
+    img.src = thumbUrl; img.alt = prod.name;
+    img.className = 'max-h-full max-w-full object-contain group-hover:scale-105 transition duration-200 pointer-events-none';
+    imgWrap.appendChild(img);
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'w-full text-center mt-1';
+    titleWrap.innerHTML = `<div class="text-xs font-medium text-gray-100 group-hover:text-brasslight leading-tight truncate">${prod.shortName}</div><div class="text-[9px] text-warmgray truncate mt-0.5">${getFinishLabel(selFin.metal, selFin.cover)}</div>`;
+    const swatchBar = document.createElement('div');
+    swatchBar.className = 'flex items-center justify-center gap-1 mt-2 pt-1.5 border-t border-white/5 flex-wrap';
+    (prod.metalOptions || []).slice(0, 4).forEach(mId => {
+      const m = METAL_FINISHES[mId]; if (!m) return;
+      const dot = document.createElement('button');
+      dot.type = 'button'; dot.title = m.name;
+      dot.className = `w-3 h-3 rounded-full border border-white/30 transition ${selFin.metal === mId ? 'ring-1 ring-brass scale-110' : 'opacity-70 hover:opacity-100'}`;
+      dot.style.background = m.hex;
+      dot.addEventListener('click', (e) => setCatalogItemFinish(e, prod.id, mId, undefined));
+      swatchBar.appendChild(dot);
+    });
+    if (prod.coverOptions && prod.coverOptions.length > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'w-px h-2.5 bg-white/15 mx-0.5';
+      swatchBar.appendChild(sep);
+      prod.coverOptions.slice(0, 4).forEach(cId => {
+        const cov = COVER_FINISHES[cId]; if (!cov) return;
+        const dot = document.createElement('button');
+        dot.type = 'button'; dot.title = cov.name;
+        dot.className = `w-3 h-3 rounded-sm border border-white/30 transition ${selFin.cover === cId ? 'ring-1 ring-brass scale-110' : 'opacity-70 hover:opacity-100'}`;
+        dot.style.background = cov.hex;
+        dot.addEventListener('click', (e) => setCatalogItemFinish(e, prod.id, undefined, cId));
+        swatchBar.appendChild(dot);
+      });
+    }
+    card.appendChild(topRow); card.appendChild(imgWrap); card.appendChild(titleWrap); card.appendChild(swatchBar);
+    card.addEventListener('click', () => addItemToRoom(prod.id));
+    grid.appendChild(card);
+  });
+}
+
+function setCatalogItemFinish(e, productId, metalId, coverId) {
+  e.stopPropagation();
+  if (metalId !== undefined) catalogSelectedFinishes[productId].metal = metalId;
+  if (coverId !== undefined) catalogSelectedFinishes[productId].cover = coverId;
+  const activeBtn = document.querySelector('.cat-btn.active');
+  renderCatalog(activeBtn ? activeBtn.dataset.cat : 'all');
+}
+
+/* 7. PLACING & DRAGGING */
+let uidCounter = 1;
+
+function addItemToRoom(productId, customCoords = {}) {
+  const prod = BO_CATALOG.find(p => p.id === productId);
+  if (!prod) return;
+  const uid = 'item_' + (uidCounter++);
+  const defaultY = prod.mount === 'floor' ? 84.5 : 46.0;
+  const defaultDepthPct = prod.mount === 'wall' ? 11.5 : 17.5;
+  const defaultToeIn = customCoords.xPct !== undefined ? (customCoords.xPct < 42 ? -18 : (customCoords.xPct > 58 ? 18 : 0)) : 0;
+  const catFin = catalogSelectedFinishes[productId] || {};
+  roomState.items.push({
+    uid, productId: prod.id,
+    xPct: customCoords.xPct !== undefined ? customCoords.xPct : 50,
+    yPct: customCoords.yPct !== undefined ? customCoords.yPct : defaultY,
+    depthPct: customCoords.depthPct !== undefined ? customCoords.depthPct : defaultDepthPct,
+    toeInDeg: customCoords.toeInDeg !== undefined ? customCoords.toeInDeg : defaultToeIn,
+    scale: customCoords.scale !== undefined ? customCoords.scale : 1.0,
+    flipped: customCoords.flipped || false,
+    metalId: customCoords.metalId || catFin.metal || prod.defaultMetal,
+    coverId: customCoords.coverId !== undefined ? customCoords.coverId : (catFin.cover !== undefined ? catFin.cover : prod.defaultCover),
+    zIndex: roomState.items.length + 10
+  });
+  roomState.selectedUid = uid;
+  renderPlacedItems();
+  updateInspector();
+}
+
+function renderPlacedItems() {
+  const layer = document.getElementById('placedItemsLayer');
+  if (!layer) return;
+  layer.innerHTML = '';
+  const wallInches = roomState.wallWidthFt * 12;
+  const isFloorPlan = roomState.viewMode === 'floorplan';
+  roomState.items.forEach(item => {
+    const prod = BO_CATALOG.find(p => p.id === item.productId);
+    if (!prod) return;
+    const usableWidthRatio = isFloorPlan ? 0.86 : 1.0;
+    const widthPct = (prod.widthIn / wallInches) * 100 * usableWidthRatio * item.scale;
+    const imgUrl = isFloorPlan ? generateTopDownAsset(prod, item.metalId, item.coverId) : generateProductAsset(prod, item.metalId, item.coverId);
+    const el = document.createElement('div');
+    el.dataset.uid = item.uid;
+    el.className = 'placed-item absolute cursor-grab active:cursor-grabbing rounded-md' + (roomState.selectedUid === item.uid ? ' selected' : '');
+    el.style.width = `${widthPct}%`;
+    el.style.left = `${item.xPct}%`;
+    el.style.zIndex = item.zIndex;
+    if (isFloorPlan) {
+      el.style.top = `${item.depthPct}%`;
+      el.style.transform = `translate(-50%, -50%) rotate(${item.toeInDeg || 0}deg)`;
+      if (roomState.showGuides && prod.category !== 'tv') {
+        const cone = document.createElement('div');
+        cone.className = 'pointer-events-none absolute left-1/2 top-full -translate-x-1/2';
+        cone.style.width = '240%'; cone.style.height = '150px';
+        cone.style.background = 'linear-gradient(to bottom, rgba(197, 164, 109, 0.22), rgba(197, 164, 109, 0))';
+        cone.style.clipPath = 'polygon(42% 0%, 58% 0%, 100% 100%, 0% 100%)';
+        el.appendChild(cone);
+      }
+      const tag = document.createElement('div');
+      tag.className = 'pointer-events-none absolute left-1/2 -top-5 -translate-x-1/2 whitespace-nowrap text-[9px] font-mono px-1.5 py-0.5 rounded bg-obsidian/85 text-brasslight border border-white/10';
+      tag.textContent = prod.shortName;
+      el.appendChild(tag);
+    } else if (prod.mount === 'floor') {
+      el.style.top = `${item.yPct}%`;
+      el.style.transform = `translate(-50%, -100%) scaleX(${item.flipped ? -1 : 1})`;
+    } else {
+      el.style.top = `${item.yPct}%`;
+      el.style.transform = `translate(-50%, -50%) scaleX(${item.flipped ? -1 : 1})`;
+    }
+    const img = document.createElement('img');
+    img.src = imgUrl; img.alt = prod.name; img.draggable = false;
+    img.className = 'w-full h-auto block pointer-events-none drop-shadow-[0_12px_18px_rgba(0,0,0,0.65)]';
+    el.appendChild(img);
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      roomState.selectedUid = item.uid;
+      renderPlacedItems(); updateInspector();
+      const freshEl = layer.querySelector(`[data-uid="${item.uid}"]`);
+      if (freshEl) startDraggingItem(e, item, freshEl);
+    });
+    layer.appendChild(el);
+  });
+}
+
+function startDraggingItem(e, item, el) {
+  const rect = document.getElementById('roomStage').getBoundingClientRect();
+  const startX = e.clientX, startY = e.clientY;
+  const isFloorPlan = roomState.viewMode === 'floorplan';
+  const origXPct = item.xPct, origYPct = isFloorPlan ? item.depthPct : item.yPct;
+  function onMove(ev) {
+    const dxPct = ((ev.clientX - startX) / rect.width) * 100;
+    const dyPct = ((ev.clientY - startY) / rect.height) * 100;
+    if (isFloorPlan) {
+      item.xPct = Math.max(8, Math.min(92, origXPct + dxPct));
+      item.depthPct = Math.max(9, Math.min(91, origYPct + dyPct));
+      el.style.left = `${item.xPct}%`; el.style.top = `${item.depthPct}%`;
+    } else {
+      item.xPct = Math.max(2, Math.min(98, origXPct + dxPct));
+      item.yPct = Math.max(5, Math.min(98, origYPct + dyPct));
+      el.style.left = `${item.xPct}%`; el.style.top = `${item.yPct}%`;
+    }
+  }
+  function onUp() {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+  }
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+}
+
+document.getElementById('roomStage').addEventListener('pointerdown', () => {
+  if (roomState.selectedUid !== null) { roomState.selectedUid = null; renderPlacedItems(); updateInspector(); }
+});
+
+/* 8. INSPECTOR */
+const selected = () => roomState.items.find(i => i.uid === roomState.selectedUid);
+
+function updateInspector() {
+  const emptyEl = document.getElementById('inspectorEmpty');
+  const ctrlEl = document.getElementById('inspectorControls');
+  const item = selected();
+  if (!item) { emptyEl.classList.remove('hidden'); ctrlEl.classList.add('hidden'); ctrlEl.classList.remove('flex'); return; }
+  const prod = BO_CATALOG.find(p => p.id === item.productId);
+  emptyEl.classList.add('hidden'); ctrlEl.classList.remove('hidden'); ctrlEl.classList.add('flex');
+  document.getElementById('inspName').textContent = prod.name;
+  document.getElementById('inspDims').textContent = `${Math.round(prod.widthIn * item.scale)}" W × ${Math.round(prod.heightIn * item.scale)}" H`;
+  document.getElementById('inspScale').value = item.scale;
+  document.getElementById('inspScaleVal').textContent = `${Math.round(item.scale * 100)}%`;
+
+  const rotGroup = document.getElementById('inspRotateGroup');
+  if (roomState.viewMode === 'floorplan') {
+    rotGroup.classList.remove('hidden'); rotGroup.classList.add('flex');
+    document.getElementById('inspRotation').value = item.toeInDeg || 0;
+    document.getElementById('inspRotationVal').textContent = `${item.toeInDeg || 0}°`;
+  } else { rotGroup.classList.add('hidden'); rotGroup.classList.remove('flex'); }
+
+  const metalGroup = document.getElementById('inspMetalGroup'), metalSwatches = document.getElementById('inspMetalSwatches');
+  metalSwatches.innerHTML = '';
+  if (prod.metalOptions && prod.metalOptions.length > 0) {
+    metalGroup.classList.remove('hidden');
+    prod.metalOptions.forEach(mId => {
+      const m = METAL_FINISHES[mId];
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.title = m.name;
+      btn.className = `w-4 h-4 rounded-full border border-white/40 transition ${item.metalId === mId ? 'ring-2 ring-brass scale-110' : 'opacity-75 hover:opacity-100'}`;
+      btn.style.background = m.hex;
+      btn.onclick = () => { item.metalId = mId; renderPlacedItems(); updateInspector(); };
+      metalSwatches.appendChild(btn);
+    });
+  } else metalGroup.classList.add('hidden');
+
+  const coverGroup = document.getElementById('inspCoverGroup'), coverSwatches = document.getElementById('inspCoverSwatches');
+  coverSwatches.innerHTML = '';
+  if (prod.coverOptions && prod.coverOptions.length > 0) {
+    coverGroup.classList.remove('hidden');
+    prod.coverOptions.forEach(cId => {
+      const cov = COVER_FINISHES[cId];
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.title = cov.name;
+      btn.className = `w-4 h-4 rounded-sm border border-white/40 transition ${item.coverId === cId ? 'ring-2 ring-brass scale-110' : 'opacity-75 hover:opacity-100'}`;
+      btn.style.background = cov.hex;
+      btn.onclick = () => { item.coverId = cId; renderPlacedItems(); updateInspector(); };
+      coverSwatches.appendChild(btn);
+    });
+  } else coverGroup.classList.add('hidden');
+
+  const comboSelect = document.getElementById('inspComboSelect');
+  comboSelect.innerHTML = '<option value="">Curated Finish Pairings...</option>';
+  [
+    { label: 'Gold Tone / Light Oak', m: 'gold', c: 'lightOak' },
+    { label: 'Natural Aluminium / Light Oak', m: 'natural', c: 'lightOak' },
+    { label: 'Black Anthracite / Smoked Oak', m: 'anthracite', c: 'smokedOak' },
+    { label: 'Bronze Tone / Walnut', m: 'bronze', c: 'walnut' },
+    { label: 'Brass Tone / Paris Blue', m: 'brass', c: 'parisBlue' },
+    { label: 'Gold Tone / Warm Grey Kvadrat', m: 'gold', c: 'warmGrey' }
+  ].forEach(p => { const opt = document.createElement('option'); opt.value = `${p.m}|${p.c}`; opt.textContent = p.label; comboSelect.appendChild(opt); });
+}
+
+function applyCuratedCombo(val) {
+  if (!val) return;
+  const [mId, cId] = val.split('|');
+  const item = selected(); if (!item) return;
+  const prod = BO_CATALOG.find(p => p.id === item.productId);
+  if (prod.metalOptions && prod.metalOptions.includes(mId)) item.metalId = mId;
+  if (prod.coverOptions && prod.coverOptions.includes(cId)) item.coverId = cId;
+  renderPlacedItems(); updateInspector();
+}
+
+function applyGlobalFinish(metalId, coverId) {
+  BO_CATALOG.forEach(prod => {
+    if (prod.metalOptions && prod.metalOptions.includes(metalId)) catalogSelectedFinishes[prod.id].metal = metalId;
+    if (prod.coverOptions && prod.coverOptions.includes(coverId)) catalogSelectedFinishes[prod.id].cover = coverId;
+  });
+  roomState.items.forEach(item => {
+    const prod = BO_CATALOG.find(p => p.id === item.productId);
+    if (prod.metalOptions && prod.metalOptions.includes(metalId)) item.metalId = metalId;
+    if (prod.coverOptions && prod.coverOptions.includes(coverId)) item.coverId = coverId;
+  });
+  const activeBtn = document.querySelector('.cat-btn.active');
+  renderCatalog(activeBtn ? activeBtn.dataset.cat : 'all');
+  renderPlacedItems(); updateInspector();
+  showToast(`Applied ${METAL_FINISHES[metalId].name} & ${COVER_FINISHES[coverId].name} to the room`);
+}
+
+document.getElementById('inspScale').addEventListener('input', (e) => {
+  const item = selected(); if (!item) return;
+  item.scale = parseFloat(e.target.value); renderPlacedItems(); updateInspector();
+});
+document.getElementById('inspRotation').addEventListener('input', (e) => {
+  const item = selected(); if (!item) return;
+  item.toeInDeg = parseInt(e.target.value, 10); renderPlacedItems(); updateInspector();
+});
+
+function centerSelectedHorizontally() { const item = selected(); if (!item) return; item.xPct = 50; renderPlacedItems(); }
+function mirrorSelected() { const item = selected(); if (!item) return; item.flipped = !item.flipped; renderPlacedItems(); }
+function bringForward() { const item = selected(); if (!item) return; item.zIndex += 1; renderPlacedItems(); }
+function duplicateSelected() {
+  const item = selected(); if (!item) return;
+  const mirrorX = item.xPct < 45 || item.xPct > 55 ? (100 - item.xPct) : Math.min(92, item.xPct + 12);
+  addItemToRoom(item.productId, { xPct: mirrorX, yPct: item.yPct, depthPct: item.depthPct, toeInDeg: -(item.toeInDeg || 0), scale: item.scale, flipped: !item.flipped, metalId: item.metalId, coverId: item.coverId });
+}
+function deleteSelected() {
+  roomState.items = roomState.items.filter(i => i.uid !== roomState.selectedUid);
+  roomState.selectedUid = null; renderPlacedItems(); updateInspector();
+}
+function clearRoom() { roomState.items = []; roomState.selectedUid = null; renderPlacedItems(); updateInspector(); }
+
+/* 9. PRESETS */
+function setWidth(ft) {
+  roomState.wallWidthFt = ft;
+  document.getElementById('wallWidthSlider').value = ft;
+  document.getElementById('wallWidthLabel').textContent = ft + ' ft';
+  if (roomState.viewMode === 'floorplan') renderRoomBackdrop();
+}
+function applyPreset(presetKey) {
+  roomState.items = []; roomState.selectedUid = null;
+  if (presetKey === 'flagship51') {
+    setWidth(20);
+    addItemToRoom('Wall_OLED_77', { xPct: 50, yPct: 37, depthPct: 9.5, toeInDeg: 0, metalId: 'anthracite' });
+    addItemToRoom('Beosound_Theatre_Gold_Tone', { xPct: 50, yPct: 58.5, depthPct: 12.5, toeInDeg: 0, metalId: 'gold', coverId: 'lightOak' });
+    addItemToRoom('Beolab_90', { xPct: 24, yPct: 84.5, depthPct: 20, toeInDeg: -22, metalId: 'gold', coverId: 'anthraciteFabric' });
+    addItemToRoom('Beolab_90', { xPct: 76, yPct: 84.5, depthPct: 20, toeInDeg: 22, flipped: true, metalId: 'gold', coverId: 'anthraciteFabric' });
+    addItemToRoom('Beolab_19', { xPct: 37, yPct: 84.5, depthPct: 15, toeInDeg: 0, metalId: 'gold' });
+  } else if (presetKey === 'harmonySculpture') {
+    setWidth(18);
+    addItemToRoom('Beovision_Harmony', { xPct: 50, yPct: 84.5, depthPct: 14, toeInDeg: 0, metalId: 'natural', coverId: 'lightOak' });
+    addItemToRoom('Beolab_50', { xPct: 22, yPct: 84.5, depthPct: 19, toeInDeg: -20, metalId: 'natural', coverId: 'lightOak' });
+    addItemToRoom('Beolab_50', { xPct: 78, yPct: 84.5, depthPct: 19, toeInDeg: 20, flipped: true, metalId: 'natural', coverId: 'lightOak' });
+  } else if (presetKey === 'architecturalLiving') {
+    setWidth(16);
+    addItemToRoom('Beovision_Contour', { xPct: 50, yPct: 84.5, depthPct: 14, toeInDeg: 0, metalId: 'natural', coverId: 'lightOak' });
+    addItemToRoom('Beolab_28', { xPct: 26, yPct: 84.5, depthPct: 18, toeInDeg: -15, metalId: 'natural', coverId: 'lightOak' });
+    addItemToRoom('Beolab_28', { xPct: 74, yPct: 84.5, depthPct: 18, toeInDeg: 15, flipped: true, metalId: 'natural', coverId: 'lightOak' });
+    addItemToRoom('Celestial_Round_Grille', { xPct: 26, yPct: 16, depthPct: 52, toeInDeg: 0, metalId: 'natural' });
+    addItemToRoom('Celestial_Round_Grille', { xPct: 74, yPct: 16, depthPct: 52, toeInDeg: 0, metalId: 'natural' });
+  } else if (presetKey === 'stereoAudiophile') {
+    setWidth(16);
+    addItemToRoom('Beolab_18', { xPct: 27, yPct: 84.5, depthPct: 20, toeInDeg: -18, metalId: 'brass', coverId: 'smokedOak' });
+    addItemToRoom('Beolab_18', { xPct: 73, yPct: 84.5, depthPct: 20, toeInDeg: 18, flipped: true, metalId: 'brass', coverId: 'smokedOak' });
+    addItemToRoom('Beosound_A9', { xPct: 50, yPct: 84.5, depthPct: 16, toeInDeg: 0, metalId: 'gold', coverId: 'warmGrey' });
+    addItemToRoom('Beolab_19', { xPct: 37, yPct: 84.5, depthPct: 15, toeInDeg: 0, metalId: 'brass' });
+  }
+  roomState.selectedUid = null;
+  renderPlacedItems(); updateInspector();
+}
+
+/* 10. VIEW, THEME, SLIDERS, UPLOADS */
+function setViewMode(mode) {
+  roomState.viewMode = mode;
+  const elevBtn = document.getElementById('view-elevation'), floorBtn = document.getElementById('view-floorplan');
+  const depthCtrl = document.getElementById('roomDepthControl'), eyeLine = document.getElementById('eyeLevelLine');
+  const on = 'px-2.5 py-1 rounded-md bg-brass text-obsidian font-semibold transition', off = 'px-2.5 py-1 rounded-md text-gray-300 hover:text-white font-medium transition';
+  if (mode === 'floorplan') {
+    elevBtn.className = off; floorBtn.className = on;
+    depthCtrl.classList.remove('hidden'); depthCtrl.classList.add('flex');
+    if (eyeLine) eyeLine.classList.add('hidden');
+  } else {
+    floorBtn.className = off; elevBtn.className = on;
+    depthCtrl.classList.add('hidden'); depthCtrl.classList.remove('flex');
+    if (eyeLine) eyeLine.classList.remove('hidden');
+  }
+  renderRoomBackdrop(); renderPlacedItems(); updateInspector();
+}
+
+function setRoomTheme(themeKey) {
+  roomState.theme = themeKey; roomState.customBgImg = null;
+  document.querySelectorAll('.room-theme-btn').forEach(btn => { btn.className = 'room-theme-btn px-2.5 py-1 rounded-md bg-slatepanel text-gray-300 hover:text-white border border-white/10'; });
+  const activeBtn = document.getElementById('theme-' + themeKey);
+  if (activeBtn) activeBtn.className = 'room-theme-btn px-2.5 py-1 rounded-md bg-brass/20 text-brasslight border border-brass/40 font-medium';
+  renderRoomBackdrop();
+}
+
+document.getElementById('wallWidthSlider').addEventListener('input', (e) => { setWidth(parseInt(e.target.value, 10)); renderPlacedItems(); });
+document.getElementById('roomDepthSlider').addEventListener('input', (e) => {
+  roomState.roomDepthFt = parseInt(e.target.value, 10);
+  document.getElementById('roomDepthLabel').textContent = `${roomState.roomDepthFt} ft`;
+  if (roomState.viewMode === 'floorplan') renderRoomBackdrop();
+});
+document.getElementById('toggleGuides').addEventListener('change', (e) => {
+  roomState.showGuides = e.target.checked;
+  document.getElementById('gridOverlay').style.opacity = roomState.showGuides ? '1' : '0';
+  renderPlacedItems();
+});
+
+document.querySelectorAll('.cat-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.cat-btn').forEach(b => { b.className = 'cat-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slatepanel text-gray-300 hover:text-white'; });
+    btn.className = 'cat-btn active px-2.5 py-1 rounded-md text-xs font-medium bg-brass text-obsidian';
+    renderCatalog(btn.dataset.cat);
+  });
+});
+
+// Load B&O product PNGs, matched to catalog models by file name (e.g. Beolab_90.png)
+document.getElementById('pngBatchInput').addEventListener('change', (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  let matchedCount = 0;
+  files.forEach(file => {
+    const cleanName = file.name.replace(/\.[^/.]+$/, '').toLowerCase();
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target.result, imgEl = new Image();
+      imgEl.onload = () => {
+        const match = BO_CATALOG.find(p => {
+          const pid = p.id.toLowerCase();
+          return cleanName.includes(pid) || (cleanName.includes('edge') && pid === 'beosound_edge') ||
+            (cleanName.includes('shape_rect') && pid === 'palatial_rect_grille') || (cleanName.includes('shape_hex') && pid === 'celestial_round_grille');
+        });
+        if (match) {
+          roomState.uploadedPngs[match.id] = { dataUrl, imgEl };
+          Object.keys(assetCache).forEach(k => { if (k.startsWith(match.id + '__')) delete assetCache[k]; });
+          matchedCount++;
+          const activeCat = document.querySelector('.cat-btn.active');
+          renderCatalog(activeCat ? activeCat.dataset.cat : 'all');
+          renderPlacedItems();
+          showToast(`Loaded ${matchedCount} product PNG(s)`);
+        }
+      };
+      imgEl.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+  e.target.value = '';
+});
+
+document.getElementById('customBgInput').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => { roomState.customBgImg = img; renderRoomBackdrop(); showToast('Client room photo loaded. Drag speakers onto the wall.'); };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+/* 11. EXPORT (1920x1080 PNG) */
+function exportRoomImage() {
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = 1920; exportCanvas.height = 1080;
+  const ctx = exportCanvas.getContext('2d');
+  ctx.drawImage(document.getElementById('roomBackdropCanvas'), 0, 0, 1920, 1080);
+  const wallInches = roomState.wallWidthFt * 12;
+  const isFloorPlan = roomState.viewMode === 'floorplan';
+  const sortedItems = [...roomState.items].sort((a, b) => a.zIndex - b.zIndex);
+  if (sortedItems.length === 0) { triggerDownload(exportCanvas); return; }
+  // load every image first, then draw in layer order
+  Promise.all(sortedItems.map(item => new Promise(res => {
+    const prod = BO_CATALOG.find(p => p.id === item.productId), img = new Image();
+    img.onload = () => res({ item, prod, img }); img.onerror = () => res(null);
+    img.src = isFloorPlan ? generateTopDownAsset(prod, item.metalId, item.coverId) : generateProductAsset(prod, item.metalId, item.coverId);
+  }))).then(list => {
+    list.filter(Boolean).forEach(({ item, prod, img }) => {
+      const usableRatio = isFloorPlan ? 0.86 : 1.0;
+      const drawW = (prod.widthIn / wallInches) * 1920 * usableRatio * item.scale;
+      const drawH = drawW * (img.naturalHeight / img.naturalWidth);
+      const cx = (item.xPct / 100) * 1920, cy = ((isFloorPlan ? item.depthPct : item.yPct) / 100) * 1080;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 12;
+      ctx.translate(cx, cy);
+      if (isFloorPlan) {
+        ctx.rotate(((item.toeInDeg || 0) * Math.PI) / 180);
+        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      } else {
+        if (item.flipped) ctx.scale(-1, 1);
+        if (prod.mount === 'floor') ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+        else ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      }
+      ctx.restore();
+    });
+    ctx.fillStyle = 'rgba(15, 16, 18, 0.82)'; ctx.fillRect(0, 1026, 1920, 54);
+    ctx.fillStyle = '#C5A46D'; ctx.font = '600 18px Inter, sans-serif';
+    ctx.fillText(`BANG & OLUFSEN  |  ${isFloorPlan ? 'TOP-DOWN FLOOR PLAN' : 'FRONT ELEVATION'}`, 40, 1059);
+    ctx.fillStyle = '#D1D5DB'; ctx.font = '400 16px Inter, sans-serif';
+    const summary = sortedItems.map(i => { const p = BO_CATALOG.find(x => x.id === i.productId); return `${p.shortName} (${getFinishLabel(i.metalId, i.coverId)})`; }).join('  •  ');
+    ctx.fillText(summary.slice(0, 125), 520, 1059);
+    triggerDownload(exportCanvas);
+  });
+}
+
+function triggerDownload(canvas) {
+  const link = document.createElement('a');
+  link.download = 'Bang_Olufsen_Room_Demonstration.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  showToast('Exported 1920×1080 room PNG');
+}
+
+function showToast(msg) {
+  const banner = document.getElementById('toastBanner');
+  if (!banner) return;
+  banner.textContent = msg;
+  banner.classList.remove('hidden');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => banner.classList.add('hidden'), 3200);
+}
+
+// Keyboard: Delete removes, arrows nudge (moves depth in the floor plan)
+window.addEventListener('keydown', (e) => {
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
+  const item = selected(); if (!item) return;
+  const fp = roomState.viewMode === 'floorplan', key = fp ? 'depthPct' : 'yPct';
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); item.xPct = Math.max(2, item.xPct - 0.5); renderPlacedItems(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); item.xPct = Math.min(98, item.xPct + 0.5); renderPlacedItems(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); item[key] = Math.max(5, item[key] - 0.5); renderPlacedItems(); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); item[key] = Math.min(98, item[key] + 0.5); renderPlacedItems(); }
+});
+
+renderRoomBackdrop();
+renderCatalog('all');
+applyPreset('flagship51');
+</script>
+<script src="./sidebar.js" defer></script>
+</body>
+</html>

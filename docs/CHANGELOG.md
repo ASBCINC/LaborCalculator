@@ -650,3 +650,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.53.0 (Dec 14, 2026)
 - Removed the client thank-you + satisfaction survey email (button, dialog option and relay kind). Anthony decided not to use a survey.
+
+## v11.54.0 (Dec 15, 2026)
+- New Design Center tool: Room Placement Studio (tool-room.html). Place B&O speakers and TVs on a front elevation or floor plan to scale, change finishes, load product PNGs or a client wall photo, export a 1920x1080 PNG. Runs in the browser; nothing saved. Added to the Design Center tool list (seed v4), the offline cache and the sidebar.
