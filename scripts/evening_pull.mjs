@@ -102,12 +102,16 @@ async function main() {
       try { await page.locator('text="OK"').first().click({ timeout: 4000 }); console.log('cookie banner dismissed'); } catch (e) {}
       let picked = false;
       for (let i = 0; i < 3 && !picked; i++) {
-        try { await page.locator('text=ASBC Inc').last().click({ timeout: 5000 }); } catch (e) {}
+        // v11.56.0 the picker lists "ASBC Inc" (live) and "ASBC Inc." (trial expired); match the live name exactly
+        const live = page.getByText('ASBC Inc', { exact: true }).first();
+        try { await live.click({ timeout: 5000 }); } catch (e) {}
         await page.waitForTimeout(2500);
+        if (String(page.url()).includes('subscription/expired')) { console.log('landed on the expired trial account; going back to the picker'); await page.goto('https://d-tools.cloud/authentication/accounts', { waitUntil: 'domcontentloaded', timeout: 60000 }); await page.waitForTimeout(2500); continue; }
         if (!String(page.url()).includes('authentication/accounts')) { picked = true; break; }
-        const row = page.locator('text=ASBC Inc').last().locator('..');  // the row's arrow control, if the name alone does not select
+        const row = live.locator('..');  // the row's arrow control, if the name alone does not select
         try { await row.locator('button, a, [role="button"], svg, span').last().click({ timeout: 5000 }); } catch (e) {}
         await page.waitForTimeout(2500);
+        if (String(page.url()).includes('subscription/expired')) { await page.goto('https://d-tools.cloud/authentication/accounts', { waitUntil: 'domcontentloaded', timeout: 60000 }); await page.waitForTimeout(2500); continue; }
         if (!String(page.url()).includes('authentication/accounts')) picked = true;
       }
       if (!picked) { console.log('::error::could not pick the account on the picker page'); await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }); process.exit(3); }

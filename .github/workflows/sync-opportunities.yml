@@ -125,8 +125,9 @@ jobs:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           OUTCOMES: "opportunities=${{ steps.opps.outcome }} pipeline=${{ steps.pipeline.outcome }} sign-in=${{ steps.auth.outcome }} calendar-feed=${{ steps.feed.outcome }} reminders=${{ steps.alerts.outcome }} outlook-feeds=${{ steps.ics.outcome }} contacts=${{ steps.contacts.outcome }} invites=${{ steps.invites.outcome }}"
         run: |
-          failed=$(echo "$OUTCOMES" | tr ' ' '\n' | grep '=failure$' | cut -d= -f1 | tr '\n' ' ')
-          probs=$( [ -f "$SYNC_PROBLEMS" ] && sort -u "$SYNC_PROBLEMS" | head -5 | tr '\n' ' ' )
+          # v11.56.0: both lines must succeed when there is nothing to report (a bare [ -f ] && ... returned 1 and failed the run)
+          failed=$(echo "$OUTCOMES" | tr ' ' '\n' | { grep '=failure$' || true; } | cut -d= -f1 | tr '\n' ' ')
+          probs=$(if [ -f "$SYNC_PROBLEMS" ]; then sort -u "$SYNC_PROBLEMS" | head -5 | tr '\n' ' '; fi)
           if [ -z "$failed" ] && [ -z "$probs" ]; then echo "no problems"; exit 0; fi
           echo "failed steps: $failed / $probs"
           ls node_modules/firebase-admin >/dev/null 2>&1 || npm install --no-save --silent firebase-admin@12 >/dev/null 2>&1

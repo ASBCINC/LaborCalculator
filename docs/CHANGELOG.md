@@ -656,3 +656,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.55.0 (Dec 15, 2026)
 - Room Placement Studio: Celestial round grilles are ceiling mounted. Front view shows them flush in the ceiling with a wide downward wash to ear level; floor plan shows an even coverage circle (about 11 ft across: 9 ft ceiling, 3.5 ft ear height, 90 degree spread) instead of a directional beam. No toe-in for ceiling speakers; export matches.
+
+## v11.56.0 (Dec 17, 2026)
+- Hourly sync: the "Report problems" step failed every clean run since Dec 15 (a bare [ -f ] && ... returned 1 under bash -e when there was no problems file). Syncs themselves were succeeding.
+- Evening D-Tools pull: the account picker shows "ASBC Inc" (live) and "ASBC Inc." (trial expired); the script clicked the last match and landed on /subscription/expired, so no token. Now matches the live name exactly and backs out if it lands on the expired trial.
