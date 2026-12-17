@@ -666,3 +666,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.58.0 (Dec 17, 2026)
 - Room Placement Studio: "Export PDF" replaces "Export PNG". Landscape letter PDF with the room picture (front view or floor plan), view/wall size/date header and a product schedule (qty, product, finish, mount, size), plus the ceiling-coverage assumption when Celestials are placed. jsPDF loads only when tapped.
+
+## v11.59.0 (Dec 17, 2026)
+- Room Placement Studio opens on the top-down floor plan (Front Elevation is one tap away).

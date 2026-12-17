@@ -275,7 +275,7 @@ const ceilCoverIn = () => 2 * (CEILING_FT - EAR_FT) * Math.tan(CEIL_HALF_ANGLE *
 const isCeiling = p => p && p.mount === 'ceiling';
 
 /* 3. STATE */
-let roomState = { viewMode: 'elevation', theme: 'darkLuxury', wallWidthFt: 18, roomDepthFt: 14, customBgImg: null, showGuides: true, items: [], selectedUid: null, uploadedPngs: {} };
+let roomState = { viewMode: 'floorplan', theme: 'darkLuxury', wallWidthFt: 18, roomDepthFt: 14, customBgImg: null, showGuides: true, items: [], selectedUid: null, uploadedPngs: {} };
 const catalogSelectedFinishes = {};
 BO_CATALOG.forEach(p => { catalogSelectedFinishes[p.id] = { metal: p.defaultMetal, cover: p.defaultCover }; });
 const assetCache = {};
@@ -1343,9 +1343,9 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowDown') { e.preventDefault(); item[key] = Math.min(98, item[key] + 0.5); renderPlacedItems(); }
 });
 
-renderRoomBackdrop();
 renderCatalog('all');
 applyPreset('flagship51');
+setViewMode('floorplan');  // v11.59.0 opens on the top-down floor plan
 </script>
 <script src="./sidebar.js" defer></script>
 </body>
