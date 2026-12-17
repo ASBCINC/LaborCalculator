@@ -660,3 +660,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 ## v11.56.0 (Dec 17, 2026)
 - Hourly sync: the "Report problems" step failed every clean run since Dec 15 (a bare [ -f ] && ... returned 1 under bash -e when there was no problems file). Syncs themselves were succeeding.
 - Evening D-Tools pull: the account picker shows "ASBC Inc" (live) and "ASBC Inc." (trial expired); the script clicked the last match and landed on /subscription/expired, so no token. Now matches the live name exactly and backs out if it lands on the expired trial.
+
+## v11.57.0 (Dec 17, 2026)
+- Evening D-Tools pull: restored scripts/calendar_import.js from the cloud-takeover branch (commit 3cf573f); it never reached main, so the import step failed with "Cannot find module" once the D-Tools read started working in v11.56.0.
