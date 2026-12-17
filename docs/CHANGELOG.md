@@ -669,3 +669,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.59.0 (Dec 17, 2026)
 - Room Placement Studio opens on the top-down floor plan (Front Elevation is one tap away).
+
+## v11.60.0 (Dec 17, 2026)
+- Room Placement Studio: added Beolab 8 in two versions: Floor Stand (30 x 114 x 30 cm, Beolab Floor tab) and Table / Wall (16.5 x 29 x 18.9 cm, Home & Sub tab). Finishes: natural aluminium, gold tone, black anthracite with oak, smoked oak, grey or anthracite fabric fronts.

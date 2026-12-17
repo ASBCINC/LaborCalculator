@@ -258,6 +258,8 @@ const BO_CATALOG = [
   { id: 'Beolab_50', name: 'Beolab 50', shortName: 'Beolab 50', category: 'floor', widthIn: 17.9, heightIn: 40.8, depthIn: 15.2, mount: 'floor', renderType: 'beolab50', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite', 'bronze', 'brass'], coverOptions: ['lightOak', 'smokedOak', 'walnut', 'warmGrey', 'anthraciteFabric'] },
   { id: 'Beolab_28', name: 'Beolab 28', shortName: 'Beolab 28', category: 'floor', widthIn: 10.0, heightIn: 53.9, depthIn: 10.0, mount: 'floor', renderType: 'beolab28', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite', 'bronze', 'brass'], coverOptions: ['lightOak', 'smokedOak', 'walnut', 'warmGrey', 'anthraciteFabric'] },
   { id: 'Beolab_18', name: 'Beolab 18', shortName: 'Beolab 18', category: 'floor', widthIn: 7.9, heightIn: 52.1, depthIn: 7.9, mount: 'floor', renderType: 'beolab18', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite', 'bronze', 'brass'], coverOptions: ['lightOak', 'smokedOak', 'walnut', 'whiteCover', 'anthraciteFabric'] },
+  { id: 'Beolab_8_Floor', name: 'Beolab 8 (Floor Stand)', shortName: 'Beolab 8 Floor', category: 'floor', widthIn: 11.8, heightIn: 44.9, depthIn: 11.8, mount: 'floor', renderType: 'beolab8floor', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite'], coverOptions: ['lightOak', 'smokedOak', 'warmGrey', 'anthraciteFabric'] },
+  { id: 'Beolab_8', name: 'Beolab 8 (Table / Wall)', shortName: 'Beolab 8', category: 'living', widthIn: 6.5, heightIn: 11.4, depthIn: 7.4, mount: 'wall', renderType: 'beolab8', defaultMetal: 'natural', defaultCover: 'lightOak', metalOptions: ['natural', 'gold', 'anthracite'], coverOptions: ['lightOak', 'smokedOak', 'warmGrey', 'anthraciteFabric'] },
   { id: 'Beosound_A9', name: 'Beosound A9 (5th Gen)', shortName: 'Beosound A9', category: 'living', widthIn: 27.6, heightIn: 35.7, depthIn: 16.2, mount: 'floor', renderType: 'a9', defaultMetal: 'gold', defaultCover: 'warmGrey', metalOptions: ['gold', 'natural', 'anthracite', 'bronze', 'brass'], coverOptions: ['warmGrey', 'anthraciteFabric', 'peachPink', 'parisBlue', 'forestGreen', 'whiteCover'] },
   { id: 'Beosound_2', name: 'Beosound 2 (3rd Gen)', shortName: 'Beosound 2', category: 'living', widthIn: 7.9, heightIn: 17.0, depthIn: 7.9, mount: 'floor', renderType: 'beosound2', defaultMetal: 'anthracite', defaultCover: null, metalOptions: ['anthracite', 'natural', 'gold', 'bronze', 'brass', 'copper'], coverOptions: [] },
   { id: 'Beosound_Balance', name: 'Beosound Balance', shortName: 'Beosound Balance', category: 'living', widthIn: 7.9, heightIn: 15.0, depthIn: 7.9, mount: 'floor', renderType: 'balance', defaultMetal: 'gold', defaultCover: 'warmGrey', metalOptions: ['gold', 'natural', 'anthracite', 'bronze', 'brass'], coverOptions: ['warmGrey', 'anthraciteFabric', 'whiteCover', 'forestGreen'] },
@@ -494,6 +496,21 @@ function generateProductAsset(product, metalId, coverId) {
     ctx.restore();
     ctx.fillStyle = drawMetalGradient(baseW * 0.34, baseH * 0.03, baseW * 0.32, baseH * 0.07);
     ctx.beginPath(); ctx.roundRect(baseW * 0.34, baseH * 0.03, baseW * 0.32, baseH * 0.06, 6); ctx.fill();
+  } else if (type === 'beolab8' || type === 'beolab8floor') {
+    // v11.60.0 Beolab 8: compact rounded aluminium cabinet with a curved lamella/fabric front; floor version on a slim pole and disc base
+    const fl = type === 'beolab8floor';
+    const hx = fl ? baseW * 0.22 : baseW * 0.06, hw = fl ? baseW * 0.56 : baseW * 0.88, hy = fl ? baseH * 0.01 : baseH * 0.04, hh = fl ? baseH * 0.255 : baseH * 0.92;
+    ctx.fillStyle = drawMetalGradient(hx, hy, hw, hh);
+    ctx.beginPath(); ctx.roundRect(hx, hy, hw, hh, hw * 0.28); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(hx + hw * 0.1, hy + hh * 0.05, hw * 0.8, hh * 0.9, hw * 0.22); ctx.clip();
+    drawCoverSurface(hx + hw * 0.1, hy + hh * 0.05, hw * 0.8, hh * 0.9, true, true);
+    ctx.restore();
+    if (fl) {
+      ctx.fillStyle = drawMetalGradient(baseW * 0.47, hy + hh, baseW * 0.06, baseH * 0.68);
+      ctx.fillRect(baseW * 0.475, hy + hh, baseW * 0.05, baseH * 0.94 - (hy + hh));
+      ctx.fillStyle = drawMetalGradient(baseW * 0.02, baseH * 0.93, baseW * 0.96, baseH * 0.06);
+      ctx.beginPath(); ctx.ellipse(baseW * 0.5, baseH * 0.955, baseW * 0.48, baseH * 0.035, 0, 0, Math.PI * 2); ctx.fill();
+    }
   } else if (type === 'beolab28') {
     ctx.fillStyle = drawMetalGradient(baseW * 0.12, baseH * 0.10, baseW * 0.76, baseH * 0.80);
     ctx.beginPath(); ctx.roundRect(baseW * 0.12, baseH * 0.10, baseW * 0.76, baseH * 0.80, 32); ctx.fill();
@@ -639,7 +656,7 @@ function generateTopDownAsset(product, metalId, coverId) {
   const g = ctx.createLinearGradient(0, 0, w, h);
   g.addColorStop(0, metal.light); g.addColorStop(0.5, metal.mid); g.addColorStop(1, metal.dark);
   const type = product.renderType;
-  const isRound = ['beolab28', 'beolab18', 'beosound2', 'balance', 'beolab19', 'arch_round'].includes(type);
+  const isRound = ['beolab8floor', 'beolab28', 'beolab18', 'beosound2', 'balance', 'beolab19', 'arch_round'].includes(type);
 
   if (isRound) {
     const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.45;
