@@ -68,7 +68,7 @@
           <h1 class="text-sm sm:text-base font-medium tracking-widest uppercase text-white">Room Placement Studio</h1>
           <a class="back" href="./design.html">‹ Design Center</a>
         </div>
-        <p class="text-xs text-warmgray">Place Bang &amp; Olufsen speakers and TVs on a wall or floor plan, try finishes, export a PNG for the client.</p>
+        <p class="text-xs text-warmgray">Place Bang &amp; Olufsen speakers and TVs on a wall or floor plan, try finishes, export a PDF for the client.</p>
       </div>
     </div>
 
@@ -102,9 +102,9 @@
         <input type="file" id="customBgInput" accept="image/*" class="hidden" />
       </label>
 
-      <button onclick="exportRoomImage()" class="px-3.5 py-1.5 rounded-lg bg-brass hover:bg-brasslight text-obsidian font-semibold text-xs flex items-center gap-1.5 shadow-lg shadow-brass/10 transition">
+      <button onclick="exportRoomPdf()" id="pdfBtn" class="px-3.5 py-1.5 rounded-lg bg-brass hover:bg-brasslight text-obsidian font-semibold text-xs flex items-center gap-1.5 shadow-lg shadow-brass/10 transition">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        <span>Export PNG</span>
+        <span>Export PDF</span>
       </button>
     </div>
   </header>
@@ -1225,7 +1225,7 @@ document.getElementById('customBgInput').addEventListener('change', (e) => {
 });
 
 /* 11. EXPORT (1920x1080 PNG) */
-function exportRoomImage() {
+function buildRoomCanvas() {
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = 1920; exportCanvas.height = 1080;
   const ctx = exportCanvas.getContext('2d');
@@ -1233,9 +1233,9 @@ function exportRoomImage() {
   const wallInches = roomState.wallWidthFt * 12;
   const isFloorPlan = roomState.viewMode === 'floorplan';
   const sortedItems = [...roomState.items].sort((a, b) => a.zIndex - b.zIndex);
-  if (sortedItems.length === 0) { triggerDownload(exportCanvas); return; }
+  if (sortedItems.length === 0) return Promise.resolve(exportCanvas);
   // load every image first, then draw in layer order
-  Promise.all(sortedItems.map(item => new Promise(res => {
+  return Promise.all(sortedItems.map(item => new Promise(res => {
     const prod = BO_CATALOG.find(p => p.id === item.productId), img = new Image();
     img.onload = () => res({ item, prod, img }); img.onerror = () => res(null);
     img.src = isFloorPlan ? generateTopDownAsset(prod, item.metalId, item.coverId) : isCeiling(prod) ? generateCeilingEdgeAsset(prod, item.metalId) : generateProductAsset(prod, item.metalId, item.coverId);
@@ -1272,16 +1272,53 @@ function exportRoomImage() {
     ctx.fillStyle = '#D1D5DB'; ctx.font = '400 16px Inter, sans-serif';
     const summary = sortedItems.map(i => { const p = BO_CATALOG.find(x => x.id === i.productId); return `${p.shortName} (${getFinishLabel(i.metalId, i.coverId)})`; }).join('  •  ');
     ctx.fillText(summary.slice(0, 125), 520, 1059);
-    triggerDownload(exportCanvas);
+    return exportCanvas;
   });
 }
 
-function triggerDownload(canvas) {
-  const link = document.createElement('a');
-  link.download = 'Bang_Olufsen_Room_Demonstration.png';
-  link.href = canvas.toDataURL('image/png');
-  link.click();
-  showToast('Exported 1920×1080 room PNG');
+/* v11.58.0 PDF export (landscape letter): room picture + product schedule. jsPDF loads only when the button is tapped. */
+function loadJsPdf() { return window.jspdf ? Promise.resolve() : new Promise((res, rej) => { const t = document.createElement('script'); t.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; t.onload = res; t.onerror = () => rej(new Error('could not load the PDF tool')); document.head.appendChild(t); }); }
+async function exportRoomPdf() {
+  const btn = document.getElementById('pdfBtn'); btn.disabled = true; btn.style.opacity = '0.6';
+  try {
+    const [canvas] = await Promise.all([buildRoomCanvas(), loadJsPdf()]);
+    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter', orientation: 'landscape' }), W = 792, H = 612, M = 36;
+    const fp = roomState.viewMode === 'floorplan', today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    doc.setFillColor(15, 16, 18); doc.rect(0, 0, W, 56, 'F');
+    doc.setTextColor(223, 197, 152); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
+    doc.text('Bang & Olufsen  |  Room Placement', M, 34);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(209, 213, 219);
+    doc.text(`${fp ? 'Top-down floor plan' : 'Front elevation'}  ·  Wall ${roomState.wallWidthFt} ft${fp ? '  ·  Depth ' + roomState.roomDepthFt + ' ft' : ''}  ·  ${today}`, W - M, 34, { align: 'right' });
+    const imgW = W - M * 2, imgH = imgW * 9 / 16;
+    doc.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', M, 70, imgW, imgH);
+    // product schedule (grouped by model + finish)
+    const rows = {};
+    roomState.items.forEach(i => { const p = BO_CATALOG.find(x => x.id === i.productId); const k = p.id + '|' + i.metalId + '|' + (i.coverId || '');
+      (rows[k] = rows[k] || { p, fin: getFinishLabel(i.metalId, i.coverId), n: 0 }).n++; });
+    let y = 70 + imgH + 26;
+    doc.setTextColor(31, 41, 55); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+    doc.text('Qty', M, y); doc.text('Product', M + 40, y); doc.text('Finish', M + 270, y); doc.text('Mount', M + 520, y); doc.text('Size', M + 600, y);
+    doc.setDrawColor(197, 164, 109); doc.line(M, y + 5, W - M, y + 5);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+    const list = Object.values(rows);
+    if (!list.length) { y += 20; doc.text('No products placed.', M, y); }
+    list.forEach(r => {
+      y += 16;
+      if (y > H - 40) { doc.addPage(); y = M + 10; }
+      const size = isCeiling(r.p) ? `${r.p.widthIn}" round` : `${r.p.widthIn}" W x ${r.p.heightIn}" H`;
+      doc.text(String(r.n), M, y); doc.text(r.p.name, M + 40, y); doc.text(r.fin, M + 270, y); doc.text(r.p.mount, M + 520, y); doc.text(size, M + 600, y);
+    });
+    if (roomState.items.some(i => isCeiling(BO_CATALOG.find(x => x.id === i.productId)))) {
+      y += 22; if (y > H - 30) { doc.addPage(); y = M + 10; }
+      doc.setFontSize(8.5); doc.setTextColor(107, 114, 128);
+      doc.text(`Ceiling speaker coverage assumes a ${CEILING_FT} ft ceiling and ${EAR_FT} ft seated ear height (about ${Math.round(ceilCoverIn() / 12)} ft across).`, M, y);
+    }
+    doc.setFontSize(8); doc.setTextColor(156, 163, 175);
+    doc.text('Illustrative placement drawn to wall scale; product artwork is representative.', M, H - 18);
+    doc.save('Bang_Olufsen_Room_Placement.pdf');
+    showToast('Exported room PDF');
+  } catch (e) { showToast('Could not make the PDF: ' + e.message); }
+  finally { btn.disabled = false; btn.style.opacity = ''; }
 }
 
 function showToast(msg) {
