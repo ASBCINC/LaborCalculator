@@ -17,7 +17,7 @@
   const day = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
   const span = ds => ds.length > 1 ? day(ds[0]) + ' – ' + day(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : day(ds[0]);
   const t12 = v => { if (!v) return ''; const [h, m] = v.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
-  const canSend = me => !!me && ['admin', 'management', 'director', 'assistant'].includes(me.access);
+  const canSend = me => !!me && ['admin', 'management', 'director', 'assistant', 'lead'].includes(me.access);  // v11.67.0 leads too
 
   // ---- queue handed to the bookmark (max 5 per run) and the results coming back ----
   async function queue() {
@@ -40,7 +40,7 @@
   async function form(ME, USERS, SEL) {
     document.querySelectorAll('.icbg').forEach(x => x.remove());
     const bg = document.createElement('div'); bg.className = 'icbg';
-    const today = ymd(new Date()), def = SEL && SEL >= today ? SEL : today, admin = ME.access === 'admin';
+    const today = ymd(new Date()), def = SEL && SEL >= today ? SEL : today, admin = ME.access === 'admin', direct = admin || ME.access === 'lead';  // leads' jobs skip approval
     const techs = Object.entries(USERS || {}).filter(([e, u]) => u && u.role === 'tech' && u.name).map(([e, u]) => u.name).sort();
     bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Send job to D-Tools" style="max-height:92vh;overflow:auto"><div class="ich"><div class="ict">Send job to D-Tools</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
       <label for="dtProj">Project (won, in delivery)</label><input id="dtProj" list="dtProjL" placeholder="Loading projects…" autocomplete="off" required><datalist id="dtProjL"></datalist>
@@ -55,8 +55,8 @@
       <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="dtParts" checked style="width:auto;height:auto"> Add the project's approved parts (ones not already on a task)</label>
       <label for="dtDesc">Notes for the calendar event</label><textarea id="dtDesc" rows="3" maxlength="1000"></textarea>
       <div id="dtErr" style="color:#B42318;font-size:13px;min-height:16px"></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="submit" class="btn" id="dtGo" style="border-color:#1F6FD1;color:#1F6FD1">${admin ? 'Add to the D-Tools queue' : 'Send for approval'}</button></div>
-      <div style="color:#4B5563;font-size:12px;margin-top:6px">${admin ? 'Queued jobs go into D-Tools automatically within about an hour (or right away when you click <b>ASBC sync</b> on D-Tools).' : 'Anthony approves it, then it goes into D-Tools automatically within about an hour.'}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="submit" class="btn" id="dtGo" style="border-color:#1F6FD1;color:#1F6FD1">${direct ? 'Add to the D-Tools queue' : 'Send for approval'}</button></div>
+      <div style="color:#4B5563;font-size:12px;margin-top:6px">${direct ? 'Queued jobs go into D-Tools automatically within about an hour (or right away when you click <b>ASBC sync</b> on D-Tools).' : 'Anthony approves it, then it goes into D-Tools automatically within about an hour.'}</div>
       <div id="dtQ" style="margin-top:14px;border-top:1px solid #E3E7EE;padding-top:10px"></div></form>`;
     bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
     document.body.appendChild(bg);
@@ -78,10 +78,10 @@
       if (!v('dtName') || !v('dtS') || !v('dtE')) { err.textContent = 'Fill in task name, start and end.'; return; }
       if (v('dtE') <= v('dtS')) { err.textContent = 'The end time must be after the start.'; return; }
       const people = [...bg.querySelectorAll('#dtPeople input:checked')].map(x => x.value).concat(v('dtOther').split(',').map(s => s.trim()).filter(Boolean)).slice(0, 8);
-      const d = { status: admin ? 'approved' : 'requested', number: p.number || '', pname: p.name || '', opp: p.opp, client: p.clientName || '', name: v('dtName').slice(0, 120), group: v('dtGroup').slice(0, 80), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), files: $('dtFiles').checked, parts: $('dtParts').checked, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
-      if (admin) { d.approvedBy = ME.email; d.approvedAt = d.at; }
+      const d = { status: direct ? 'approved' : 'requested', number: p.number || '', pname: p.name || '', opp: p.opp, client: p.clientName || '', name: v('dtName').slice(0, 120), group: v('dtGroup').slice(0, 80), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), files: $('dtFiles').checked, parts: $('dtParts').checked, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
+      if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }
       $('dtGo').disabled = true; err.textContent = '';
-      try { await COL().add(d); bg.querySelector('form').reset(); pre(); $('dtD1').value = def; $('dtD2').value = def; $('dtGo').disabled = false; err.style.color = '#0E7A4D'; err.textContent = admin ? 'Queued. It goes into D-Tools within about an hour (or click ASBC sync on D-Tools now).' : 'Sent to Anthony for approval.'; listQ(); badge(ME); }
+      try { await COL().add(d); bg.querySelector('form').reset(); pre(); $('dtD1').value = def; $('dtD2').value = def; $('dtGo').disabled = false; err.style.color = '#0E7A4D'; err.textContent = direct ? 'Queued. It goes into D-Tools within about an hour (or click ASBC sync on D-Tools now).' : 'Sent to Anthony for approval.'; listQ(); badge(ME); }
       catch (x) { $('dtGo').disabled = false; err.style.color = '#B42318'; err.textContent = 'Could not save: ' + (x.message || x); }
     });
     async function listQ() {

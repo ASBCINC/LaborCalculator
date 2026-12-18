@@ -78,10 +78,12 @@ service cloud.firestore {
     }
     // v11.65.0 "Send job to D-Tools" queue. Store leadership / management can request; only admins approve and record
     // results (the ASBC sync bookmark runs in Anthony's D-Tools tab and the app writes back what happened).
+    // v11.67.0 installer leads (Ivan, Eugene) schedule jobs too, and theirs go straight to the queue like Anthony's.
+    function dtLead() { return approved() && !isOwner() && me().get('access', '') == 'lead'; }
     match /dtoolsTasks/{id} {
-      allow read: if admin() || management() || director();
-      allow create: if (admin() || management() || director()) && request.resource.data.by == em()
-        && (request.resource.data.status == 'requested' || (admin() && request.resource.data.status == 'approved'))
+      allow read: if admin() || management() || director() || dtLead();
+      allow create: if (admin() || management() || director() || dtLead()) && request.resource.data.by == em()
+        && (request.resource.data.status == 'requested' || ((admin() || dtLead()) && request.resource.data.status == 'approved'))
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && request.resource.data.dates is list && request.resource.data.dates.size() <= 31
         && request.resource.data.people is list && request.resource.data.people.size() <= 8;

@@ -691,3 +691,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.66.0 (Dec 18, 2026)
 - Send job to D-Tools is now automatic: new GitHub workflow "Send jobs to D-Tools (hourly)" (dtools-jobs.yml, :23 past each hour). It checks the dtoolsTasks queue (stops in seconds when empty) and, when approved jobs are waiting, signs in to D-Tools headlessly like the evening pull and runs the same tasks() code as the ASBC sync bookmark (read out of calendar.html). Status SENDING while it works; results back in the queue; a failure adds a Needs-action item; jobs stuck in SENDING for 90+ min are marked failed (check D-Tools before Retry). The bookmark still works for right-now pushes. New file scripts/dtools_jobs.mjs.
+
+## v11.67.0 (Dec 18, 2026)
+- Send job to D-Tools: installer leads (access "lead": Ivan, Eugene) can use it, and their jobs go straight into the queue (no approval), so the hourly push writes them into D-Tools within about an hour. Store leadership / management requests still wait for Anthony. Firestore rules: dtLead() may read the queue and create approved entries.
