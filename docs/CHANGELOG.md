@@ -711,3 +711,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.69.1 (Dec 18, 2026)
 - Hourly D-Tools push: the push step now installs firebase-admin together with playwright (a second `npm install --no-save` removed firebase-admin, so the first two runs failed before touching anything).
+
+## v11.69.2 (Dec 18, 2026)
+- Hourly push task status: crews are often assigned only on the D-Tools calendar event (task has no people), and LA installs are often Service Call events. Now matches events of types 1-3 and accepts their tasks even when the task itself has nobody on it. First live run: 6 of 10 set; the 4 LA jobs (Ivan/Mina) failed for this reason and retry automatically.

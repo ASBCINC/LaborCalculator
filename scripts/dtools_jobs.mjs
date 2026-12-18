@@ -100,14 +100,15 @@ const JOBSYNC = async (A, h, J) => {
       const pid = Number(x.project) || await findPid(x); if (!pid) throw new Error('D-Tools project not found (' + (x.number || x.name) + ')');
       const tech = (U || []).filter(u => x.techs.some(n => f(n) === f(u.name) || (f(n).split(' ')[0] === f(u.name).split(' ')[0] && f(n).split(' ').length === 1))).map(u => u.id);
       const all = (await post('Project/api/v1/ProjectTasks/GetProjectTasks2', { includeNullOrEmptyDuDate: true, projectIds: [pid], resourceIds: [], statusIds: [1, 2, 3], search: '', sort: 'DueDate', page: 1, pageSize: 500 })).projectTasks || [];
-      const mine = all.filter(t => !tech.length || (t.resourceIds || []).some(i => tech.includes(i)));
+      const mine = all.filter(t => !tech.length || (t.resourceIds || []).some(i => tech.includes(i)));  // a tech is on the task itself
+      const near = all.filter(t => !(t.resourceIds || []).length || mine.includes(t));  // v11.69.2 or nobody is (crews are often only on the calendar event)
       let ids = (x.taskIds || []).filter(i => all.some(t => t.id === i)), how = 'saved';
       if (!ids.length && x.dates.length) { const a = day(x.dates[0], -3), b = day(x.dates[x.dates.length - 1], 1);
-        const ev = (await post('Project/api/v1/Events/GetEvents3', { typeIds: [2], startDate: a, endDate: b, projectIds: [pid], resourceIds: [], ignoreCompletedProjectEvents: false, ignoreCompletedServiceCallEvents: true, search: '' })).events || [];
-        ids = [...new Set(ev.filter(e => !tech.length || (e.resources || []).some(p => tech.includes(p.id) || tech.includes(p.resourceId) || U.some(u => tech.includes(u.id) && f(u.name) === f(p.name)))).flatMap(e => (e.tasks || []).map(t => t.id)))].filter(i => mine.some(t => t.id === i)); how = 'calendar';
-        if (!ids.length) { ids = mine.filter(t => { const d = String(t.scheduledDate || t.dueDate || '').slice(0, 10); return d && d >= a && d <= b; }).map(t => t.id); how = 'due date'; } }
+        const ev = (await post('Project/api/v1/Events/GetEvents3', { typeIds: [1, 2, 3], startDate: a, endDate: b, projectIds: [pid], resourceIds: [], ignoreCompletedProjectEvents: false, ignoreCompletedServiceCallEvents: true, search: '' })).events || [];
+        ids = [...new Set(ev.filter(e => !tech.length || (e.resources || []).some(p => tech.includes(p.id) || tech.includes(p.resourceId) || U.some(u => tech.includes(u.id) && f(u.name) === f(p.name)))).flatMap(e => (e.tasks || []).map(t => t.id)))].filter(i => all.some(t => t.id === i)); how = 'calendar';
+        if (!ids.length) { ids = near.filter(t => { const d = String(t.scheduledDate || t.dueDate || '').slice(0, 10); return d && d >= a && d <= b; }).map(t => t.id); how = 'due date'; } }
       if (!ids.length) { const open = mine.filter(t => t.statusId !== 3); if (open.length === 1) { ids = [open[0].id]; how = 'only open task'; } }
-      if (!ids.length) throw new Error(mine.length ? 'could not tell which of ' + mine.length + ' tasks is this job (no task on the D-Tools calendar on the report dates)' : 'no task with ' + (x.techs.join(', ') || 'the techs') + ' on it');
+      if (!ids.length) throw new Error(near.length ? 'could not tell which of ' + near.length + ' tasks is this job (no task on the D-Tools calendar on the report dates)' : 'no task with ' + (x.techs.join(', ') || 'the techs') + ' on it');
       r.taskIds = ids; r.how = how; r.tasks = ids.map(i => (all.find(t => t.id === i) || {}).name || i);
       if (x.status) {
         if (x.target === 'Completed') { const go = ids.filter(i => (all.find(t => t.id === i) || {}).statusId !== 3);
@@ -246,7 +247,7 @@ async function push() {
     const x = J.find(y => y.quote === r.quote) || {}, ref = d.collection('quotes').doc(r.quote), cur = ((await ref.get()).data() || {}), dt = cur.dtoolsTasks || {}, at = now();
     console.log(`job ${x.name}: ` + (r.ok ? `task ${(r.tasks || []).join(', ')} (${r.how})` + (r.set ? ' → ' + r.set : '') + (r.uploaded ? ', recap attached' : '') : 'FAILED ' + r.err));
     if (r.ok) {
-      if (x.status) await ref.set({ dtoolsTasks: { for: x.for, at, result: r.set ? 'set to ' + r.set : 'checked', taskIds: r.taskIds, via: 'hourly push' } }, { merge: true });
+      if (x.status) await ref.set({ dtoolsTasks: { for: x.for, at, result: r.set ? (/^already/.test(r.set) ? r.set : 'set to ' + r.set) : 'checked', taskIds: r.taskIds, via: 'hourly push' } }, { merge: true });
       else if (r.taskIds.length && dt.for === x.for) await ref.set({ dtoolsTasks: { taskIds: r.taskIds } }, { merge: true });
       if (r.uploaded) { await ref.update({ 'job.dtoolsUploaded': { for: x.for, at, by: 'hourly push' } }); await relay({ action: 'del', quote: r.quote }).catch(() => {}); }
     } else {
