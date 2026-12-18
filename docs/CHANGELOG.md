@@ -678,3 +678,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.62.0 (Dec 17, 2026)
 - Jobs page: "Not needed" on each calendar event in "Calendar events, no job yet" removes it from everyone's list (hidden marker job ev-<event id>, jobDeleted). Deleting a recap that was started from an event now hides it and keeps the marker instead of deleting it, so the event does not come back to the list.
+
+## v11.63.0 (Dec 17, 2026)
+- Jobs page shows pending jobs only. Completed reports (submitted / closed, last 30 days) moved to their own page (jobs.html?done=1, "Completed jobs (N)" button; installers get a "Completed reports" button). It groups Awaiting approval and Approved & closed; open one to review, approve or edit. Archive (30+ days) unchanged. Installers keep a job submitted today on the main page to log the day; Needs attention still checks completed jobs.
