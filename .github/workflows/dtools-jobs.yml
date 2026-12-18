@@ -36,7 +36,8 @@ jobs:
           DTOOLS_EMAIL: ${{ secrets.DTOOLS_EMAIL }}
           DTOOLS_PASSWORD: ${{ secrets.DTOOLS_PASSWORD }}
         run: |
-          npm install --no-save --silent playwright@1 > /dev/null 2>&1
+          # both together: a second --no-save install removes packages the first one added (v11.69.1)
+          npm install --no-save --silent firebase-admin@12 playwright@1 > /dev/null 2>&1
           npx playwright install chromium --with-deps > /dev/null 2>&1
           node scripts/dtools_jobs.mjs push
       - name: Save failure evidence

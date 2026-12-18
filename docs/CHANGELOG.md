@@ -708,3 +708,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - Relay: /recap (put = admin app session; get/del = service account; KV, 14 days); notify kind 'weather' (crew + admin).
 - daily_alerts.py weather(): 5-9 PM Pacific every day, installs tomorrow with a site position: 50%+ rain, 35+ mph gusts or 100°F+ -> one Teams alert per job (quote.wxSent).
 - New Claude scheduled task on the 24/7 PC: "ASBC 24/7 PC daily self-check" (10:17 PM): scheduled task runs, GitHub Actions, browser sign-ins, Drive sync -> one Needs-action item only when something's wrong.
+
+## v11.69.1 (Dec 18, 2026)
+- Hourly D-Tools push: the push step now installs firebase-admin together with playwright (a second `npm install --no-save` removed firebase-admin, so the first two runs failed before touching anything).
