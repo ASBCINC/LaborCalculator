@@ -23,7 +23,7 @@ function db() {
   if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(sa) });
   return admin.firestore();
 }
-const shape = x => ({ id: x.id, number: x.number || '', pname: x.pname || '', name: x.name, group: x.group || '', people: x.people || [], dates: x.dates || [], start: x.start || '09:00', end: x.end || '17:00', desc: x.desc || '', files: !!x.files, parts: !!x.parts });
+const shape = x => ({ id: x.id, kind: x.kind || 'job', number: x.number || '', pname: x.pname || '', name: x.name, group: x.group || '', people: x.people || [], dates: x.dates || [], start: x.start || '09:00', end: x.end || '17:00', desc: x.desc || '', files: !!x.files, parts: !!x.parts });
 const out = (k, v) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`); };
 
 async function check() {
@@ -108,9 +108,9 @@ async function push() {
   const fails = [];
   for (const r of TR || []) {
     const t = T.find(x => x.id === r.id) || {};
-    const result = { ok: !!r.ok, step: r.step || '', err: r.err || '', taskId: r.taskId || null, project: r.project || null, group: r.group || '', users: r.users || 0, notFound: r.notFound || [], files: r.files || 0, parts: r.parts || 0, partsSkipped: r.partsSkipped || 0, via: 'hourly', at: now() };
+    const result = { mode: r.mode || '', note: r.note || '', ok: !!r.ok, step: r.step || '', err: r.err || '', taskId: r.taskId || null, project: r.project || null, group: r.group || '', users: r.users || 0, notFound: r.notFound || [], files: r.files || 0, parts: r.parts || 0, partsSkipped: r.partsSkipped || 0, via: 'hourly', at: now() };
     await col.doc(r.id).set({ status: r.ok ? 'done' : 'failed', sendingAt: null, result }, { merge: true });
-    console.log(`${t.name} / ${t.pname || t.number}: ` + (r.ok ? `created task ${r.taskId} in ${r.group}, ${r.users} user(s), ${r.files} file(s), ${r.parts} part(s)` + ((r.notFound || []).length ? `; not found: ${r.notFound.join(', ')}` : '') : `FAILED at ${r.step}: ${r.err}`));
+    console.log(`${t.kind === 'followup' ? 'Follow-up' : t.name} / ${t.pname || t.number}: ` + (r.ok && r.mode ? `follow-up (${r.mode})` : r.ok ? `created task ${r.taskId} in ${r.group}, ${r.users} user(s), ${r.files} file(s), ${r.parts} part(s)` + ((r.notFound || []).length ? `; not found: ${r.notFound.join(', ')}` : '') : `FAILED at ${r.step}: ${r.err}`));
     if (!r.ok) fails.push({ id: 'dtjob-fail-' + r.id, title: `D-Tools job not created: ${t.name} · ${t.pname || t.number}`.slice(0, 120), detail: `Failed at ${r.step}: ${r.err}.${r.taskId ? ' The task was created (id ' + r.taskId + '); check it in D-Tools before tapping Retry.' : ''} Open the Install Calendar > Send job to D-Tools to Retry or Remove it.`, project: t.pname || '', source: 'dtools', kind: 'action', url: 'https://asbcinc.github.io/LaborCalculator/calendar.html', at: now() });
   }
   for (const x of T.filter(x => !(TR || []).some(r => r.id === x.id))) await col.doc(x.id).set({ status: 'approved', sendingAt: null }, { merge: true });  // not reached this run (max 5)

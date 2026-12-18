@@ -694,3 +694,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.67.0 (Dec 18, 2026)
 - Send job to D-Tools: installer leads (access "lead": Ivan, Eugene) can use it, and their jobs go straight into the queue (no approval), so the hourly push writes them into D-Tools within about an hour. Store leadership / management requests still wait for Anthony. Firestore rules: dtLead() may read the queue and create approved entries.
+
+## v11.68.0 (Dec 18, 2026)
+- Install Calendar shows Send-job-to-D-Tools entries right away (blue "⏳" on the day; agenda row with status: waiting for approval / going to D-Tools / sending / failed / in D-Tools, syncing) until the D-Tools calendar sync brings the real event in (or 6 h after it was written).
+- Follow-ups on completed projects: "What are you scheduling?" = Follow-up. Any project (completed ones are archived in D-Tools; suggestions from recent D-Tools calendar projects and finished job reports, or type the number/name). Writes a D-Tools calendar event (Scheduled Event) on the project with the follow-up notes and the people; if D-Tools refuses a plain event, it makes a "Follow-up" task in the first task group plus the event. No files or parts. Bookmark tasks() also searches archived projects and matches loosely by number or name (unique match only).
