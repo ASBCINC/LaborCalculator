@@ -526,7 +526,7 @@ async function notifyTechs(request, env) {
   if (!env.TEAMS_HOOK) return json({ error: 'TEAMS_HOOK not set' }, 500);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const kind = ['nudge', 'prep', 'opp', 'admin', 'shift', 'shiftWeek', 'teamReq', 'teamReqDone', 'rampTag', 'invite'].includes(b.kind) ? b.kind : 'schedule';
+  const kind = ['nudge', 'prep', 'weather', 'opp', 'admin', 'shift', 'shiftWeek', 'teamReq', 'teamReqDone', 'rampTag', 'invite'].includes(b.kind) ? b.kind : 'schedule';
   if (kind === 'teamReq') return notifyTeamReq(token, b, env, json);
   if (kind === 'teamReqDone') return notifyTeamReqDone(token, b, env, json);
   if (kind === 'rampTag' || kind === 'invite') { const sa0 = await saCaller(token); if (!sa0) return json({ error: 'service account only' }, 403);
@@ -559,7 +559,8 @@ async function notifyTechs(request, env) {
   const sc = q.schedule || {}, p = q.project || {};
   const techs = (sc.techs || []).map(e => String(e).toLowerCase()).filter(e => /@(asbc\.us|asbis\.com)$/i.test(e));
   const repEmail = (Object.keys(users).find(e => (users[e] || {}).name === p.salesManagerName) || '').toLowerCase();
-  const to = kind === 'prep' ? [repEmail].filter(e => /@(asbc\.us|asbis\.com)$/i.test(e)) : techs;
+  const adm = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
+  const to = (kind === 'prep' ? [repEmail] : kind === 'weather' ? [...new Set(techs.concat(adm))] : techs).filter(e => /@(asbc\.us|asbis\.com)$/i.test(e));  // v11.69.0 weather: crew + admin
   if (!to.length) return json({ ok: true, sent: {}, note: kind === 'prep' ? 'rep not found' : 'no techs' });
   const name = e => ((users[e] || {}).name) || e;
   const job = p.dtoolsProjectName || q.label || p.customerName || 'Job';
@@ -567,7 +568,8 @@ async function notifyTechs(request, env) {
   const facts = [['When', scheduleLines(sc)], ['Address', sc.address], ['Client', p.dtoolsClientName], ['Crew', techs.map(name).join(', ')], ['Sales rep', p.salesManagerName]]
     .filter(([, v]) => v).map(([title, value]) => ({ title, value: String(value) }));
   const body = [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true,
-    text: kind === 'nudge' ? 'Reminder: submit today\'s job report — ' + clip(job, 80) : kind === 'prep' ? ((b.unstaged || []).length ? 'Products not staged in D-Tools — upcoming install: ' : 'Install in 2 days: please confirm the site is ready — ') + clip(job, 80) : (b.change === 'new' ? 'New install scheduled: ' : 'Install schedule changed: ') + clip(job, 80) }];
+    text: kind === 'weather' ? 'Weather alert for tomorrow\'s install: ' + clip(job, 80) : kind === 'nudge' ? 'Reminder: submit today\'s job report — ' + clip(job, 80) : kind === 'prep' ? ((b.unstaged || []).length ? 'Products not staged in D-Tools — upcoming install: ' : 'Install in 2 days: please confirm the site is ready — ') + clip(job, 80) : (b.change === 'new' ? 'New install scheduled: ' : 'Install schedule changed: ') + clip(job, 80) }];
+  if (kind === 'weather') body.push({ type: 'TextBlock', wrap: true, color: 'Attention', text: clip(b.text || '', 400) + ' Plan for it (tarps, ladder safety, outdoor work first or moved) and tell Anthony if the day needs to move.' });
   if (kind === 'nudge') body.push({ type: 'TextBlock', wrap: true, text: 'No job report has been submitted for today yet. Open the job, log your time and submit the recap before you finish.' });
   body.push({ type: 'FactSet', facts });
   if (kind === 'prep') { const parts = q.parts || {}; const us = Array.isArray(b.unstaged) ? b.unstaged.slice(0, 15) : []; if (us.length) { facts.push({ title: 'Not staged', value: clip(us.join(', '), 300) }); body.push({ type: 'TextBlock', wrap: true, color: 'Attention', text: 'These products are not set to Staged in D-Tools yet. Please confirm they are received and staged before the install, or tell Anthony what is missing.' }); } else if (parts.total) facts.push({ title: 'Parts', value: parts.ready >= parts.total ? 'All ' + parts.total + ' ready' : (parts.total - parts.ready) + ' of ' + parts.total + ' not staged: ' + clip((parts.notReady || []).join(', '), 200) });
@@ -709,6 +711,35 @@ async function photoUsage(env, month, delta, users) {
     u.warnedAt = new Date().toISOString();
   }
   await env.PHOTOS.put('usage', JSON.stringify(u));
+}
+// v11.69.0 job recap PDFs on their way to D-Tools. put: the admin's app session (24/7 PC, nightly asbcRecapStashAll);
+// get / del: the hourly GitHub push (service account), which attaches the PDF to the installer task. Kept 14 days at most.
+async function recapRoute(request, env) {
+  const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  if (!env.PHOTOS) return json({ error: 'storage is not set up' }, 500);
+  const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  let b = {}; try { b = await request.json(); } catch (e) {}
+  const id = String(b.quote || ''); if (!/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad job id' }, 400);
+  const k = 'recap:' + id;
+  if (b.action === 'put') {
+    if (!token) return json({ error: 'sign in first' }, 401);
+    let users = {}; try { users = (await getDoc('config/users', token)).users || {}; await getDoc('quotes/' + encodeURIComponent(id), token); } catch (e) { return json({ error: 'not allowed' }, 403); }
+    const caller = jwtEmail(token);
+    if (!(caller === String(env.ADMIN_EMAIL || '-').toLowerCase() || (users[caller] || {}).role === 'admin' || (users[caller] || {}).access === 'admin')) return json({ error: 'admin only' }, 403);
+    const m = /^data:application\/pdf;(?:filename=[^;]*;)?base64,(.+)$/.exec(String(b.pdf || '')); if (!m) return json({ error: 'not a PDF' }, 400);
+    const bytes = Uint8Array.from(atob(m[1]), c => c.charCodeAt(0)); if (bytes.length > 24e6) return json({ error: 'PDF too big' }, 413);
+    await env.PHOTOS.put(k, bytes, { expirationTtl: 14 * 86400, metadata: { for: String(b.for || '').slice(0, 40), name: String(b.name || 'Job Report.pdf').slice(0, 120), at: new Date().toISOString(), size: bytes.length } });
+    console.log('recap put', id, caller, bytes.length);
+    return json({ ok: true, size: bytes.length });
+  }
+  if (!(await saCaller(token))) return json({ error: 'service account only' }, 403);
+  if (b.action === 'get') {
+    const v = await env.PHOTOS.getWithMetadata(k, 'arrayBuffer'); if (!v || !v.value) return json({ ok: false, error: 'no recap PDF parked for this job' }, 404);
+    const u = new Uint8Array(v.value); let bin = ''; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return json({ ok: true, meta: v.metadata || {}, pdf: btoa(bin) });
+  }
+  if (b.action === 'del') { await env.PHOTOS.delete(k); return json({ ok: true }); }
+  return json({ error: 'bad action' }, 400);
 }
 async function photoRoute(request, env) {
   const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -852,6 +883,11 @@ export default {
     if (path === '/invite') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return invite(request, env);
+      return new Response('Not found', { status: 404 });
+    }
+    if (path === '/recap') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      if (request.method === 'POST') return recapRoute(request, env);
       return new Response('Not found', { status: 404 });
     }
     if (path === '/photo') {

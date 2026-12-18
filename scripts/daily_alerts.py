@@ -200,6 +200,29 @@ def geocode_jobs(today):
         print('  geo', (q.get('project') or {}).get('dtoolsProjectName') or q.get('label'), geo.get('src')); n += 1
         if n >= 25: break
 
+def weather(tok, today):
+    """v11.69.0 evening before an install: rain (50%+), strong gusts (35+ mph) or 100°F+ at the job site tomorrow -> one Teams
+    alert per job to its crew and the admin (relay kind 'weather'). Site position = schedule.geo from geocode_jobs(). Open-Meteo, no key."""
+    tmr = (datetime.fromisoformat(today) + timedelta(days=1)).date().isoformat()
+    jobs = [(qid, q) for qid, q in scheduled() if tmr in ((q.get('schedule') or {}).get('dates') or []) and q.get('wxSent') != tmr]
+    jobs = [(qid, q, (q.get('schedule') or {}).get('geo') or {}) for qid, q in jobs]
+    jobs = [j for j in jobs if j[2].get('lat') is not None]
+    if not jobs: print('  no installs tomorrow with a site position (or all alerted)'); return
+    for qid, q, g in jobs:
+        url = ('https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&daily=precipitation_probability_max,precipitation_sum,wind_gusts_10m_max,temperature_2m_max'
+               '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%%2FLos_Angeles&start_date=%s&end_date=%s') % (g['lat'], g['lng'], tmr, tmr)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'ASBC-Tools/1.0'}), timeout=20) as r: d = json.loads(r.read().decode())['daily']
+        except Exception as e: print('  weather lookup failed', qid, str(e)[:80]); continue
+        rain, inch, gust, hi = (d.get(k, [None])[0] for k in ('precipitation_probability_max', 'precipitation_sum', 'wind_gusts_10m_max', 'temperature_2m_max'))
+        why = ([f'{rain}% chance of rain' + (f' (about {inch:.2f} in)' if inch else '')] if (rain or 0) >= 50 else []) + \
+              ([f'wind gusts to {round(gust)} mph'] if (gust or 0) >= 35 else []) + ([f'high of {round(hi)}°F'] if (hi or 0) >= 100 else [])
+        name = (q.get('project') or {}).get('dtoolsProjectName') or q.get('label')
+        if not why: print('  weather ok', name, rain, gust, hi); continue
+        st = notify(tok, {'kind': 'weather', 'quote': qid, 'text': 'Tomorrow at the site: ' + ', '.join(why) + '.'})
+        if st == 200: setf('quotes/' + qid, {'wxSent': tmr})
+        print('  weather alert', name, why, st)
+
 def main():
     if not os.environ.get('FIREBASE_SA'): print('FIREBASE_SA not set: skipped'); return
     now = datetime.now(timezone.utc); lt = now.astimezone(PT); today, wd, hr = lt.date().isoformat(), lt.weekday(), lt.hour
@@ -212,6 +235,10 @@ def main():
     if only in ('', 'geo'):
         try: print('job site locations'); geocode_jobs(today)
         except Exception as e: print('::warning::geocode failed:', e)
+    if only == 'weather' or (not only and 17 <= hr < 21):   # every evening (weekend installs too)
+        try: print('install weather check'); weather(tok, today)
+        except Exception as e: print('::warning::weather failed:', e)
+    if only == 'weather': return
     if only == 'geo' or (wd > 4 and not only): print('weekend: nothing else to do' if wd > 4 else 'done'); return
     if only == 'prep' or (not only and 7 <= hr < 12): print('prep reminders'); prep(tok, today, wd)
     if only == 'nudge' or (not only and 17 <= hr < 21): print('recap nudges'); nudge(tok, today)

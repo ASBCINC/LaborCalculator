@@ -17,3 +17,10 @@ captured the same way scripts/evening_pull.mjs does. Undocumented: D-Tools can c
 
 Not seen yet: uploading a NEW file to the project (he attached an existing project file), applying a checklist template
 (Catalog/api/v1/ChecklistTemplates/GetChecklistTemplates was read), crews (Catalog/api/v1/Crews/GetCrews was read).
+
+## v11.69.0: installer task status and file upload (recorded Dec 18, 2026)
+- Completed: `PUT Project/api/v1/ProjectTasks/MarkProjectTasksAsCompleted?projectId=<id>&ids=<taskId[,taskId]>&date=MM-DD-YYYY` (no body)
+- In Progress (or any field): `POST Project/api/v1/ProjectTasks/UpdateProjectTaskFields?id=<taskId>` body `[{"field":"statusId","value":2}]` (status ids 1 New, 2 In Progress, 3 Completed)
+- Task list: `POST Project/api/v1/ProjectTasks/GetProjectTasks2` `{includeNullOrEmptyDuDate:true, projectIds:[id], resourceIds:[], statusIds:[1,2,3], search:'', sort:'DueDate', page:1, pageSize:500}` -> `{projectTasks:[{id,name,statusId,status,resourceIds,dueDate,scheduledDate,…}]}`
+- File on a task: `POST fileupload/api/v1/ProjectFileUpload/BulkUploadProjectTaskFiles?taskId=<taskId>` multipart FormData, field `files` (send WITHOUT a Content-Type header so the browser sets the boundary) -> `{uploaded:[{id,name,url}]}`
+- Used by scripts/dtools_jobs.mjs (JOBSYNC) from the hourly push.

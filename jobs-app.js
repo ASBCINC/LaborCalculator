@@ -130,7 +130,7 @@ const ipPlanCard = q => { const d = ipDevs(q), p = q.ipPlan || {}, id = (typeof 
 // Built in the browser with jsPDF (loaded only when the button is tapped); photos come from the relay.
 function loadJsPdf() { return window.jspdf ? Promise.resolve() : new Promise((res, rej) => { const t = document.createElement('script'); t.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; t.onload = res; t.onerror = () => rej(new Error('could not load the PDF tool')); document.head.appendChild(t); }); }
 async function imgData(url) { const r = await fetch(url); if (!r.ok) throw new Error('photo ' + r.status); const b = await r.blob(); return new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }); }
-async function jobPdf(btn) {
+async function jobPdf(btn, asData) {  // v11.69.0 asData: return the PDF as a data URI instead of downloading it (recap upload)
   if (!Q) return; const j = Q.job || {}, p = Q.project || {}, was = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Building PDF…'; }
   try {
@@ -180,10 +180,39 @@ async function jobPdf(btn) {
       }
       if (col === 1) y += rowH + 8; if (bad) text(bad + ' photo(s) could not be added.', { color: '#9a4b00' }); }
     const pages = doc.getNumberOfPages(); for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#777777'); doc.text(label(Q) + ' · page ' + i + ' of ' + pages, M, H - 20); }
-    doc.save(String(label(Q)).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) + ' - Job Report.pdf');
-  } catch (e) { alert('Could not build the PDF: ' + e.message); }
+    const fname = String(label(Q)).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) + ' - Job Report.pdf';
+    if (asData) return { name: fname, data: doc.output('datauristring') };
+    doc.save(fname);
+  } catch (e) { if (asData) throw e; alert('Could not build the PDF: ' + e.message); }
   if (btn) { btn.disabled = false; btn.textContent = was || 'Export PDF'; }
 }
+
+// v11.69.0 recap upload to D-Tools, step 1 of 2 (run nightly by the 24/7 PC's "recap PDFs" scheduled task, signed in as admin):
+// builds the job report PDF of every Complete report not yet uploaded and parks it in the relay (/recap, 14 days).
+// Step 2 is the hourly GitHub push (scripts/dtools_jobs.mjs): it attaches the PDF to the installer task in D-Tools and marks the job.
+window.asbcRecapStashAll = async (days, limit) => {
+  if (!ME || ME.access !== 'admin') throw new Error('admin only');
+  const since = new Date(Date.now() - (days || 60) * 864e5).toISOString(), out = [], keep = [Q, REF];
+  const snap = await db.collection('quotes').where('status', '==', 'closed').get();
+  const todo = snap.docs.filter(d => { const q = d.data(), j = q.job || {};
+    return !q.isTemplate && !q.jobDeleted && j.jobStatus === 'Complete' && j.submittedAt && j.submittedAt >= since
+      && (j.dtoolsUploaded || {}).for !== j.submittedAt && (j.recapStash || {}).for !== j.submittedAt; }).slice(0, limit || 10);
+  const token = await firebase.auth().currentUser.getIdToken();
+  try {
+    for (const d of todo) {
+      Q = d.data(); REF = d.ref; const j = Q.job || {};
+      try {
+        const pdf = await jobPdf(null, true);
+        const r = await fetch('https://yellow-cloud-830a.a-ward-612.workers.dev/recap', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ action: 'put', quote: d.id, for: j.submittedAt, name: pdf.name, pdf: pdf.data }) });
+        const o = await r.json().catch(() => ({})); if (!r.ok || !o.ok) throw new Error(o.error || ('relay ' + r.status));
+        await d.ref.update({ 'job.recapStash': { for: j.submittedAt, at: new Date().toISOString(), size: o.size || 0 } });
+        out.push({ quote: d.id, name: label(Q), ok: true, kb: Math.round((o.size || 0) / 1024) });
+      } catch (e) { out.push({ quote: d.id, name: label(Q), ok: false, err: e.message }); }
+    }
+  } finally { [Q, REF] = keep; }
+  return out;
+};
 // v10.9.8 client phone from D-Tools (primary contact), tap to call
 const phoneLine = q => { const c = (q.project || {}).clientContact; return c && c.phone ? `<div class="qmeta" style="font-size:14px;margin-top:4px">📞 ${c.name ? esc(c.name) + ' · ' : ''}<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}" style="color:#1F6FD1">${esc(c.phone)}</a></div>` : ''; };
 // v10.9.6 where the quoted time comes from (replaces the old "Job report without a labor quote" line)

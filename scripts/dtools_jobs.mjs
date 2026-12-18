@@ -5,6 +5,10 @@
 //                                          sign-in as scripts/evening_pull.mjs), captures the app's own request headers and runs
 //                                          the SAME tasks() code the ASBC sync bookmark runs (read out of calendar.html, so the two
 //                                          never drift apart). Results go back to the queue; failures add one Needs-action item.
+// v11.69.0 once a day (the 5 PM Pacific run, or STAGES=1) it also makes the D-Tools stage changes queued by job reports
+//   (same stages() code as the bookmark) and drops one "here's what changed" note in the Needs-action inbox.
+// v11.69.0 every run also (a) sets the installer task status from new job reports (Complete -> Completed, else In Progress)
+//   and (b) attaches the job recap PDF to that task once the 24/7 PC has parked it in the relay (/recap). See jobSync() below.
 // env: FIREBASE_SA, DTOOLS_EMAIL, DTOOLS_PASSWORD. D-Tools calls: docs/dtools-write-api.md.
 import fs from 'fs';
 import path from 'path';
@@ -26,6 +30,108 @@ function db() {
 const shape = x => ({ id: x.id, kind: x.kind || 'job', number: x.number || '', pname: x.pname || '', name: x.name, group: x.group || '', people: x.people || [], dates: x.dates || [], start: x.start || '09:00', end: x.end || '17:00', desc: x.desc || '', files: !!x.files, parts: !!x.parts });
 const out = (k, v) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`); };
 
+const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+async function pipeProjects(d) { try { const s = await d.collection('pipeline').doc('data').get(); return Object.values(JSON.parse((s.data() || {}).json || '{}').projects || {}); } catch (e) { return []; } }
+const stageSlot = () => process.env.STAGES === '1' || Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' }).format(new Date())) === 17;
+async function pendingStages(d) {  // same rules as dtools-schedule.js pendingStages()
+  const P = await pipeProjects(d), out = [];
+  for (const s of (await d.collection('quotes').where('dtoolsStage.done', '==', false).get()).docs) {
+    const q = s.data(), w = q.dtoolsStage || {}, pr = q.project || {};
+    const p = P.find(x => x.id === pr.dtoolsOpportunityId) || P.find(x => fold(x.name) === fold(pr.dtoolsProjectName || q.label));
+    const close = result => s.ref.set({ dtoolsStage: { done: true, result, appliedAt: new Date().toISOString() } }, { merge: true });
+    if (!p) { await close('no open D-Tools project found'); continue; }
+    if (String(p.stage || '').toLowerCase() === String(w.want).toLowerCase()) { await close('already ' + w.want); continue; }
+    if (/completed/i.test(p.stage || '')) { await close('project already Completed; not reopened'); continue; }
+    out.push({ quote: s.id, project: p.num || p.id, name: p.name, want: w.want, from: p.stage || '', url: p.url || '' });
+  }
+  return out.slice(0, 10);
+}
+async function stagesDone(d, R) {
+  for (const r of (R || []).filter(r => r && r.quote)) { const ref = d.collection('quotes').doc(r.quote), t = (((await ref.get()).data() || {}).dtoolsStage || {}).tries || 0;
+    await ref.set({ dtoolsStage: r.ok ? { done: true, result: r.from + ' → ' + r.want, appliedAt: new Date().toISOString(), via: 'hourly push' } : { done: t + 1 >= 3, tries: t + 1, result: 'failed: ' + (r.err || '') } }, { merge: true }); }
+}
+
+const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev';
+async function relay(body) {
+  const t = (await admin.app().options.credential.getAccessToken()).access_token;
+  const r = await fetch(RELAY + '/recap', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) });
+  return r.json().catch(() => ({ ok: false, error: 'relay ' + r.status }));
+}
+// job reports whose installer task status still needs setting (same rules as dtools-schedule.js pendingTasks) and Complete
+// reports whose recap PDF is parked and not uploaded yet. One item per job.
+async function pendingJobs(d) {
+  const P = await pipeProjects(d), since = new Date(Date.now() - 60 * 864e5).toISOString(), since14 = new Date(Date.now() - 14 * 864e5).toISOString(), out = [];  // statuses: reports from the last 14 days only
+  const users = ((await d.collection('config').doc('users').get()).data() || {}).users || {};
+  for (const s of (await d.collection('quotes').where('status', '==', 'closed').get()).docs) {
+    const q = s.data(), j = q.job || {}, pr = q.project || {};
+    if (q.isTemplate || q.jobDeleted || !j.submittedAt || j.submittedAt < since) continue;
+    const dt = q.dtoolsTasks || {}, status = j.submittedAt >= since14 && dt.for !== j.submittedAt && !(dt.tries >= 3 && dt.triesFor === j.submittedAt);
+    const upload = j.jobStatus === 'Complete' && (j.recapStash || {}).for === j.submittedAt && (j.dtoolsUploaded || {}).for !== j.submittedAt && !(j.uploadTries >= 3);
+    if (!status && !upload) continue;
+    const p = P.find(x => x.id === pr.dtoolsOpportunityId) || P.find(x => fold(x.name) === fold(pr.dtoolsProjectName || q.label)) || {};
+    const techs = [...new Set((j.log || []).flatMap(r => Array.isArray(r.techs) ? r.techs : (r.who ? [r.who] : [])).concat((q.schedule || {}).techs || []))].map(e => (users[e] || {}).name || e);
+    out.push({ quote: s.id, for: j.submittedAt, project: p.num || '', number: p.number || pr.dtoolsOppNumber || '', name: p.name || pr.dtoolsProjectName || q.label || '', url: p.url || '', techs,
+      dates: [...new Set((j.log || []).map(r => r.date).filter(Boolean))].sort(), target: j.jobStatus === 'Complete' ? 'Completed' : 'In Progress',
+      status, upload, taskIds: dt.for === j.submittedAt ? (dt.taskIds || []) : [] });
+  }
+  return out.slice(0, 10);
+}
+// runs IN the signed-in D-Tools page (calls: docs/dtools-write-api.md). Finds the installer task(s) for each job: tasks on D-Tools
+// calendar events for that project around the report's dates, then tasks due/scheduled then, then the only open task with one
+// of the techs on it. Never guesses between several.
+const JOBSYNC = async (A, h, J) => {
+  const H = Object.assign({}, h); delete H['Content-Type'];
+  const post = (u, b) => fetch(A + u, { method: 'POST', headers: h, body: JSON.stringify(b) }).then(r => { if (!r.ok) throw new Error(u.split('?')[0].split('/').pop() + ' ' + r.status); return r.json().catch(() => ({})); });
+  const day = (s, n) => { const x = new Date(s + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const f = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  let U = []; try { U = await fetch(A + 'Catalog/api/v1/Users/GetUsers', { headers: h }).then(r => r.json()); } catch (e) {}
+  let PL = null;  // all projects (open, then archived) for jobs whose numeric project id isn't in the pipeline
+  const plist = async ar => { let L = []; for (let pg = 1; pg <= 30; pg++) { let s = []; try { s = await post('Project/api/v1/Projects/GetProjectsByStages', { stageIds: [], stageGroupIds: [], priorityIds: [], buildingTypeIds: [], projectTypeIds: [], marketSectorIds: [], projectManagerIds: [], engineerIds: [], salespersonIds: [], leadTechnicianIds: [], siManagedTypeIds: [], fulfillmentLocationIds: [], branchIds: [], mappedIntegrationIds: [], unmappedIntegrationIds: [], archived: ar, fields: 'id,name,number', sort: '', page: pg, pageSize: 200 }) || []; } catch (e) { break; }
+    const nw = s.flatMap(y => y.projects || []).filter(q => !L.some(z => z.id === q.id)); if (!nw.length) break; L = L.concat(nw); } return L; };
+  const findPid = async x => { const n = f(x.number), m = f(x.name); if (!n && !m) return 0;
+    for (const ar of [false, true]) { PL = PL || {}; if (!PL[ar]) PL[ar] = await plist(ar); const L = PL[ar];
+      const hit = L.filter(p => (n && f(p.number) === n) || (m && f(p.name) === m)); if (hit.length === 1) return hit[0].id;
+      const loose = L.filter(p => (n && f(p.number).includes(n)) || (m && f(p.name).includes(m))); if (loose.length === 1) return loose[0].id; }
+    return 0; };
+  const R = [];
+  for (const x of J) {
+    const r = { quote: x.quote, ok: false, taskIds: [], set: '', uploaded: false };
+    try {
+      const pid = Number(x.project) || await findPid(x); if (!pid) throw new Error('D-Tools project not found (' + (x.number || x.name) + ')');
+      const tech = (U || []).filter(u => x.techs.some(n => f(n) === f(u.name) || (f(n).split(' ')[0] === f(u.name).split(' ')[0] && f(n).split(' ').length === 1))).map(u => u.id);
+      const all = (await post('Project/api/v1/ProjectTasks/GetProjectTasks2', { includeNullOrEmptyDuDate: true, projectIds: [pid], resourceIds: [], statusIds: [1, 2, 3], search: '', sort: 'DueDate', page: 1, pageSize: 500 })).projectTasks || [];
+      const mine = all.filter(t => !tech.length || (t.resourceIds || []).some(i => tech.includes(i)));
+      let ids = (x.taskIds || []).filter(i => all.some(t => t.id === i)), how = 'saved';
+      if (!ids.length && x.dates.length) { const a = day(x.dates[0], -3), b = day(x.dates[x.dates.length - 1], 1);
+        const ev = (await post('Project/api/v1/Events/GetEvents3', { typeIds: [2], startDate: a, endDate: b, projectIds: [pid], resourceIds: [], ignoreCompletedProjectEvents: false, ignoreCompletedServiceCallEvents: true, search: '' })).events || [];
+        ids = [...new Set(ev.filter(e => !tech.length || (e.resources || []).some(p => tech.includes(p.id) || tech.includes(p.resourceId) || U.some(u => tech.includes(u.id) && f(u.name) === f(p.name)))).flatMap(e => (e.tasks || []).map(t => t.id)))].filter(i => mine.some(t => t.id === i)); how = 'calendar';
+        if (!ids.length) { ids = mine.filter(t => { const d = String(t.scheduledDate || t.dueDate || '').slice(0, 10); return d && d >= a && d <= b; }).map(t => t.id); how = 'due date'; } }
+      if (!ids.length) { const open = mine.filter(t => t.statusId !== 3); if (open.length === 1) { ids = [open[0].id]; how = 'only open task'; } }
+      if (!ids.length) throw new Error(mine.length ? 'could not tell which of ' + mine.length + ' tasks is this job (no task on the D-Tools calendar on the report dates)' : 'no task with ' + (x.techs.join(', ') || 'the techs') + ' on it');
+      r.taskIds = ids; r.how = how; r.tasks = ids.map(i => (all.find(t => t.id === i) || {}).name || i);
+      if (x.status) {
+        if (x.target === 'Completed') { const go = ids.filter(i => (all.find(t => t.id === i) || {}).statusId !== 3);
+          if (go.length) { const d = x.dates[x.dates.length - 1] || new Date().toISOString().slice(0, 10);
+            const q = await fetch(A + 'Project/api/v1/ProjectTasks/MarkProjectTasksAsCompleted?projectId=' + pid + '&ids=' + go.join(',') + '&date=' + d.slice(5, 7) + '-' + d.slice(8, 10) + '-' + d.slice(0, 4), { method: 'PUT', headers: h });
+            if (!q.ok) throw new Error('MarkProjectTasksAsCompleted ' + q.status); }
+          r.set = go.length ? 'Completed' : 'already Completed';
+        } else { const go = ids.filter(i => (all.find(t => t.id === i) || {}).statusId === 1);
+          for (const i of go) await post('Project/api/v1/ProjectTasks/UpdateProjectTaskFields?id=' + i, [{ field: 'statusId', value: 2 }]);
+          r.set = go.length ? 'In Progress' : 'already ' + ((all.find(t => t.id === ids[0]) || {}).status || 'set'); }
+      }
+      if (x.pdf) {
+        const bin = atob(x.pdf), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const fd = new FormData(); fd.append('files', new Blob([u8], { type: 'application/pdf' }), x.pdfName || 'Job Report.pdf');
+        const q = await fetch(A + 'fileupload/api/v1/ProjectFileUpload/BulkUploadProjectTaskFiles?taskId=' + ids[0], { method: 'POST', headers: H, body: fd });
+        if (!q.ok) throw new Error('recap upload ' + q.status); r.uploaded = true;
+      }
+      r.ok = true;
+    } catch (e) { r.err = e.message; }
+    R.push(r);
+  }
+  return R;
+};
+
 async function check() {
   const d = db(), col = d.collection('dtoolsTasks'), now = Date.now();
   for (const s of (await col.where('status', '==', 'sending').get()).docs) {
@@ -34,9 +140,12 @@ async function check() {
     console.log('marked interrupted:', s.id);
   }
   const T = (await col.where('status', '==', 'approved').get()).docs.map(s => ({ id: s.id, ...s.data() })).sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(0, 5).map(shape);
-  fs.writeFileSync(Q, JSON.stringify(T));
+  const P = stageSlot() ? await pendingStages(d) : [], J = await pendingJobs(d);
+  fs.writeFileSync(Q, JSON.stringify({ T, P, J }));
+  console.log(`${J.length} job report(s) to sync` + (J.length ? ': ' + J.map(x => x.name + (x.status ? ' → ' + x.target : '') + (x.upload ? ' + recap' : '')).join('; ') : ''));
   console.log(`${T.length} approved job(s) waiting` + (T.length ? ': ' + T.map(x => x.name + ' / ' + (x.pname || x.number)).join('; ') : ''));
-  out('count', T.length);
+  console.log(stageSlot() ? `${P.length} stage change(s) waiting` + (P.length ? ': ' + P.map(x => x.name + ' → ' + x.want).join('; ') : '') : 'stage changes: only in the 5 PM run');
+  out('count', T.length + P.length + J.length);
 }
 
 const loginForm = async page => !!(await page.locator('input[type="email"], input[placeholder*="email" i], input[type="password"]').count());
@@ -70,6 +179,13 @@ async function pickAccount(page) {
   }
   throw new Error('could not pick the live ASBC Inc account');
 }
+function bmSource(start, end) {  // a function out of the bookmark (calendar.html's DT_BOOKMARK string)
+  const h = fs.readFileSync(path.join(ROOT, 'calendar.html'), 'utf8'), m = h.match(/const DT_BOOKMARK = ("(?:[^"\\]|\\.)*");/);
+  if (!m) throw new Error('DT_BOOKMARK not found in calendar.html');
+  const bm = JSON.parse(m[1]), a = bm.indexOf(start), b = bm.indexOf(end, a);
+  if (a < 0 || b < 0) throw new Error(start + ' not found in the bookmark');
+  return bm.slice(a, b + end.length);
+}
 function tasksSource() {  // the bookmark's own tasks() function, out of calendar.html's DT_BOOKMARK string
   const h = fs.readFileSync(path.join(ROOT, 'calendar.html'), 'utf8'), m = h.match(/const DT_BOOKMARK = ("(?:[^"\\]|\\.)*");/);
   if (!m) throw new Error('DT_BOOKMARK not found in calendar.html');
@@ -79,31 +195,36 @@ function tasksSource() {  // the bookmark's own tasks() function, out of calenda
 }
 
 async function push() {
-  const T = JSON.parse(fs.readFileSync(Q, 'utf8')); if (!T.length) return console.log('nothing to push');
-  const d = db(), col = d.collection('dtoolsTasks'), src = tasksSource(), now = () => new Date().toISOString();
+  const q0 = JSON.parse(fs.readFileSync(Q, 'utf8')), T = Array.isArray(q0) ? q0 : (q0.T || []), P = Array.isArray(q0) ? [] : (q0.P || []), J = (Array.isArray(q0) ? [] : (q0.J || []));
+  if (!T.length && !P.length && !J.length) return console.log('nothing to push');
+  db();
+  for (const x of J.filter(x => x.upload)) { const o = await relay({ action: 'get', quote: x.quote });  // the parked recap PDF
+    if (o.ok) { x.pdf = o.pdf; x.pdfName = (o.meta || {}).name; } else { x.upload = false; x.noPdf = o.error || 'not parked'; } }
+  const d = db(), col = d.collection('dtoolsTasks'), src = tasksSource(), ssrc = bmSource('const stages=async P=>{', '}}return R};'), now = () => new Date().toISOString();
   for (const x of T) await col.doc(x.id).set({ status: 'sending', sendingAt: now() }, { merge: true });
   const back = async why => { for (const x of T) await col.doc(x.id).set({ status: 'approved', sendingAt: null }, { merge: true }); throw new Error(why); };
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ headless: true });
-  let TR;
+  let TR, SR, JR;
   try {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     page.setDefaultTimeout(60000);
     await page.goto('https://d-tools.cloud/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(5000);
     try { if (await loginForm(page)) { if (!EMAIL || !PASS) throw new Error('no DTOOLS_EMAIL/DTOOLS_PASSWORD secrets'); await signIn(page); } await pickAccount(page); }
     catch (e) { await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }).catch(() => {}); await back('D-Tools sign-in failed: ' + e.message); }
-    const res = await page.evaluate(async ({ src, T }) => {
+    const res = await page.evaluate(async ({ src, ssrc, jsrc, T, P, J }) => {
       const H = {}, o = XMLHttpRequest.prototype.setRequestHeader;
       XMLHttpRequest.prototype.setRequestHeader = function (k, v) { H[k] = v; return o.apply(this, arguments); };
       try { history.pushState({}, '', location.pathname === '/projects' ? '/dashboard/opportunities' : '/projects'); dispatchEvent(new PopStateEvent('popstate'));
         for (let i = 0; i < 30 && !H.DTToken; i++) await new Promise(r => setTimeout(r, 500)); } finally { XMLHttpRequest.prototype.setRequestHeader = o; }
       if (!H.DTToken) return { noToken: true };
       const A = 'https://api.d-tools.cloud/', h = { Authorization: H.Authorization, 'Ocp-Apim-Subscription-Key': H['Ocp-Apim-Subscription-Key'], DTToken: H.DTToken, 'Content-Type': 'application/json', Accept: 'application/json', 'Referrer-Full-URL': location.href };
-      const tasks = new Function('A', 'h', src + ';return tasks;')(A, h);
-      return { TR: await tasks(T) };
-    }, { src, T });
+      const tasks = new Function('A', 'h', src + ';return tasks;')(A, h), stages = new Function('A', 'h', ssrc + ';return stages;')(A, h);
+      const jobSync = new Function('return ' + jsrc)();
+      return { SR: P.length ? await stages(P.map(({ url, ...x }) => x)) : [], TR: T.length ? await tasks(T) : [], JR: J.length ? await jobSync(A, h, J.filter(x => x.status || x.pdf)) : [] };
+    }, { src, ssrc, jsrc: JOBSYNC.toString(), T, P, J });
     if (res.noToken) { await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }).catch(() => {}); await back('no D-Tools session token (signed out?)'); }
-    TR = res.TR;
+    TR = res.TR; SR = res.SR; JR = res.JR;
   } finally { await browser.close().catch(() => {}); }
   const fails = [];
   for (const r of TR || []) {
@@ -114,6 +235,29 @@ async function push() {
     if (!r.ok) fails.push({ id: 'dtjob-fail-' + r.id, title: `D-Tools job not created: ${t.name} · ${t.pname || t.number}`.slice(0, 120), detail: `Failed at ${r.step}: ${r.err}.${r.taskId ? ' The task was created (id ' + r.taskId + '); check it in D-Tools before tapping Retry.' : ''} Open the Install Calendar > Send job to D-Tools to Retry or Remove it.`, project: t.pname || '', source: 'dtools', kind: 'action', url: 'https://asbcinc.github.io/LaborCalculator/calendar.html', at: now() });
   }
   for (const x of T.filter(x => !(TR || []).some(r => r.id === x.id))) await col.doc(x.id).set({ status: 'approved', sendingAt: null }, { merge: true });  // not reached this run (max 5)
+  if (SR && SR.length) {
+    await stagesDone(d, SR);
+    const ok = SR.filter(r => r.ok), bad = SR.filter(r => !r.ok), day = now().slice(0, 10);
+    SR.forEach(r => console.log(`stage ${r.name}: ` + (r.ok ? `${r.from || '?'} → ${r.want}` : 'FAILED ' + r.err)));
+    fails.push({ id: 'dtstages-' + day, title: `D-Tools stages updated: ${ok.length} changed` + (bad.length ? `, ${bad.length} failed` : ''), source: 'dtools', kind: bad.length ? 'action' : 'review',
+      detail: SR.map(r => `${r.name}: ` + (r.ok ? `${r.from || '?'} → ${r.want}` : `FAILED (${r.err}); tried again tomorrow, up to 3 times`)).join(' · ') + '. From job reports; made by the daily 5 PM push.', url: (SR.find(r => r.url) || {}).url || '' });
+  }
+  for (const r of JR || []) {  // installer task status + recap upload
+    const x = J.find(y => y.quote === r.quote) || {}, ref = d.collection('quotes').doc(r.quote), cur = ((await ref.get()).data() || {}), dt = cur.dtoolsTasks || {}, at = now();
+    console.log(`job ${x.name}: ` + (r.ok ? `task ${(r.tasks || []).join(', ')} (${r.how})` + (r.set ? ' → ' + r.set : '') + (r.uploaded ? ', recap attached' : '') : 'FAILED ' + r.err));
+    if (r.ok) {
+      if (x.status) await ref.set({ dtoolsTasks: { for: x.for, at, result: r.set ? 'set to ' + r.set : 'checked', taskIds: r.taskIds, via: 'hourly push' } }, { merge: true });
+      else if (r.taskIds.length && dt.for === x.for) await ref.set({ dtoolsTasks: { taskIds: r.taskIds } }, { merge: true });
+      if (r.uploaded) { await ref.update({ 'job.dtoolsUploaded': { for: x.for, at, by: 'hourly push' } }); await relay({ action: 'del', quote: r.quote }).catch(() => {}); }
+    } else {
+      const tries = (dt.triesFor === x.for ? dt.tries || 0 : 0) + 1;
+      if (x.status) await ref.set({ dtoolsTasks: { tries, triesFor: x.for, lastErr: r.err, lastAt: at } }, { merge: true });
+      if (x.upload) await ref.update({ 'job.uploadTries': ((cur.job || {}).uploadTries || 0) + 1 });
+      if (tries >= 3 || (!x.status && x.upload))
+        fails.push({ id: 'dtsync-' + r.quote + '-' + String(x.for).slice(0, 16), title: `D-Tools task not updated: ${x.name}`.slice(0, 120), source: 'dtools', kind: 'action', project: x.name,
+          detail: `${r.err}. Set the installer task to ${x.target}` + (x.upload ? ' and attach the job recap PDF' : '') + ' by hand in D-Tools (tried 3 times).', url: x.url || ('https://asbcinc.github.io/LaborCalculator/jobs.html?quote=' + encodeURIComponent(r.quote)) });
+    }
+  }
   if (fails.length) await addItems(d, fails);
 }
 

@@ -698,3 +698,13 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 ## v11.68.0 (Dec 18, 2026)
 - Install Calendar shows Send-job-to-D-Tools entries right away (blue "⏳" on the day; agenda row with status: waiting for approval / going to D-Tools / sending / failed / in D-Tools, syncing) until the D-Tools calendar sync brings the real event in (or 6 h after it was written).
 - Follow-ups on completed projects: "What are you scheduling?" = Follow-up. Any project (completed ones are archived in D-Tools; suggestions from recent D-Tools calendar projects and finished job reports, or type the number/name). Writes a D-Tools calendar event (Scheduled Event) on the project with the follow-up notes and the people; if D-Tools refuses a plain event, it makes a "Follow-up" task in the first task group plus the event. No files or parts. Bookmark tasks() also searches archived projects and matches loosely by number or name (unique match only).
+
+## v11.69.0 (Dec 18, 2026): D-Tools hand work automated, install weather alerts
+- Hourly push (scripts/dtools_jobs.mjs, .github/workflows/dtools-jobs.yml) now also:
+  - sets the installer task status from new job reports (last 14 days): Complete -> Completed, otherwise New -> In Progress. Finds the task from the D-Tools calendar events on the report dates (techs assigned), then due/scheduled dates, then the only open task with a tech on it; never guesses between several. Saves taskIds on quote.dtoolsTasks. 3 failed tries -> one Needs-action item.
+  - attaches the job recap PDF to that task once it's parked in the relay (/recap), then marks job.dtoolsUploaded and deletes the parked copy.
+  - once a day (the 5 PM Pacific run) makes the stage changes queued by job reports (same stages() code as the bookmark) and adds one "D-Tools stages updated" Needs-action note listing them.
+- Jobs page: jobPdf(btn, asData) can return a data URI; window.asbcRecapStashAll() builds every unuploaded Complete recap and parks it in the relay (run nightly by the 24/7 PC scheduled task "ASBC recap PDFs to D-Tools").
+- Relay: /recap (put = admin app session; get/del = service account; KV, 14 days); notify kind 'weather' (crew + admin).
+- daily_alerts.py weather(): 5-9 PM Pacific every day, installs tomorrow with a site position: 50%+ rain, 35+ mph gusts or 100°F+ -> one Teams alert per job (quote.wxSent).
+- New Claude scheduled task on the 24/7 PC: "ASBC 24/7 PC daily self-check" (10:17 PM): scheduled task runs, GitHub Actions, browser sign-ins, Drive sync -> one Needs-action item only when something's wrong.
