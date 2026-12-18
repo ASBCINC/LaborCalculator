@@ -1,0 +1,48 @@
+name: Send jobs to D-Tools (hourly)
+
+# v11.66.0 Writes approved "Send job to D-Tools" jobs (Install Calendar) into D-Tools without a bookmark click.
+# Most hours there is nothing queued: the check step reads the queue and stops in seconds (no browser).
+# When jobs are waiting it signs in to D-Tools headlessly (DTOOLS_EMAIL / DTOOLS_PASSWORD) and runs the same code as
+# the ASBC sync bookmark. Standard runners in this public repo are free.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: dtools-jobs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the queue
+        id: q
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          node scripts/dtools_jobs.mjs check
+      - name: Write queued jobs into D-Tools
+        if: steps.q.outputs.count != '0' && steps.q.outputs.count != ''
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          DTOOLS_EMAIL: ${{ secrets.DTOOLS_EMAIL }}
+          DTOOLS_PASSWORD: ${{ secrets.DTOOLS_PASSWORD }}
+        run: |
+          npm install --no-save --silent playwright@1 > /dev/null 2>&1
+          npx playwright install chromium --with-deps > /dev/null 2>&1
+          node scripts/dtools_jobs.mjs push
+      - name: Save failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dtools-jobs-failure
+          path: /tmp/dt_fail.png
+          if-no-files-found: ignore

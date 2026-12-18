@@ -56,7 +56,7 @@
       <label for="dtDesc">Notes for the calendar event</label><textarea id="dtDesc" rows="3" maxlength="1000"></textarea>
       <div id="dtErr" style="color:#B42318;font-size:13px;min-height:16px"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button type="submit" class="btn" id="dtGo" style="border-color:#1F6FD1;color:#1F6FD1">${admin ? 'Add to the D-Tools queue' : 'Send for approval'}</button></div>
-      <div style="color:#4B5563;font-size:12px;margin-top:6px">${admin ? 'Queued jobs are written to D-Tools the next time you click <b>ASBC sync</b> on D-Tools.' : 'Anthony approves it, then it goes into D-Tools with his next ASBC sync.'}</div>
+      <div style="color:#4B5563;font-size:12px;margin-top:6px">${admin ? 'Queued jobs go into D-Tools automatically within about an hour (or right away when you click <b>ASBC sync</b> on D-Tools).' : 'Anthony approves it, then it goes into D-Tools automatically within about an hour.'}</div>
       <div id="dtQ" style="margin-top:14px;border-top:1px solid #E3E7EE;padding-top:10px"></div></form>`;
     bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
     document.body.appendChild(bg);
@@ -81,15 +81,15 @@
       const d = { status: admin ? 'approved' : 'requested', number: p.number || '', pname: p.name || '', opp: p.opp, client: p.clientName || '', name: v('dtName').slice(0, 120), group: v('dtGroup').slice(0, 80), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), files: $('dtFiles').checked, parts: $('dtParts').checked, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
       if (admin) { d.approvedBy = ME.email; d.approvedAt = d.at; }
       $('dtGo').disabled = true; err.textContent = '';
-      try { await COL().add(d); bg.querySelector('form').reset(); pre(); $('dtD1').value = def; $('dtD2').value = def; $('dtGo').disabled = false; err.style.color = '#0E7A4D'; err.textContent = admin ? 'Queued. Click ASBC sync on D-Tools to write it.' : 'Sent to Anthony for approval.'; listQ(); badge(ME); }
+      try { await COL().add(d); bg.querySelector('form').reset(); pre(); $('dtD1').value = def; $('dtD2').value = def; $('dtGo').disabled = false; err.style.color = '#0E7A4D'; err.textContent = admin ? 'Queued. It goes into D-Tools within about an hour (or click ASBC sync on D-Tools now).' : 'Sent to Anthony for approval.'; listQ(); badge(ME); }
       catch (x) { $('dtGo').disabled = false; err.style.color = '#B42318'; err.textContent = 'Could not save: ' + (x.message || x); }
     });
     async function listQ() {
       const box = $('dtQ'); if (!box) return;
       let L = []; try { L = (await COL().get()).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { box.innerHTML = ''; return; }
-      const open = L.filter(x => ['requested', 'approved', 'failed'].includes(x.status)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+      const open = L.filter(x => ['requested', 'approved', 'sending', 'failed'].includes(x.status)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
       const recent = L.filter(x => ['done', 'declined'].includes(x.status)).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 5);
-      const badgeOf = s => ({ requested: '<span style="color:#92400E">NEEDS APPROVAL</span>', approved: '<span style="color:#1F6FD1">QUEUED</span>', failed: '<span style="color:#B42318">FAILED</span>', done: '<span style="color:#0E7A4D">IN D-TOOLS</span>', declined: '<span style="color:#6B7280">DECLINED</span>' }[s] || s);
+      const badgeOf = s => ({ requested: '<span style="color:#92400E">NEEDS APPROVAL</span>', approved: '<span style="color:#1F6FD1">QUEUED</span>', sending: '<span style="color:#1F6FD1">SENDING…</span>', failed: '<span style="color:#B42318">FAILED</span>', done: '<span style="color:#0E7A4D">IN D-TOOLS</span>', declined: '<span style="color:#6B7280">DECLINED</span>' }[s] || s);
       const row = x => `<div style="border:1px solid #E3E7EE;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">
         <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.name)} · ${esc(x.pname || x.number)}</b><span style="font-size:11px;font-weight:700">${badgeOf(x.status)}</span></div>
         <div style="color:#4B5563">${esc(span(x.dates || []))} · ${esc(t12(x.start))}–${esc(t12(x.end))}${(x.people || []).length ? ' · ' + esc(x.people.join(', ')) : ''} · by ${esc(x.byName || x.by)}</div>
