@@ -681,3 +681,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.63.0 (Dec 17, 2026)
 - Jobs page shows pending jobs only. Completed reports (submitted / closed, last 30 days) moved to their own page (jobs.html?done=1, "Completed jobs (N)" button; installers get a "Completed reports" button). It groups Awaiting approval and Approved & closed; open one to review, approve or edit. Archive (30+ days) unchanged. Installers keep a job submitted today on the main page to log the day; Needs attention still checks completed jobs.
+
+## v11.64.0 (Dec 17, 2026)
+- Jobs page: "Won: needs scheduling" replaced by "Needs scheduling, team requests": the open Request Team Scheduling holds from the Install Calendar (type, team or techs, dates, time, who asked, details), with Calendar, "Scheduled, clear hold" and "Cancel request" (same people and Teams notice as on the calendar). Won quotes are still reachable from the Quote Log.

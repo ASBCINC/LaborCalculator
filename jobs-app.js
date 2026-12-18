@@ -293,7 +293,7 @@ async function showList() {
     : ME.role === 'tech'
     ? [['Assigned to you', jobs.filter(q => q.status === 'scheduled')], ['Submitted reports', jobs.filter(q => ['submitted', 'closed'].includes(q.status))]]
     : [['Older reports awaiting approval', jobs.filter(q => q.status === 'submitted')], ['Won: needs scheduling', jobs.filter(q => q.status === 'won')], ['Scheduled', jobs.filter(q => q.status === 'scheduled' && dated(q))], ['Not on the calendar', jobs.filter(q => q.status === 'scheduled' && !dated(q))], ['Submitted reports', jobs.filter(q => q.status === 'closed')]];
-  if (!ARCH && !DONE) for (let i = groups.length - 1; i >= 0; i--) if (['Job reports', 'Older reports awaiting approval', 'Submitted reports'].includes(groups[i][0])) groups.splice(i, 1);
+  if (!ARCH && !DONE) for (let i = groups.length - 1; i >= 0; i--) if (['Job reports', 'Older reports awaiting approval', 'Submitted reports', 'Won: needs scheduling'].includes(groups[i][0])) groups.splice(i, 1);
   const doneBtn = `<a class="qbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="./jobs.html?done=1">✓ Completed jobs (${doneList.length}) ›</a>`;
   app().innerHTML = (DONE ? `<div class="qactions" style="margin:0 0 6px"><a class="qbtn" href="./jobs.html">‹ Back to pending jobs</a></div><div class="qmeta" style="margin:0 0 8px">Completed job reports from the last 30 days. Open one to review, approve or edit it.</div>` : ARCH ? `<div class="qactions" style="margin:0 0 6px"><a class="qbtn" href="./jobs.html">‹ Back to current jobs</a></div><div class="sect">Archive: reports older than 30 days (${archived.length})</div>` : ME.role === 'rep' ? `<div class="qactions" style="margin:0 0 6px">${doneBtn}</div>` : `<div class="qactions" style="margin:0 0 6px"><button class="qbtn gold" onclick="showNew()">+ Unscheduled / emergency visit</button>${doneBtn}</div>` + (ME.role === 'admin' ? attentionCard(allCur) : '')) + groups.filter(g => g[1].length || !['Not on the calendar', 'Older reports awaiting approval'].includes(g[0])).map(([t, list]) => `<div class="sect">${esc(t)} (${list.length})</div>` + (t === 'Not on the calendar' ? '<div class="qmeta" style="margin:-4px 0 8px">Marked scheduled but no install date. Open one to add dates, or Delete it.</div>' : '') +
     (list.length ? list.sort((a, b) => first(a).localeCompare(first(b))).map(q => `<a href="?quote=${encodeURIComponent(q._id)}" style="text-decoration:none;color:inherit"><div class="qrow ${teamCls(q)}">
@@ -303,7 +303,7 @@ async function showList() {
       <div class="qmeta">${esc(((q.schedule || {}).techs || []).map(e => nameOf(e) + (((q.schedule || {}).selfAdded || []).includes(e) ? ' (added self)' : '')).join(', '))}${teamCls(q) && teamCls(q) !== 'BOTH' ? ` <span class="tm ${teamCls(q)}">${teamCls(q)} Team</span>` : ''}</div>${ME.role === 'admin' ? `<button class="qbtn qbtn-del" style="margin-top:6px" onclick="event.preventDefault();event.stopPropagation();deleteJob('${esc(q._id)}')">Delete</button>` : ''}</div></div></div></a>`).join('') : '<div class="empty" style="padding:10px 0">None</div>')).join('')
     + (!ARCH && archived.length ? `<p class="qmeta" style="margin-top:14px"><a href="./jobs.html?archive=1" style="color:#1F6FD1">Archive: ${archived.length} report${archived.length === 1 ? '' : 's'} older than 30 days ›</a></p>` : '')
     + (ME.role === 'admin' && !ARCH ? '<p class="qmeta" style="margin-top:14px">To schedule any quote (even one not yet Won), open it from the Quote Log and tap Job.</p>' : '');
-  if (!ARCH && !DONE && ME.role !== 'rep') { const a = app().querySelector('.qactions'); a ? a.insertAdjacentHTML('afterend', '<div id="evJobs"></div>') : app().insertAdjacentHTML('afterbegin', '<div id="evJobs"></div>'); fillEventJobs(); }
+  if (!ARCH && !DONE && ME.role !== 'rep') { const a = app().querySelector('.qactions'); a ? a.insertAdjacentHTML('afterend', '<div id="reqJobs"></div><div id="evJobs"></div>') : app().insertAdjacentHTML('afterbegin', '<div id="reqJobs"></div><div id="evJobs"></div>'); fillReqJobs(); fillEventJobs(); }
 }
 
 // ---------- v10.9.0 installer view: Today / Needs your report / Coming up / Submitted ----------
@@ -533,6 +533,39 @@ async function dismissEventJob(evId, btn) {
     (window.__fromEv = window.__fromEv || new Set()).add(evId);
     fillEventJobs();
   } catch (x) { btn.disabled = false; alert('Could not remove it: ' + (x.code || x.message)); }
+}
+
+// ---------- v11.64.0 "Needs scheduling" = the open team scheduling requests from the Install Calendar ----------
+// (teamRequests with status 'hold'; replaces the old "Won: needs scheduling" list). Clear / cancel works like the calendar:
+// admin, the person who asked, or the team's scheduler (LA Ivan, SF Eugene); the relay tells everyone involved.
+const REQ_TEAM = { SF: 'SF Team', LA: 'LA Team' }, REQ_SCHED_J = { LA: 'ivan', SF: 'eugene' };
+const reqDs = r => (r.dates && r.dates.length ? r.dates : [r.date]).slice().sort();
+const t12j = v => { if (!v) return ''; const [h, m] = String(v).split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+async function fillReqJobs() {
+  const box = document.getElementById('reqJobs'); if (!box) return;
+  let reqs = []; try { reqs = (await db.collection('teamRequests').where('status', '==', 'hold').get()).docs.map(d => ({ _id: d.id, ...d.data() })); } catch (e) { box.innerHTML = ''; return; }
+  reqs.sort((a, b) => reqDs(a)[0].localeCompare(reqDs(b)[0]));
+  const me1 = String(nameOf(ME.email) || '').trim().split(/[\s@.]+/)[0].toLowerCase();
+  const can = r => ME.access === 'admin' || ME.role === 'admin' || r.by === ME.email || me1 === REQ_SCHED_J[r.team];
+  const t = TODAY();
+  box.innerHTML = `<div class="sect">Needs scheduling · team requests (${reqs.length})</div>
+    <div class="qmeta" style="margin:-4px 0 8px">Open "Request Team Scheduling" holds from the Install Calendar. Clear one once it's on the D-Tools calendar (that also happens on its own when the event shows up).</div>` +
+    (reqs.length ? reqs.map(r => { const ds = reqDs(r), when = r.start ? t12j(r.start) + (r.end ? '–' + t12j(r.end) : '') : 'Time TBD';
+      return `<div class="qrow"><div class="qtop"><div style="min-width:0"><div class="qname">${esc(r.type || 'Request')} · ${esc(r.techs && r.techs.length ? r.techs.join(', ') : REQ_TEAM[r.team] || r.team)} <span class="st st-scheduled">HOLD</span>${ds[ds.length - 1] < t ? ' <span class="st st-submitted">PAST</span>' : ''}</div>
+        <div class="qmeta">${esc(ds.length > 1 ? fmtDate(ds[0]) + ' – ' + fmtDate(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : fmtDate(ds[0]))} · ${esc(when)} · ${esc(REQ_TEAM[r.team] || r.team || '')} · requested by ${esc(r.byName || nameOf(r.by))}</div>
+        ${r.details ? `<div class="qmeta" style="white-space:pre-line">${esc(String(r.details).slice(0, 400))}</div>` : ''}</div>
+        <div style="display:flex;flex-direction:column;gap:6px;flex:none"><a class="qbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="./calendar.html?date=${encodeURIComponent(ds[0])}">Calendar</a>
+        ${can(r) ? `<button class="qbtn gold" onclick="closeReq('${esc(r._id)}','scheduled',this)">Scheduled, clear hold</button><button class="qbtn" onclick="closeReq('${esc(r._id)}','cancelled',this)">Cancel request</button>` : ''}</div></div></div>`; }).join('')
+      : '<div class="qmeta" style="margin-bottom:10px">No open requests.</div>');
+}
+async function closeReq(id, st, btn) {
+  if (st === 'cancelled' && !confirm('Cancel this scheduling request? Everyone on it is told.')) return;
+  btn.disabled = true;
+  try {
+    await db.collection('teamRequests').doc(id).update({ status: st, closedBy: ME.email, closedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    try { const tk = await firebase.auth().currentUser.getIdToken(); fetch('https://yellow-cloud-830a.a-ward-612.workers.dev/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify({ kind: 'teamReqDone', req: id }) }).catch(() => {}); } catch (e) {}
+    fillReqJobs();
+  } catch (x) { btn.disabled = false; alert('Could not update the request: ' + (x.code || x.message)); }
 }
 // ---------- v8.24.0: steps, missing-field sheet, steppers, autosave, edit & resubmit ----------
 let STEP = 1, EDIT = false, SAVE_T = null, ADD_DAY = false;  // v10.1.0 ADD_DAY: edit opened from "Log another day"
