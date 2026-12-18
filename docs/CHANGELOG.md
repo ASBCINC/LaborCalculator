@@ -684,3 +684,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.64.0 (Dec 17, 2026)
 - Jobs page: "Won: needs scheduling" replaced by "Needs scheduling, team requests": the open Request Team Scheduling holds from the Install Calendar (type, team or techs, dates, time, who asked, details), with Calendar, "Scheduled, clear hold" and "Cancel request" (same people and Teams notice as on the calendar). Won quotes are still reachable from the Quote Log.
+
+## v11.65.0 (Dec 18, 2026)
+- Send job to D-Tools (option 2). Install Calendar has a "Send job to D-Tools" button (admin, management, store director, assistant): pick a won project, a template (Install day, Rough-in, Trim, Programming, Service call, or custom task name and task group), installers, day(s), time, notes, "attach all project files" and "add approved parts". Admin entries are queued; others wait for Anthony to Approve in the same dialog (queue with Approve, Decline, Retry, Remove).
+- The ASBC sync bookmark (v3, drag the new one) writes queued jobs in the D-Tools tab: finds the project by number, creates the task in the matching task group (first group if none matches), assigns users matched by name, links all project files, links approved parts not already on another task, and adds the D-Tools calendar event (category Project Task). Results (or the failing step) are written back to the queue. Max 5 jobs per run. New file dtools-tasks.js; Firestore dtoolsTasks; D-Tools calls documented in docs/dtools-write-api.md.

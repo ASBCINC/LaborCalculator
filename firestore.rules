@@ -76,6 +76,17 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedBy', 'closedAt'])
         && (admin() || resource.data.by == em() || teamSched(resource.data.team));
     }
+    // v11.65.0 "Send job to D-Tools" queue. Store leadership / management can request; only admins approve and record
+    // results (the ASBC sync bookmark runs in Anthony's D-Tools tab and the app writes back what happened).
+    match /dtoolsTasks/{id} {
+      allow read: if admin() || management() || director();
+      allow create: if (admin() || management() || director()) && request.resource.data.by == em()
+        && (request.resource.data.status == 'requested' || (admin() && request.resource.data.status == 'approved'))
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.dates is list && request.resource.data.dates.size() <= 31
+        && request.resource.data.people is list && request.resource.data.people.size() <= 8;
+      allow update, delete: if admin();
+    }
     // v11.47.0 log of client appointment emails (sent through the relay /clientEmail); written by the sender after it goes out
     match /clientEmails/{id} {
       allow read: if approved() && !installer();
