@@ -6,6 +6,7 @@ async function showList() {
   else if (ME.role === 'rep' && !ME.allQuotes) docs = (await db.collection('quotes').where('project.salesManagerName', '==', ME.name).get()).docs;
   else docs = (await db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted', 'closed']).get()).docs;
   window.ASBCDiag && ASBCDiag.stage('job list received (' + docs.length + ')');  // v11.13.0
+  window.__fromEv = new Set(docs.map(d => (d.data() || {}).fromEvent).filter(Boolean));  // v11.61.0 calendar events already turned into jobs
   const dated = q => ((q.schedule || {}).dates || []).length > 0;
   const jobs = docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => q.status && q.status !== 'draft' && !q.jobDeleted && !q.mergedInto && !(q.jobHidden && !dated(q)) && !(ME.role !== 'admin' && (q.schedule || {}).dtoolsMissing && !q.job));  // v10.9.0 merged quotes and installs removed from D-Tools stay out  // removed undated jobs come back once they get dates; deleted jobs come back only if re-scheduled from the Quote Log
   const first = q => ((q.schedule && q.schedule.dates) || []).slice().sort()[0] || '';
@@ -29,6 +30,7 @@ async function showList() {
       <div class="qmeta">${esc(((q.schedule || {}).techs || []).map(e => nameOf(e) + (((q.schedule || {}).selfAdded || []).includes(e) ? ' (added self)' : '')).join(', '))}${teamCls(q) && teamCls(q) !== 'BOTH' ? ` <span class="tm ${teamCls(q)}">${teamCls(q)} Team</span>` : ''}</div>${ME.role === 'admin' ? `<button class="qbtn qbtn-del" style="margin-top:6px" onclick="event.preventDefault();event.stopPropagation();deleteJob('${esc(q._id)}')">Delete</button>` : ''}</div></div></div></a>`).join('') : '<div class="empty" style="padding:10px 0">None</div>')).join('')
     + (!ARCH && archived.length ? `<p class="qmeta" style="margin-top:14px"><a href="./jobs.html?archive=1" style="color:#1F6FD1">Archive: ${archived.length} report${archived.length === 1 ? '' : 's'} older than 30 days ›</a></p>` : '')
     + (ME.role === 'admin' && !ARCH ? '<p class="qmeta" style="margin-top:14px">To schedule any quote (even one not yet Won), open it from the Quote Log and tap Job.</p>' : '');
+  if (!ARCH && ME.role !== 'rep') { const a = app().querySelector('.qactions'); a ? a.insertAdjacentHTML('afterend', '<div id="evJobs"></div>') : app().insertAdjacentHTML('afterbegin', '<div id="evJobs"></div>'); fillEventJobs(); }
 }
 
 // ---------- v10.9.0 installer view: Today / Needs your report / Coming up / Submitted ----------
@@ -59,6 +61,7 @@ function techList(jobs, archived) {
   app().innerHTML = `<div id="techAlerts"></div><div id="geoList"></div><div class="hello">Hi <b>${esc(first || 'there')}</b> · ${esc(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/Los_Angeles' }))}</div>
     <div class="tsec">Today</div>${todayJobs.length ? todayJobs.map(q => big(q, 'today')).join('') : '<div class="trow" style="color:var(--muted)">No jobs scheduled for you today.</div>'}
     ${late.length ? `<div class="tsec warn">Needs your report (${late.length})</div>${late.map(q => big(q, 'late')).join('')}` : ''}
+    <div id="evJobs"></div>
     ${soon.length ? `<div class="tsec dim">Coming up</div>${soon.map(q => row(q, nextD(q))).join('')}` : ''}
     ${done.length ? `<details style="margin-top:16px"><summary>Submitted reports (${done.length})</summary>${done.map(q => row(q, ds(q).pop() || '')).join('')}</details>` : ''}
     ${archived.length ? `<p class="qmeta" style="margin-top:10px"><a href="./jobs.html?archive=1" style="color:#1F6FD1">Older reports (${archived.length}) ›</a></p>` : ''}
@@ -67,6 +70,7 @@ function techList(jobs, archived) {
     <div class="qmeta" style="margin:6px 0 12px">For a scheduled job you helped on but weren't assigned to in D-Tools, so you can log your hours and close it out.</div>
     <button class="tbtn ghost" onclick="showNew()">🚨 Unscheduled / emergency visit</button>
     <div class="qmeta" style="margin-top:6px">Only for visits that are not on the D-Tools calendar. Scheduled jobs appear here automatically.</div>`;
+  fillEventJobs();
 }
 // ---------- v10.9.0 admin: Needs attention (in the app, nothing goes to To Do) ----------
 function attentionCard(jobs) {
@@ -75,7 +79,7 @@ function attentionCard(jobs) {
   jobs.forEach(q => { const sc = q.schedule || {}, ds = (sc.dates || []).slice().sort(), nm = esc(label(q));
     if (q.quoteSuggest && q.quoteSuggest.id && !(q.items || []).length) items.push(`<div class="row"><div><b>${nm}</b><div class="qmeta">Possible labor quote: “${esc(q.quoteSuggest.label || q.quoteSuggest.id)}” (same client name). Is it this job?</div></div><div style="display:flex;gap:6px"><button class="qbtn gold" onclick="attachQuote('${q._id}')">Attach</button><button class="qbtn" onclick="noSuggest('${q._id}')">Not it</button></div></div>`);
     if (sc.dtoolsMissing && !q.missingAck) items.push(`<div class="row"><div><b>${nm}</b><div class="qmeta">Removed from the D-Tools calendar (${esc(ds.map(fmtDate).join(', '))}). ${q.job ? 'Hours were already logged, so the job was kept.' : 'Hidden from the techs.'}</div></div><div style="display:flex;gap:6px">${open(q)}<button class="qbtn" onclick="ackMissing('${q._id}')">OK</button></div></div>`);
-    if ((q.unscheduled || q.counted === 'no-quote') && !sc.fromDtools && !q.unschedAck && ['submitted', 'closed', 'scheduled'].includes(q.status)) items.push(`<div class="row"><div><b>${nm}</b><div class="qmeta">Unscheduled visit by ${esc(nameOf((q.job || {}).submittedBy || (sc.techs || [])[0] || ''))}${ds.length ? ' on ' + esc(fmtDate(ds[0])) : ''}: add it to the D-Tools calendar so the records match.</div></div><div style="display:flex;gap:6px">${open(q)}<button class="qbtn" onclick="ackUnsched('${q._id}')">It’s on D-Tools</button></div></div>`);
+    if ((q.unscheduled || q.counted === 'no-quote') && !sc.fromDtools && !q.fromEvent && !q.unschedAck && ['submitted', 'closed', 'scheduled'].includes(q.status)) items.push(`<div class="row"><div><b>${nm}</b><div class="qmeta">Unscheduled visit by ${esc(nameOf((q.job || {}).submittedBy || (sc.techs || [])[0] || ''))}${ds.length ? ' on ' + esc(fmtDate(ds[0])) : ''}: add it to the D-Tools calendar so the records match.</div></div><div style="display:flex;gap:6px">${open(q)}<button class="qbtn" onclick="ackUnsched('${q._id}')">It’s on D-Tools</button></div></div>`);
     if (q.status === 'scheduled' && ds.length && ds[0] <= soon && !(q.quoteSuggest && q.quoteSuggest.id) && quotedHrs(q).est === 0 && !q.noLaborAck) items.push(`<div class="row"><div><b>${nm}</b><div class="qmeta">No labor quoted (no calculator quote, no INSTALL_SERVICE / SRV-PROG / flat-rate labor in D-Tools) · ${esc(fmtDate(ds.find(d => d >= t) || ds[ds.length - 1]))} · Rep: ${esc((q.project || {}).salesManagerName || '—')}</div></div><div style="display:flex;gap:6px">${open(q)}<button class="qbtn" onclick="ackNoLabor('${q._id}')">OK</button></div></div>`);
   });
   return items.length ? `<div class="sect" style="color:#8A5A00">Needs attention (${items.length})</div><div class="attn">${items.join('')}</div>` : '';
@@ -190,4 +194,48 @@ async function joinDialog() {
     try { await db.collection('quotes').doc(j.id).update({ 'schedule.techs': firebase.firestore.FieldValue.arrayUnion(ME.email), 'schedule.selfAdded': firebase.firestore.FieldValue.arrayUnion(ME.email) });
       location.href = '?quote=' + encodeURIComponent(j.id); }
     catch (x) { b.disabled = false; b.textContent = 'Add me'; alert('Could not add you: ' + (x.code || x.message) + '. Ask Anthony to add you in D-Tools.'); } });
+}
+
+// ---------- v11.61.0 Install Calendar events (service calls etc. on the D-Tools calendar with no job attached) as jobs ----------
+// Listed from config/dtoolsEvents: last 30 days and the next 7, not meetings or holidays, and for installers only the
+// events they're on. "Start recap" creates the job once (doc id ev-<event id>, fromEvent = event id) and opens it,
+// so the normal job report, hours, photos and sign-off work for it. Already-created ones drop off this list.
+const EV_SKIP = /\b(meeting|holiday|pto|vacation|day off|out of office)\b/i;
+async function fillEventJobs() {
+  const box = document.getElementById('evJobs'); if (!box) return;
+  let evs = []; try { const s = await db.collection('config').doc('dtoolsEvents').get(); evs = (s.exists && s.data().events) || []; } catch (e) { return; }
+  const day = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), lo = day(-30), hi = day(7), done = window.__fromEv || new Set();
+  const list = evs.filter(e => !e.job && e.id && e.date >= lo && e.date <= hi && !EV_SKIP.test(e.name || '') && !done.has(e.id)
+    && (ME.role !== 'tech' || (e.techs || []).includes(ME.email))).sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
+  window.__evs = Object.fromEntries(list.map(e => [e.id, e]));
+  if (!list.length) { box.innerHTML = ''; return; }
+  const t = TODAY(), crew = e => (e.techs || []).filter(x => x && x !== ME.email).map(x => nameOf(x).split(' ')[0]).concat((e.techs || []).length ? [] : (e.crew || []));
+  box.innerHTML = `<div class="${ME.role === 'tech' ? 'tsec' : 'sect'}">Calendar events · no job yet (${list.length})</div>
+    <div class="qmeta" style="margin:-4px 0 8px">Service calls and other visits on the Install Calendar. Start a recap to log hours, notes and photos for one.</div>` +
+    list.map(e => `<div class="trow" style="align-items:center"><div style="min-width:0"><div class="n" style="font-weight:700">${esc(e.name || 'Calendar event')}</div>
+      <div class="qmeta">${esc(fmtDate(e.date))}${e.start ? ' · ' + esc(tWin({ start: String(e.start).slice(0, 5), end: String(e.end || '').slice(0, 5) })) : ''}${e.date < t ? ' · past' : e.date === t ? ' · today' : ''}</div>
+      ${e.address ? `<div class="qmeta">📍 ${mapLink(e.address)}</div>` : ''}${crew(e).length ? `<div class="qmeta">👷 ${esc(crew(e).join(', '))}</div>` : ''}</div>
+      <button class="qbtn gold" style="flex:none" onclick="startEventJob('${esc(e.id)}', this)">Start recap</button></div>`).join('');
+}
+async function startEventJob(evId, btn) {
+  const e = (window.__evs || {})[evId]; if (!e) return;
+  btn.disabled = true; btn.textContent = 'Opening…';
+  const id = 'ev-' + String(evId).replace(/[^\w-]/g, ''), ref = db.collection('quotes').doc(id), go = () => { location.href = '?quote=' + encodeURIComponent(id); };
+  try {
+    let exists = false;
+    try { exists = (await ref.get()).exists; } catch (x) { exists = true; }  // an installer can't read a job he isn't on yet: treat it as existing and join below
+    if (exists) {
+      if (ME.role === 'tech') await ref.update({ 'schedule.techs': firebase.firestore.FieldValue.arrayUnion(ME.email), 'schedule.selfAdded': firebase.firestore.FieldValue.arrayUnion(ME.email) }).catch(() => {});
+      return go();
+    }
+    const techs = [...new Set((e.techs || []).filter(x => /@/.test(x || '')).concat(ME.role === 'tech' ? [ME.email] : []))];
+    const st = String(e.start || '').slice(0, 5), en = String(e.end || '').slice(0, 5), now = new Date().toISOString();
+    await ref.set({
+      id, label: e.name || 'Calendar event', noQuote: true, fromEvent: evId, status: 'scheduled', items: [],
+      project: { customerName: e.client || e.name || '', dtoolsClientName: e.client || '', dtoolsOppNumber: e.number || '', salesManagerName: '' },
+      schedule: Object.assign({ dates: [e.date], techs, address: e.address || '', fromEvent: true, updatedAt: now, updatedBy: ME.email }, st ? { times: { [e.date]: { start: st, end: en } } } : {}, e.desc ? { notes: [String(e.desc).slice(0, 400)] } : {}),
+      updatedAt: new Date(), isTemplate: false, counted: 'no-quote'
+    });
+    go();
+  } catch (x) { btn.disabled = false; btn.textContent = 'Start recap'; alert('Could not start the recap: ' + (x.code || x.message)); }
 }

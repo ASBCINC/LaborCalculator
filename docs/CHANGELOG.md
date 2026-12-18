@@ -672,3 +672,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.60.0 (Dec 17, 2026)
 - Room Placement Studio: added Beolab 8 in two versions: Floor Stand (30 x 114 x 30 cm, Beolab Floor tab) and Table / Wall (16.5 x 29 x 18.9 cm, Home & Sub tab). Finishes: natural aluminium, gold tone, black anthracite with oak, smoked oak, grey or anthracite fabric fronts.
+
+## v11.61.0 (Dec 17, 2026)
+- Jobs page: Install Calendar events with no job attached (service calls and other D-Tools calendar events, not meetings or holidays) now show under "Calendar events, no job yet" for the last 30 days and next 7. Installers see the ones they are on. "Start recap" creates the job once (doc ev-<event id>, fromEvent) and opens the normal job report. These jobs are not flagged as "unscheduled visit, add it to D-Tools".
