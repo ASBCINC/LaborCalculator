@@ -139,7 +139,10 @@ async function linkQuotePicker() {
 async function deleteJob(id) {
   const ref = db.collection('quotes').doc(id); const s = await ref.get(); if (!s.exists) return showList();
   const q = s.data(), name = label(q);
-  if (q.noQuote) {
+  if (q.fromEvent) {  // v11.62.0 a recap started from a calendar event: hide it and keep a marker so the event isn't listed again
+    if (!confirm('Delete the recap "' + name + '"?\n\nIt comes off the Jobs page and the calendar event won\'t be listed again. Anything already logged on it is no longer shown.')) return;
+    await save(ref, { jobDeleted: true, jobDeletedAt: new Date().toISOString(), jobDeletedBy: ME.email });
+  } else if (q.noQuote) {
     if (!confirm('Delete the job "' + name + '"?\n\nThis job has no labor quote, so its report, time log and sign-off are deleted permanently.')) return;
     await ref.delete();
   } else {
@@ -215,7 +218,8 @@ async function fillEventJobs() {
     list.map(e => `<div class="trow" style="align-items:center"><div style="min-width:0"><div class="n" style="font-weight:700">${esc(e.name || 'Calendar event')}</div>
       <div class="qmeta">${esc(fmtDate(e.date))}${e.start ? ' · ' + esc(tWin({ start: String(e.start).slice(0, 5), end: String(e.end || '').slice(0, 5) })) : ''}${e.date < t ? ' · past' : e.date === t ? ' · today' : ''}</div>
       ${e.address ? `<div class="qmeta">📍 ${mapLink(e.address)}</div>` : ''}${crew(e).length ? `<div class="qmeta">👷 ${esc(crew(e).join(', '))}</div>` : ''}</div>
-      <button class="qbtn gold" style="flex:none" onclick="startEventJob('${esc(e.id)}', this)">Start recap</button></div>`).join('');
+      <div style="display:flex;flex-direction:column;gap:6px;flex:none"><button class="qbtn gold" onclick="startEventJob('${esc(e.id)}', this)">Start recap</button>
+      <button class="qbtn" onclick="dismissEventJob('${esc(e.id)}', this)">Not needed</button></div></div>`).join('');
 }
 async function startEventJob(evId, btn) {
   const e = (window.__evs || {})[evId]; if (!e) return;
@@ -238,4 +242,22 @@ async function startEventJob(evId, btn) {
     });
     go();
   } catch (x) { btn.disabled = false; btn.textContent = 'Start recap'; alert('Could not start the recap: ' + (x.code || x.message)); }
+}
+
+// v11.62.0 "Not needed": a hidden marker job (ev-<event id>, jobDeleted) so the event drops off everyone's list. Techs on the
+// event are kept on the marker so their own list (which only loads their jobs) knows it was dismissed too.
+async function dismissEventJob(evId, btn) {
+  const e = (window.__evs || {})[evId]; if (!e) return;
+  if (!confirm(`Remove "${e.name || 'this event'}" (${fmtDate(e.date)}) from the recap list?\n\nUse this when no recap is needed (for example a cancelled or internal visit).`)) return;
+  btn.disabled = true;
+  const id = 'ev-' + String(evId).replace(/[^\w-]/g, ''), ref = db.collection('quotes').doc(id), now = new Date().toISOString();
+  const techs = [...new Set((e.techs || []).filter(x => /@/.test(x || '')).concat(ME.role === 'tech' ? [ME.email] : []))];
+  try {
+    let exists = false; try { exists = (await ref.get()).exists; } catch (x) { exists = true; }
+    if (exists) await ref.update({ jobDeleted: true, jobDeletedAt: now, jobDeletedBy: ME.email });
+    else await ref.set({ id, label: e.name || 'Calendar event', noQuote: true, fromEvent: evId, status: 'scheduled', items: [], jobDeleted: true, jobDeletedAt: now, jobDeletedBy: ME.email, dismissed: true,
+      project: { customerName: e.client || e.name || '', dtoolsClientName: e.client || '', salesManagerName: '' }, schedule: { dates: [e.date], techs, fromEvent: true, updatedAt: now, updatedBy: ME.email }, updatedAt: new Date(), isTemplate: false, counted: 'no-quote' });
+    (window.__fromEv = window.__fromEv || new Set()).add(evId);
+    fillEventJobs();
+  } catch (x) { btn.disabled = false; alert('Could not remove it: ' + (x.code || x.message)); }
 }

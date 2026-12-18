@@ -675,3 +675,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.61.0 (Dec 17, 2026)
 - Jobs page: Install Calendar events with no job attached (service calls and other D-Tools calendar events, not meetings or holidays) now show under "Calendar events, no job yet" for the last 30 days and next 7. Installers see the ones they are on. "Start recap" creates the job once (doc ev-<event id>, fromEvent) and opens the normal job report. These jobs are not flagged as "unscheduled visit, add it to D-Tools".
+
+## v11.62.0 (Dec 17, 2026)
+- Jobs page: "Not needed" on each calendar event in "Calendar events, no job yet" removes it from everyone's list (hidden marker job ev-<event id>, jobDeleted). Deleting a recap that was started from an event now hides it and keeps the marker instead of deleting it, so the event does not come back to the list.
