@@ -736,3 +736,7 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.71.3 (Dec 18, 2026)
 - Phone alerts: messaging runs on a separate named Firebase app with the full web config (appId 1:1060301879727:web:3eb390503974dc60ea175a, sender 1060301879727); fixes installations/missing-app-config-values. The pages' own Firebase setup is unchanged.
+
+## v11.72.0 (Dec 18, 2026): staging reminder to sales reps, 2 business days out
+- daily_alerts.py prep(): sends 2 BUSINESS days before an install's first day (weekends skipped: Mon install -> Thu, Tue -> Fri, Sat/Sun -> Thu); a job missed on its day still goes out until the install starts; once per first date (prepSent). Unstaged products now come from the job's own D-Tools parts list (quote.dtParts, refreshed hourly; anything not STAGED / Delivered to Site / Installed), with room names; falls back to the pipeline list.
+- Relay prep card: headline "Mark products Staged in D-Tools — install <day>: <job>" (or "Install <day>: please confirm the site is ready" when everything is staged); goes to the rep in Teams and, if they turned alerts on, their phone.

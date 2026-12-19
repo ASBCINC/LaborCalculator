@@ -2,7 +2,7 @@
 
 Runs from the hourly "Sync D-Tools opportunities" workflow; each part decides for itself whether it is due (Pacific time)
 and remembers what it sent, so extra or late runs never send twice:
-  - prep:  weekdays from 7 AM, sales-rep heads-up 2 days before an install's first day (same as asbcPrepReminders)
+  - prep:  weekdays from 7 AM, sales-rep heads-up 2 business days before an install's first day (v11.72.0: weekends don't count)
   - nudge: weekdays 5-9 PM, techs on today's jobs with no job report yet (same as asbcRecapNudge)
   - stale: weekdays 8 AM-6 PM, one Teams alert a day to the admin when the D-Tools calendar hasn't synced
            (26 h, 74 h on Mondays), naming the problem a scheduled run recorded (config/syncStatus) if any.
@@ -89,20 +89,38 @@ def pipeline():
     try: return json.loads(p.get('json') or '{}').get('projects') or {}
     except Exception: return {}
 
+def biz_back(d, n):
+    """v11.72.0 the date n business days (Mon-Fri) before d: Mon -> Thu, Sat/Sun -> Thu for n=2"""
+    x = datetime.fromisoformat(d)
+    while n > 0:
+        x -= timedelta(days=1)
+        if x.weekday() < 5: n -= 1
+    return x.date().isoformat()
+
+STAGED = ('staged', 'delivered to site', 'delivered', 'installed')
 def prep(tok, today, wd):
-    add = lambda n: (datetime.fromisoformat(today) + timedelta(days=n)).date().isoformat()
-    targets = [add(2)] + ([add(3)] if wd == 4 else []) + ([add(4)] if wd == 3 else [])  # Python weekday: Mon=0 … Fri=4
+    """Sales-rep heads-up 2 BUSINESS days before an install's first day (weekends don't count: a Monday install is flagged
+    on Thursday). Lists the products not yet Staged in D-Tools (from the job's own D-Tools parts list, quote.dtParts, kept
+    fresh by the hourly push; else the pipeline) so the rep marks them staged. A job missed on its day is still sent until
+    the install starts. Once per first-install date (quote.prepSent)."""
     by = {fold(p.get('name')): p for p in pipeline().values()}
     for qid, q in scheduled():
         sc, pr = q.get('schedule') or {}, q.get('project') or {}
-        first = min([d for d in sc.get('dates') or [] if d >= today] or [''])
-        if not first or first not in targets or q.get('prepSent') == first or not pr.get('salesManagerName'): continue
+        first = min([d for d in sc.get('dates') or [] if d > today] or [''])
+        if not first or q.get('prepSent') == first or not pr.get('salesManagerName') or today < biz_back(first, 2): continue
         pp = by.get(fold(pr.get('dtoolsProjectName') or q.get('label'))) or {}
         parts = pp.get('parts') or {}
-        unstaged = [x.get('name', '') + (' ×' + str(x['qty']) if (x.get('qty') or 0) > 1 else '') for x in parts.get('notStaged') or []]
-        st = notify(tok, {'kind': 'prep', 'quote': qid, 'checklist': checklist(parts.get('names') or []), 'unstaged': unstaged})
+        dp = (q.get('dtParts') or {}).get('items')
+        if dp is not None:
+            unstaged = [str(x.get('name') or 'Item') + (' ×' + str(x['qty']) if (x.get('qty') or 0) > 1 else '') + (' (' + x['loc'] + ')' if x.get('loc') else '')
+                        for x in dp if str(x.get('install') or '').strip().lower() not in STAGED]
+            names = [x.get('name') or '' for x in dp]
+        else:
+            unstaged = [x.get('name', '') + (' ×' + str(x['qty']) if (x.get('qty') or 0) > 1 else '') for x in parts.get('notStaged') or []]
+            names = parts.get('names') or []
+        st = notify(tok, {'kind': 'prep', 'quote': qid, 'checklist': checklist(names), 'unstaged': unstaged[:15]})
         if st == 200: setf('quotes/' + qid, {'prepSent': first})
-        print('  prep', pr.get('dtoolsProjectName') or q.get('label'), st)
+        print('  prep', pr.get('dtoolsProjectName') or q.get('label'), first, len(unstaged), 'not staged', st)
 
 def nudge(tok, today):
     for qid, q in scheduled():
