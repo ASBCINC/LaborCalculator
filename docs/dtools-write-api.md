@@ -24,3 +24,9 @@ Not seen yet: uploading a NEW file to the project (he attached an existing proje
 - Task list: `POST Project/api/v1/ProjectTasks/GetProjectTasks2` `{includeNullOrEmptyDuDate:true, projectIds:[id], resourceIds:[], statusIds:[1,2,3], search:'', sort:'DueDate', page:1, pageSize:500}` -> `{projectTasks:[{id,name,statusId,status,resourceIds,dueDate,scheduledDate,…}]}`
 - File on a task: `POST fileupload/api/v1/ProjectFileUpload/BulkUploadProjectTaskFiles?taskId=<taskId>` multipart FormData, field `files` (send WITHOUT a Content-Type header so the browser sets the boundary) -> `{uploaded:[{id,name,url}]}`
 - Used by scripts/dtools_jobs.mjs (JOBSYNC) from the hourly push.
+
+## v11.71.0: items and notes (recorded Dec 18, 2026)
+- Item install status: `PUT Project/api/v1/ProjectItems/UpdateProjectItemFields?id=<projectItemId>` body `[{"field":"installStatusId","value":<id>}]`. Ids from `GET Catalog/api/v1/ItemInstallStatuses/GetItemInstallStatuses` (ASBC: 1500 Planned, 1501 STAGED, 1502 Returned, 1886 Delivered to Site, 1503 Installed).
+- Items: `POST Project/api/v1/ProjectItems/GetProjectItems?projectId=<id>` (body as in the bookmark) -> `{items:[{id, type ('Product'|'Labor'), model, shortName, quantity, location, category, clientSupplied, orderStatus, orderEtaDate, installStatus, installStatusId, projectTaskId, …}]}`. There is NO serial-number field on project items (serials live on inventory assets only), so serials go to a project note.
+- Add a project note: `POST Catalog/api/v1/Notes/CreateProjectNote` `{id:0, objectId:<projectId>, content:'<p>…</p>', correlationId:null, recipientIds:[], isPinned:false}` -> `{id, by, createdOn, …}`.
+- Read notes: `GET Catalog/api/v1/Activities/GetActivities?entityId=22&objectId=<projectId>&includeActivities=false&includeNotes=true&page=1&pageSize=20&activitySource=0` -> `{activities:[{id, typeId 3, content (HTML), user, createdOn (UTC, no Z), …}]}`.

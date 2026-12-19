@@ -122,9 +122,48 @@ function buildCard(q, id, users) {
 }
 
 async function postTeams(env, to, card) {
+  const push = pushFromCard(env, to, card).catch(e => console.log('push', e.message));  // v11.71.0 same message as a phone alert
   const r = await fetch(env.TEAMS_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ to, type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', contentUrl: null, content: card }] }) });
+  await push;
   return r.status;
+}
+// v11.71.0 phone alerts (Firebase Cloud Messaging). Every Teams message the relay sends also goes, as a short phone
+// notification, to each phone that person turned alerts on for (pushTokens/{email}.tokens, written by push.js).
+// Needs the secret FCM_SA = the app's service account JSON (same as the GitHub FIREBASE_SA); without it nothing is pushed.
+let SA_TOK = null;
+async function saToken(env) {
+  if (SA_TOK && SA_TOK.exp > Date.now() + 60000) return SA_TOK.tok;
+  const sa = JSON.parse(env.FCM_SA), now = Math.floor(Date.now() / 1000);
+  const enc = o => b64u(new TextEncoder().encode(JSON.stringify(o)));
+  const head = enc({ alg: 'RS256', typ: 'JWT' }), claim = enc({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  const pem = String(sa.private_key).replace(/\\n/g, '\n').replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), c => c.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = b64u(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(head + '.' + claim)));
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + head + '.' + claim + '.' + sig });
+  const j = await r.json(); if (!j.access_token) throw new Error('token ' + r.status);
+  SA_TOK = { tok: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 }; return SA_TOK.tok;
+}
+async function pushFromCard(env, to, card) {
+  if (!env.FCM_SA) return;
+  const tb = (card.body || []).filter(b => b.type === 'TextBlock' && b.text), facts = ((card.body || []).find(b => b.type === 'FactSet') || {}).facts || [];
+  const title = clip(String((tb[0] || {}).text || 'ASBC Tools').replace(/\*\*/g, ''), 80);
+  const body = clip(String((tb[1] || {}).text || facts.slice(0, 2).map(f => f.title + ': ' + f.value).join(' · ')).replace(/\*\*/g, ''), 160);
+  const url = /^https:\/\/asbcinc\.github\.io\//.test(((card.actions || [])[0] || {}).url || '') ? card.actions[0].url : 'https://asbcinc.github.io/LaborCalculator/home.html';
+  return pushTo(env, to, title, body, url);
+}
+async function pushTo(env, email, title, body, url) {
+  const tok = await saToken(env), path = 'pushTokens/' + encodeURIComponent(String(email).toLowerCase());
+  const r = await fetch(FS + path, { headers: { Authorization: 'Bearer ' + tok } }); if (!r.ok) return 0;
+  const tokens = (obj((await r.json()).fields).tokens || []).filter(Boolean).slice(-5), dead = [];
+  for (const t of tokens) {
+    const q = await fetch('https://fcm.googleapis.com/v1/projects/asbc-calculator/messages:send', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: { token: t, data: { title, body, url }, webpush: { headers: { Urgency: 'high', TTL: '86400' }, fcm_options: { link: url } } } }) });
+    if (q.status === 404 || q.status === 400) dead.push(t);
+  }
+  if (dead.length) await fetch(FS + path + '?updateMask.fieldPaths=tokens', { method: 'PATCH', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { tokens: { arrayValue: { values: tokens.filter(t => !dead.includes(t)).map(t => ({ stringValue: t })) } } } }) }).catch(() => {});
+  return tokens.length - dead.length;
 }
 
 async function recap(request, env) {

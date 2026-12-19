@@ -9,6 +9,9 @@
 //   (same stages() code as the bookmark) and drops one "here's what changed" note in the Needs-action inbox.
 // v11.69.0 every run also (a) sets the installer task status from new job reports (Complete -> Completed, else In Progress)
 //   and (b) attaches the job recap PDF to that task once the 24/7 PC has parked it in the relay (/recap). See jobSync() below.
+// v11.71.0 field sync (FIELDSYNC below): for jobs in the next two weeks (and any job with unsent field changes) it refreshes
+//   quote.dtParts (D-Tools product items: room, order/install status, ETA) and quote.dtNotes (project notes), sends the techs'
+//   part marks (install status -> the D-Tools item; serial numbers -> one project note) and their notes (quote.notesOut).
 // env: FIREBASE_SA, DTOOLS_EMAIL, DTOOLS_PASSWORD. D-Tools calls: docs/dtools-write-api.md.
 import fs from 'fs';
 import path from 'path';
@@ -133,6 +136,62 @@ const JOBSYNC = async (A, h, J) => {
   return R;
 };
 
+async function pendingField(d) {
+  const P = await pipeProjects(d), today = new Date().toISOString().slice(0, 10), till = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10), out = [];
+  const from = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+  for (const s of (await d.collection('quotes').where('status', 'in', ['scheduled', 'submitted', 'closed']).get()).docs) {
+    const q = s.data(), pr = q.project || {}; if (q.isTemplate || q.jobDeleted || q.mergedInto) continue;
+    const marks = Object.entries(q.partMarks || {}).filter(([, m]) => m && m.at && !m.sent).map(([id, m]) => ({ id: Number(id), status: m.status || '', serials: (m.serials || []).filter(x => !(m.serialSent || []).includes(x)), by: m.by || '', at: m.at }));
+    const notes = (q.notesOut || []).filter(n => n && n.id && !(q.notesSent || []).includes(n.id));
+    const soon = q.status === 'scheduled' && ((q.schedule || {}).dates || []).some(x => x >= from && x <= till);
+    if (!soon && !marks.length && !notes.length) continue;
+    const p = P.find(x => x.id === pr.dtoolsOpportunityId) || P.find(x => fold(x.name) === fold(pr.dtoolsProjectName || q.label)) || {};
+    out.push({ quote: s.id, project: p.num || '', number: p.number || pr.dtoolsOppNumber || '', name: p.name || pr.dtoolsProjectName || q.label || '', marks, notes });
+  }
+  out.sort((a, b) => (b.marks.length + b.notes.length) - (a.marks.length + a.notes.length));
+  return out.slice(0, 30);
+}
+// runs IN the signed-in D-Tools page. Calls (recorded Dec 18, 2026): ProjectItems/GetProjectItems, ProjectItems/UpdateProjectItemFields
+// [{field:'installStatusId', value}], ItemInstallStatuses/GetItemInstallStatuses, Notes/CreateProjectNote, Activities/GetActivities (notes).
+const FIELDSYNC = async (A, h, F, names) => {
+  const post = (u, b) => fetch(A + u, { method: 'POST', headers: h, body: JSON.stringify(b) }).then(r => { if (!r.ok) throw new Error(u.split('?')[0].split('/').pop() + ' ' + r.status); return r.json().catch(() => ({})); });
+  const f = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const escH = s => String(s || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  let ST = []; try { ST = await fetch(A + 'Catalog/api/v1/ItemInstallStatuses/GetItemInstallStatuses', { headers: h }).then(r => r.json()); } catch (e) {}
+  const sid = n => (ST.find(s => f(s.name) === f(n)) || ST.find(s => f(s.stateName) === f(n)) || {}).id;
+  let PL = null; const plist = async ar => { let L = []; for (let pg = 1; pg <= 30; pg++) { let s = []; try { s = await post('Project/api/v1/Projects/GetProjectsByStages', { stageIds: [], stageGroupIds: [], priorityIds: [], buildingTypeIds: [], projectTypeIds: [], marketSectorIds: [], projectManagerIds: [], engineerIds: [], salespersonIds: [], leadTechnicianIds: [], siManagedTypeIds: [], fulfillmentLocationIds: [], branchIds: [], mappedIntegrationIds: [], unmappedIntegrationIds: [], archived: ar, fields: 'id,name,number', sort: '', page: pg, pageSize: 200 }) || []; } catch (e) { break; }
+    const nw = s.flatMap(y => y.projects || []).filter(q => !L.some(z => z.id === q.id)); if (!nw.length) break; L = L.concat(nw); } return L; };
+  const findPid = async x => { const n = f(x.number), m = f(x.name); if (!n && !m) return 0; PL = PL || {};
+    for (const ar of [false, true]) { if (!PL[ar]) PL[ar] = await plist(ar); const L = PL[ar];
+      const hit = L.filter(p => (n && f(p.number) === n) || (m && f(p.name) === m)); if (hit.length === 1) return hit[0].id; } return 0; };
+  const R = [];
+  for (const x of F) {
+    const r = { quote: x.quote, ok: false, sentMarks: [], sentNotes: [] };
+    try {
+      const pid = Number(x.project) || await findPid(x); if (!pid) throw new Error('D-Tools project not found');
+      const ir = await post('Project/api/v1/ProjectItems/GetProjectItems?projectId=' + pid, { changeOrderId: null, approved: true, filterBy: null, page: 1, pageSize: 500, packageId: null, parentId: null, sort: null, search: '', includeItemsCount: false, ids: [], typeIds: [], includeTotalProjectRequiredQuantity: false, locationIds: [], systemIds: [], phaseIds: [], itemIds: [], supplierIds: [], orderStateIds: [], installStateIds: [], categoryIds: [], brandIds: [] });
+      const items = (ir.items || []).filter(i => f(i.type) === 'product' && !i.clientSupplied && !/installation supplies/i.test(i.category || ''));
+      for (const m of x.marks) {
+        const it = items.find(i => i.id === m.id); if (!it) { r.sentMarks.push({ id: m.id, at: m.at, skip: 'item no longer on the project' }); continue; }
+        if (m.status && f(m.status) !== f(it.installStatus)) { const v = sid(m.status); if (!v) throw new Error('install status "' + m.status + '" not found in D-Tools');
+          const q = await fetch(A + 'Project/api/v1/ProjectItems/UpdateProjectItemFields?id=' + it.id, { method: 'PUT', headers: h, body: JSON.stringify([{ field: 'installStatusId', value: v }]) });
+          if (!q.ok) throw new Error('UpdateProjectItemFields ' + q.status); it.installStatus = m.status; }
+        r.sentMarks.push({ id: m.id, at: m.at, serials: m.serials });
+      }
+      const sn = x.marks.filter(m => m.serials.length).map(m => { const it = items.find(i => i.id === m.id) || {}; return `<li>${escH(it.location || 'No room')} · ${escH(it.model || it.shortName || it.name || 'Item')}: ${m.serials.map(escH).join(', ')}</li>`; });
+      if (sn.length) await post('Catalog/api/v1/Notes/CreateProjectNote', { id: 0, objectId: pid, content: `<p><b>Serial numbers</b> (ASBC Tools, ${escH(names[x.marks.find(m => m.serials.length).by] || 'installer')}):</p><ul>${sn.join('')}</ul>`, correlationId: null, recipientIds: [], isPinned: false });
+      for (const n of x.notes) { await post('Catalog/api/v1/Notes/CreateProjectNote', { id: 0, objectId: pid, content: `<p>${escH(n.text).replace(/\n/g, '<br>')}</p><p><i>From ASBC Tools: ${escH(names[n.by] || n.by)}</i></p>`, correlationId: null, recipientIds: [], isPinned: false }); r.sentNotes.push(n.id); }
+      const ac = await fetch(A + 'Catalog/api/v1/Activities/GetActivities?entityId=22&objectId=' + pid + '&includeActivities=false&includeNotes=true&page=1&pageSize=20&activitySource=0', { headers: h }).then(q => q.json()).catch(() => ({}));
+      const txt = s => { const d = document.createElement('div'); d.innerHTML = String(s || '').replace(/<\/(p|li|div)>/g, '\n').replace(/<br\s*\/?>/g, '\n'); return d.textContent.replace(/\n{3,}/g, '\n\n').trim().slice(0, 800); };
+      r.notes = (ac.activities || []).filter(a => a.content).map(a => ({ id: a.id, by: a.user || a.endUserName || a.by || '', at: a.createdOn ? (/[zZ]|[+-]\d\d:?\d\d$/.test(a.createdOn) ? a.createdOn : a.createdOn + 'Z') : '', text: txt(a.content) })).slice(0, 20);
+      r.parts = items.map(i => ({ id: i.id, name: i.model || i.shortName || i.name || 'Item', qty: Number(i.quantity) || 1, loc: i.location || '', install: i.installStatus || '', order: i.orderStatus || '', eta: i.orderEtaDate || '' })).slice(0, 300);
+      r.ok = true;
+    } catch (e) { r.err = e.message; }
+    R.push(r);
+  }
+  return R;
+};
+
 async function check() {
   const d = db(), col = d.collection('dtoolsTasks'), now = Date.now();
   for (const s of (await col.where('status', '==', 'sending').get()).docs) {
@@ -141,12 +200,14 @@ async function check() {
     console.log('marked interrupted:', s.id);
   }
   const T = (await col.where('status', '==', 'approved').get()).docs.map(s => ({ id: s.id, ...s.data() })).sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(0, 5).map(shape);
-  const P = stageSlot() ? await pendingStages(d) : [], J = await pendingJobs(d);
-  fs.writeFileSync(Q, JSON.stringify({ T, P, J }));
+  const P = stageSlot() ? await pendingStages(d) : [], J = await pendingJobs(d), F = await pendingField(d);
+  const users = ((await d.collection('config').doc('users').get()).data() || {}).users || {}, names = Object.fromEntries(Object.entries(users).map(([e, u]) => [e, (u || {}).name || e]));
+  fs.writeFileSync(Q, JSON.stringify({ T, P, J, F, names }));
+  console.log(`${F.length} job(s) for the field sync (parts/notes)` + (F.some(x => x.marks.length || x.notes.length) ? '; sending ' + F.reduce((a, x) => a + x.marks.length, 0) + ' part mark(s), ' + F.reduce((a, x) => a + x.notes.length, 0) + ' note(s)' : ''));
   console.log(`${J.length} job report(s) to sync` + (J.length ? ': ' + J.map(x => x.name + (x.status ? ' → ' + x.target : '') + (x.upload ? ' + recap' : '')).join('; ') : ''));
   console.log(`${T.length} approved job(s) waiting` + (T.length ? ': ' + T.map(x => x.name + ' / ' + (x.pname || x.number)).join('; ') : ''));
   console.log(stageSlot() ? `${P.length} stage change(s) waiting` + (P.length ? ': ' + P.map(x => x.name + ' → ' + x.want).join('; ') : '') : 'stage changes: only in the 5 PM run');
-  out('count', T.length + P.length + J.length);
+  out('count', T.length + P.length + J.length + F.length);
 }
 
 const loginForm = async page => !!(await page.locator('input[type="email"], input[placeholder*="email" i], input[type="password"]').count());
@@ -196,8 +257,8 @@ function tasksSource() {  // the bookmark's own tasks() function, out of calenda
 }
 
 async function push() {
-  const q0 = JSON.parse(fs.readFileSync(Q, 'utf8')), T = Array.isArray(q0) ? q0 : (q0.T || []), P = Array.isArray(q0) ? [] : (q0.P || []), J = (Array.isArray(q0) ? [] : (q0.J || []));
-  if (!T.length && !P.length && !J.length) return console.log('nothing to push');
+  const q0 = JSON.parse(fs.readFileSync(Q, 'utf8')), T = Array.isArray(q0) ? q0 : (q0.T || []), P = Array.isArray(q0) ? [] : (q0.P || []), J = (Array.isArray(q0) ? [] : (q0.J || [])), F = q0.F || [], names = q0.names || {};
+  if (!T.length && !P.length && !J.length && !F.length) return console.log('nothing to push');
   db();
   for (const x of J.filter(x => x.upload)) { const o = await relay({ action: 'get', quote: x.quote });  // the parked recap PDF
     if (o.ok) { x.pdf = o.pdf; x.pdfName = (o.meta || {}).name; } else { x.upload = false; x.noPdf = o.error || 'not parked'; } }
@@ -206,14 +267,14 @@ async function push() {
   const back = async why => { for (const x of T) await col.doc(x.id).set({ status: 'approved', sendingAt: null }, { merge: true }); throw new Error(why); };
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ headless: true });
-  let TR, SR, JR;
+  let TR, SR, JR, FR;
   try {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     page.setDefaultTimeout(60000);
     await page.goto('https://d-tools.cloud/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(5000);
     try { if (await loginForm(page)) { if (!EMAIL || !PASS) throw new Error('no DTOOLS_EMAIL/DTOOLS_PASSWORD secrets'); await signIn(page); } await pickAccount(page); }
     catch (e) { await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }).catch(() => {}); await back('D-Tools sign-in failed: ' + e.message); }
-    const res = await page.evaluate(async ({ src, ssrc, jsrc, T, P, J }) => {
+    const res = await page.evaluate(async ({ src, ssrc, jsrc, fsrc, T, P, J, F, names }) => {
       const H = {}, o = XMLHttpRequest.prototype.setRequestHeader;
       XMLHttpRequest.prototype.setRequestHeader = function (k, v) { H[k] = v; return o.apply(this, arguments); };
       try { history.pushState({}, '', location.pathname === '/projects' ? '/dashboard/opportunities' : '/projects'); dispatchEvent(new PopStateEvent('popstate'));
@@ -222,10 +283,10 @@ async function push() {
       const A = 'https://api.d-tools.cloud/', h = { Authorization: H.Authorization, 'Ocp-Apim-Subscription-Key': H['Ocp-Apim-Subscription-Key'], DTToken: H.DTToken, 'Content-Type': 'application/json', Accept: 'application/json', 'Referrer-Full-URL': location.href };
       const tasks = new Function('A', 'h', src + ';return tasks;')(A, h), stages = new Function('A', 'h', ssrc + ';return stages;')(A, h);
       const jobSync = new Function('return ' + jsrc)();
-      return { SR: P.length ? await stages(P.map(({ url, ...x }) => x)) : [], TR: T.length ? await tasks(T) : [], JR: J.length ? await jobSync(A, h, J.filter(x => x.status || x.pdf)) : [] };
-    }, { src, ssrc, jsrc: JOBSYNC.toString(), T, P, J });
+      return { SR: P.length ? await stages(P.map(({ url, ...x }) => x)) : [], TR: T.length ? await tasks(T) : [], JR: J.length ? await jobSync(A, h, J.filter(x => x.status || x.pdf)) : [], FR: F.length ? await new Function('return ' + fsrc)()(A, h, F, names) : [] };
+    }, { src, ssrc, jsrc: JOBSYNC.toString(), fsrc: FIELDSYNC.toString(), T, P, J, F, names });
     if (res.noToken) { await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }).catch(() => {}); await back('no D-Tools session token (signed out?)'); }
-    TR = res.TR; SR = res.SR; JR = res.JR;
+    TR = res.TR; SR = res.SR; JR = res.JR; FR = res.FR;
   } finally { await browser.close().catch(() => {}); }
   const fails = [];
   for (const r of TR || []) {
@@ -258,6 +319,22 @@ async function push() {
         fails.push({ id: 'dtsync-' + r.quote + '-' + String(x.for).slice(0, 16), title: `D-Tools task not updated: ${x.name}`.slice(0, 120), source: 'dtools', kind: 'action', project: x.name,
           detail: `${r.err}. Set the installer task to ${x.target}` + (x.upload ? ' and attach the job recap PDF' : '') + ' by hand in D-Tools (tried 3 times).', url: x.url || ('https://asbcinc.github.io/LaborCalculator/jobs.html?quote=' + encodeURIComponent(r.quote)) });
     }
+  }
+  for (const r of FR || []) {  // field sync results
+    const x = F.find(y => y.quote === r.quote) || {}, ref = d.collection('quotes').doc(r.quote), at = now();
+    if (!r.ok) { console.log(`field ${x.name}: FAILED ${r.err}`);
+      if (x.marks.length || x.notes.length) fails.push({ id: 'dtfield-' + r.quote + '-' + at.slice(0, 10), title: `Tech updates not sent to D-Tools: ${x.name}`.slice(0, 120), source: 'dtools', kind: 'action', project: x.name, detail: `${r.err}. ${x.marks.length} part update(s), ${x.notes.length} note(s) are waiting; they retry every hour.`, url: 'https://asbcinc.github.io/LaborCalculator/jobs.html?quote=' + encodeURIComponent(r.quote) });
+      continue; }
+    await ref.update({ dtParts: { at, items: r.parts }, dtNotes: { at, list: r.notes } });
+    const upd = {}, FV = admin.firestore.FieldValue, curM = (((await ref.get()).data() || {}).partMarks) || {};
+    if (r.sentNotes.length) upd.notesSent = FV.arrayUnion(...r.sentNotes);
+    for (const m of r.sentMarks) { const pm = {};
+      if ((m.serials || []).length) pm.serialSent = FV.arrayUnion(...m.serials);
+      if ((curM[m.id] || {}).at === m.at) pm.sent = at;  // a newer tap on the phone since this run read it stays unsent
+      if (m.skip) pm.skip = m.skip;
+      if (Object.keys(pm).length) (upd.partMarks = upd.partMarks || {})[m.id] = pm; }
+    if (Object.keys(upd).length) await ref.set(upd, { merge: true });
+    console.log(`field ${x.name}: ${r.parts.length} part line(s), ${r.notes.length} note(s)` + (r.sentMarks.length ? `, sent ${r.sentMarks.length} part mark(s)` : '') + (r.sentNotes.length ? `, sent ${r.sentNotes.length} note(s)` : ''));
   }
   if (fails.length) await addItems(d, fails);
 }

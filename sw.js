@@ -1,6 +1,6 @@
-// ASBC Labor Calculator service worker (v11.70.0): offline-ready, network-first.
-const CACHE_NAME = 'asbc-tools-v11.70.0';
-// update marker for app copies older than v11.11.1 (their update check only looks for this name): asbc-calc-v11.70.0
+// ASBC Labor Calculator service worker (v11.71.0): offline-ready, network-first.
+const CACHE_NAME = 'asbc-tools-v11.71.0';
+// update marker for app copies older than v11.11.1 (their update check only looks for this name): asbc-calc-v11.71.0
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -43,6 +43,7 @@ const CORE_ASSETS = [
   './sidebar.js',
   './alerts.js',
   './diag.js',
+  './push.js',
   './manifest.json',
   './labor-catalog.json',
   './icon-192.png',
@@ -111,5 +112,22 @@ self.addEventListener('fetch', (event) => {
     const net = fromNet(request, url).then((r) => (own ? (r.ok ? keep(request, r) : r) : keep(request, r)));
     if (hit) { event.waitUntil(net.catch(() => null)); return hit; }
     return net.catch(() => caches.match('./index.html'));
+  }));
+});
+
+// v11.71.0 phone alerts (Firebase Cloud Messaging, sent by the relay alongside each Teams message): show the notification,
+// and a tap opens (or focuses) the app on the page the message links to.
+self.addEventListener('push', (event) => {
+  let d = {}; try { d = event.data ? event.data.json() : {}; } catch (e) { d = { data: { body: event.data ? event.data.text() : '' } }; }
+  const m = Object.assign({}, d.notification || {}, d.data || {});
+  event.waitUntil(self.registration.showNotification(m.title || 'ASBC Tools', { body: m.body || '', icon: './icon-192.png', badge: './icon-192.png', data: { url: m.url || './home.html' }, tag: m.tag || undefined }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data || {}).url || './home.html';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const w = list.find((c) => c.url.startsWith(self.registration.scope));
+    if (w) return w.navigate(url).then((c) => (c || w).focus()).catch(() => self.clients.openWindow(url));
+    return self.clients.openWindow(url);
   }));
 });

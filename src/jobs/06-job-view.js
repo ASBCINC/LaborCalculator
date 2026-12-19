@@ -21,6 +21,7 @@ async function showJob(id) {
     ${Q.job && Q.job.reviewNote && st === 'scheduled' ? `<div class="qmeta" style="color:#A1440B;margin-top:6px">Sent back by ${esc(nameOf(Q.job.reviewedBy))}: ${esc(Q.job.reviewNote)}</div>` : ''}</div>`;
   if (ME.role === 'admin') html += scheduleCard(st);
   html += '<div id="visits"></div>';
+  if (['scheduled', 'submitted', 'closed'].includes(st) && ME.role !== 'rep') html += fieldCard(assigned || ME.role === 'admin' || ME.access === 'lead');  // v11.71.0 parts + D-Tools notes
   if (EDIT) html += `<div class="card no-print" style="border-color:#E0B860"><div style="color:#8A5A00;font-weight:700">Editing rev ${Q._live.revision || 1} of this report</div><div class="qmeta" style="font-size:12px">Changes save as you go but stay private until you tap Resubmit to PM.</div></div>` + logForm();
   else if (st === 'scheduled' && (assigned || ME.role === 'admin')) html += logForm();
   else if (st === 'submitted' || st === 'closed') html += report(ME.role === 'admin', canEdit);
