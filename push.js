@@ -3,7 +3,7 @@
 // token (through the app's own service worker) and saves it in pushTokens/{email}. The relay then sends each Teams message
 // as a phone alert too. iPhone: only works in the installed app (Add to Home Screen), iOS 16.4+.
 (function () {
-  const VAPID = '';  // Firebase console > Project settings > Cloud Messaging > Web Push certificates > key pair (public key)
+  const VAPID = 'BIFmw751ffALR2ZTjvjk4TTMmb1Hos2p6LxtONKS1Ywgx5X4PovcJLrGm10mIzPtMG1LiC55GEBujfuSXEy3w_o';  // Firebase console > Project settings > Cloud Messaging > Web Push certificates > key pair (public key)
   const KEY = 'asbcPushAsked';
   const ok = () => VAPID && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
   const loadMsg = () => window.firebase && firebase.messaging ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script');
