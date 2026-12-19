@@ -714,3 +714,10 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.69.2 (Dec 18, 2026)
 - Hourly push task status: crews are often assigned only on the D-Tools calendar event (task has no people), and LA installs are often Service Call events. Now matches events of types 1-3 and accepts their tasks even when the task itself has nobody on it. First live run: 6 of 10 set; the 4 LA jobs (Ivan/Mina) failed for this reason and retry automatically.
+
+## v11.70.0 (Dec 18, 2026): offline-first and faster loads for the field
+- Service worker: app files and the Firebase library are served from the phone's saved copy at once and refreshed in the background (new versions still arrive via the version bump, now fetched straight from GitHub with cache: 'reload'); pages are network-first with a 3.5 s fallback to the saved copy (any ?query); job photos from the relay are kept in their own 'asbc-photos' cache so a job's photos open with no signal.
+- Firebase 10.5.0 -> 10.14.1 on every page (fixes the IndexedDB "Attempt to get records from database without an in-progress transaction" crash and the iPhone offline-cache stalls the REST fallback was working around; tested: persistence + reads with existing data).
+- Jobs save(): on a weak signal (online but nothing gets through) the tech is told after 6 s that it's saved on the phone and will sync, instead of waiting.
+- nav.js: offline / back-online banner on every page except Jobs (which has its own).
+- Baseline before this release (clientLogs, last 14 days): Jobs page slow twice (12-24 s), 4 IndexedDB transaction errors, one 4G load that couldn't fetch its own files. Re-measure after two weeks.

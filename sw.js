@@ -1,6 +1,6 @@
-// ASBC Labor Calculator service worker (v11.69.2): offline-ready, network-first.
-const CACHE_NAME = 'asbc-tools-v11.69.2';
-// update marker for app copies older than v11.11.1 (their update check only looks for this name): asbc-calc-v11.69.2
+// ASBC Labor Calculator service worker (v11.70.0): offline-ready, network-first.
+const CACHE_NAME = 'asbc-tools-v11.70.0';
+// update marker for app copies older than v11.11.1 (their update check only looks for this name): asbc-calc-v11.70.0
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -57,7 +57,7 @@ const CORE_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then((cache) => cache.addAll(CORE_ASSETS.map((u) => new Request(u, { cache: 'reload' }))))  // v11.70.0 straight from GitHub, never the browser's 10-minute copy
       .then(() => self.skipWaiting())
   );
 });
@@ -68,7 +68,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => { const old = keys.filter((key) => key !== CACHE_NAME); return Promise.all(old.map((key) => caches.delete(key))).then(() => old.length); })
+      .then((keys) => { const old = keys.filter((key) => key !== CACHE_NAME && key !== 'asbc-photos'); return Promise.all(old.map((key) => caches.delete(key))).then(() => old.length); })
       .then((hadOld) => self.clients.claim().then(() => hadOld))
       .then((hadOld) => hadOld ? self.clients.matchAll({ type: 'window' }).then((list) => Promise.all(list
         .filter((c) => c.visibilityState === 'hidden' && c.url.startsWith(self.registration.scope) && typeof c.navigate === 'function')
@@ -77,23 +77,39 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// v11.70.0 offline-first. Field phones on a weak signal used to wait for GitHub before anything showed.
+//  - app files (js/css/images) and the Firebase library: served from the phone's copy at once, refreshed in the background
+//    (a new version still arrives the usual way: the version bump replaces this whole cache when the new worker installs);
+//  - pages (HTML): network first, but after 3.5 s the saved copy is shown (same page, any ?query);
+//  - job photos from the relay: kept in their own cache (keys never change), so a job's photos open with no signal.
+const PHOTO_CACHE = 'asbc-photos';
+const fromNet = (request, url) => url.origin === self.location.origin ? fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(request);
+const keep = (request, response) => { if (response && response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => {}); } return response; };
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.hostname === 'firestore.googleapis.com' || url.hostname === 'script.google.com' || url.hostname.endsWith('.workers.dev')) return;  // v10.6.0 job photos stay out of the offline cache
-
-  event.respondWith(
-    // v8.25.0: same-origin files always ask GitHub "has this changed?" so a push reaches phones right away (no 10-minute cache)
-    (url.origin === self.location.origin ? fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(request))
-      .then((response) => {
-        // v8.18.0: also keep the Firebase library (www.gstatic.com) so the Jobs page opens with no signal
-        if (response && ((response.ok && url.origin === self.location.origin) || url.hostname === 'www.gstatic.com')) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })
-      .catch(() => caches.match(request).then((hit) => hit || caches.match('./index.html')))
-  );
+  if (url.hostname.endsWith('.workers.dev') && /^\/photo\/[\w-]+\/[\w-]+\.jpg$/.test(url.pathname)) {
+    event.respondWith(caches.open(PHOTO_CACHE).then((c) => c.match(request).then((hit) => hit || fetch(request).then((r) => { if (r && r.ok) c.put(request, r.clone()).catch(() => {}); return r; }))));
+    return;
+  }
+  if (url.hostname === 'firestore.googleapis.com' || url.hostname === 'script.google.com' || url.hostname.endsWith('.workers.dev')) return;
+  const own = url.origin === self.location.origin, lib = url.hostname === 'www.gstatic.com';
+  if (!own && !lib) return;  // everything else (fonts, CDNs, APIs) goes straight to the network as before
+  const page = request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html');
+  if (page) {
+    event.respondWith(new Promise((resolve) => {
+      let done = false; const fin = (r) => { if (!done && r) { done = true; resolve(r); } };
+      const saved = () => caches.match(request, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html'));
+      const net = fromNet(request, url).then((r) => keep(new Request(url.origin + url.pathname), r));
+      net.then((r) => { if (r && r.ok) fin(r); else saved().then((h) => fin(h || r)); }).catch(() => saved().then((h) => fin(h || Response.error())));
+      setTimeout(() => saved().then((h) => fin(h)), 3500);
+    }));
+    return;
+  }
+  event.respondWith(caches.match(request).then((hit) => {
+    const net = fromNet(request, url).then((r) => (own ? (r.ok ? keep(request, r) : r) : keep(request, r)));
+    if (hit) { event.waitUntil(net.catch(() => null)); return hit; }
+    return net.catch(() => caches.match('./index.html'));
+  }));
 });

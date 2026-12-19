@@ -10,7 +10,9 @@ try { db.enablePersistence()  /* v11.35.0 single-tab: a frozen background tab no
 async function save(ref, data) {
   const p = ref.set(data, { merge: true });
   if (!navigator.onLine) { flash('No signal: saved on this device. It will sync automatically when you are back online.'); p.catch(() => {}); return; }
-  await p;
+  // v11.70.0 weak signal (phone says online, nothing gets through): don't leave the tech waiting; it's already saved on the phone
+  const slow = await Promise.race([p.then(() => false), new Promise(r => setTimeout(() => r(true), 6000))]);
+  if (slow) { flash('Weak signal: saved on this device. It will sync automatically when the signal improves.'); p.catch(() => {}); }
 }
 function flash(t) { let b = document.getElementById('flash'); if (!b) { b = document.createElement('div'); b.id = 'flash'; b.className = 'no-print'; b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;background:#FFFFFF;border:1px solid #1F6FD1;color:#1F2937;padding:10px 12px;border-radius:10px;font-size:13px;z-index:99'; document.body.appendChild(b); } b.textContent = t; b.style.display = ''; clearTimeout(b._t); b._t = setTimeout(() => b.style.display = 'none', 5000); }
 window.addEventListener('offline', () => flash('You are offline. Keep working; your entries will sync later.'));

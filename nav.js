@@ -44,3 +44,18 @@
   }
   if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
 })();
+// v11.70.0 offline banner: tells a tech the page is working from the phone's saved copy and that what they save
+// (job reports, photos lists, sign-offs) goes up by itself once the signal is back.
+(function () {
+  if (/jobs\.html$/.test(location.pathname)) return;  // the Jobs page has its own offline messages
+  let el = null;
+  const show = () => {
+    if (navigator.onLine) { if (el) { el.textContent = 'Back online — saving your changes…'; el.style.background = '#1F7A4D'; setTimeout(() => { if (el && navigator.onLine) { el.remove(); el = null; } }, 4000); } return; }
+    if (!el) { el = document.createElement('div'); el.setAttribute('role', 'status');
+      el.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;color:#fff;padding:8px 14px;border-radius:999px;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:92vw;text-align:center';
+      (document.body || document.documentElement).appendChild(el); }
+    el.style.background = '#8A5A00'; el.textContent = 'No signal — working offline. What you save will send when you are back online.';
+  };
+  addEventListener('online', show); addEventListener('offline', show);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+})();
