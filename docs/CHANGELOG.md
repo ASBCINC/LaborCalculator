@@ -730,3 +730,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.71.1 (Dec 18, 2026)
 - push.js: VAPID public key added (Firebase Cloud Messaging web push certificate), so the "Turn on phone alerts" bar appears. Alerts are sent once the Cloudflare secret FCM_SA is in.
+
+## v11.71.2 (Dec 18, 2026)
+- Phone alerts bar: shows the full error (code + message) and stays up with Try again instead of disappearing; a failed attempt no longer hides the bar for good ("Not now" hides it for a week). New storage key so everyone who hit an error sees it again.

@@ -4,7 +4,7 @@
 // as a phone alert too. iPhone: only works in the installed app (Add to Home Screen), iOS 16.4+.
 (function () {
   const VAPID = 'BIFmw751ffALR2ZTjvjk4TTMmb1Hos2p6LxtONKS1Ywgx5X4PovcJLrGm10mIzPtMG1LiC55GEBujfuSXEy3w_o';  // Firebase console > Project settings > Cloud Messaging > Web Push certificates > key pair (public key)
-  const KEY = 'asbcPushAsked';
+  const KEY = 'asbcPushAsked2';  // v11.71.2 new key: everyone who saw an error gets the bar again
   const ok = () => VAPID && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
   const loadMsg = () => window.firebase && firebase.messaging ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script');
     s.src = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js'; s.onload = res; s.onerror = () => rej(new Error('could not load messaging')); document.head.appendChild(s); });
@@ -21,15 +21,17 @@
   }
   function bar() {
     let asked = ''; try { asked = localStorage.getItem(KEY) || ''; } catch (e) {}
-    if (!ok() || asked || Notification.permission === 'denied' || document.getElementById('pushBar')) return;
-    if (Notification.permission === 'granted') { enable().catch(() => {}); return; }  // already allowed: just (re)register this phone
+    const later = /^later:/.test(asked) && Date.now() - Number(asked.slice(6)) < 7 * 864e5;  // "Not now" asks again after a week
+    if (!ok() || asked === 'on' || later || Notification.permission === 'denied' || document.getElementById('pushBar')) return;
+    if (Notification.permission === 'granted' && asked === 'on') { enable().catch(() => {}); return; }  // already on: just refresh this phone's registration
     const b = document.createElement('div'); b.id = 'pushBar';
     b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9998;background:#111827;color:#fff;border-radius:12px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font:14px/1.35 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3)';
     b.innerHTML = '<span style="flex:1 1 200px">🔔 Get a phone alert when a job is scheduled or changed?</span><button data-y style="background:#C7A66A;color:#111;border:0;border-radius:8px;padding:6px 12px;font-weight:700">Turn on</button><button data-n style="background:transparent;color:#ddd;border:1px solid #555;border-radius:8px;padding:6px 10px">Not now</button>';
-    b.querySelector('[data-n]').onclick = () => { try { localStorage.setItem(KEY, 'later'); } catch (e) {} b.remove(); };
+    b.querySelector('[data-n]').onclick = () => { try { localStorage.setItem(KEY, 'later:' + Date.now()); } catch (e) {} b.remove(); };
     b.querySelector('[data-y]').onclick = async () => { b.querySelector('span').textContent = 'Turning on…';
       try { await enable(); b.querySelector('span').textContent = '✓ Phone alerts are on.'; setTimeout(() => b.remove(), 2500); }
-      catch (e) { b.querySelector('span').textContent = 'Could not turn on alerts: ' + e.message; try { localStorage.setItem(KEY, 'failed'); } catch (x) {} setTimeout(() => b.remove(), 5000); } };
+      catch (e) { b.querySelector('span').textContent = 'Could not turn on alerts: ' + [e.code, e.message].filter(Boolean).join(' — ');  // stays up (with the full error) until closed; tries again next visit
+        b.querySelector('[data-y]').textContent = 'Try again'; console.warn('push', e); } };
     document.body.appendChild(b);
   }
   window.asbcPush = { enable, supported: ok };
