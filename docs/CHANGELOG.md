@@ -733,3 +733,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.71.2 (Dec 18, 2026)
 - Phone alerts bar: shows the full error (code + message) and stays up with Try again instead of disappearing; a failed attempt no longer hides the bar for good ("Not now" hides it for a week). New storage key so everyone who hit an error sees it again.
+
+## v11.71.3 (Dec 18, 2026)
+- Phone alerts: messaging runs on a separate named Firebase app with the full web config (appId 1:1060301879727:web:3eb390503974dc60ea175a, sender 1060301879727); fixes installations/missing-app-config-values. The pages' own Firebase setup is unchanged.

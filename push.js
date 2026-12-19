@@ -4,6 +4,11 @@
 // as a phone alert too. iPhone: only works in the installed app (Add to Home Screen), iOS 16.4+.
 (function () {
   const VAPID = 'BIFmw751ffALR2ZTjvjk4TTMmb1Hos2p6LxtONKS1Ywgx5X4PovcJLrGm10mIzPtMG1LiC55GEBujfuSXEy3w_o';  // Firebase console > Project settings > Cloud Messaging > Web Push certificates > key pair (public key)
+  // v11.71.3 messaging needs the web app's appId and sender id, which the pages' own Firebase setup leaves out; a separate
+  // named app carries the full config so nothing else in the app changes
+  const CFG = { apiKey: 'AIzaSyCSf560VkBf2esIH5rC-_Vcx349o7iIC-0', authDomain: 'asbc-calculator.firebaseapp.com', projectId: 'asbc-calculator',
+    messagingSenderId: '1060301879727', appId: '1:1060301879727:web:3eb390503974dc60ea175a' };
+  const pushApp = () => { try { return firebase.app('asbcPush'); } catch (e) { return firebase.initializeApp(CFG, 'asbcPush'); } };
   const KEY = 'asbcPushAsked2';  // v11.71.2 new key: everyone who saw an error gets the bar again
   const ok = () => VAPID && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
   const loadMsg = () => window.firebase && firebase.messaging ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script');
@@ -13,7 +18,7 @@
     if ((await Notification.requestPermission()) !== 'granted') throw new Error('alerts were not allowed');
     await loadMsg();
     const reg = await navigator.serviceWorker.ready;
-    const tok = await firebase.messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
+    const tok = await pushApp().messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
     if (!tok) throw new Error('no token');
     await firebase.firestore().collection('pushTokens').doc(u.email.toLowerCase()).set({ tokens: firebase.firestore.FieldValue.arrayUnion(tok), at: new Date().toISOString(), ua: navigator.userAgent.slice(0, 120) }, { merge: true });
     try { localStorage.setItem(KEY, 'on'); } catch (e) {}
