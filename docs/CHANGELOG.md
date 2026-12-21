@@ -857,3 +857,7 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   hold and on the Teams card to Anthony and the team's scheduler.
 - Anthony, Ivan and Eugene get a "Schedule it" button on a hold: it opens Schedule job filled in from the request (project, days, techs,
   time, details). Once it's on the Install Calendar the hold clears itself and everyone involved is told.
+
+## v13.9.1 (Dec 21, 2026)
+- Install Calendar pop-ups (job card, event card, request forms) are capped at the window height and scroll inside; the title and ✕ stay
+  at the top while scrolling. Long cards (many days, files, staging, client email) no longer run off the screen on a PC.
