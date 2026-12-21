@@ -12,6 +12,9 @@
 // v11.71.0 field sync (FIELDSYNC below): for jobs in the next two weeks (and any job with unsent field changes) it refreshes
 //   quote.dtParts (D-Tools product items: room, order/install status, ETA) and quote.dtNotes (project notes), sends the techs'
 //   part marks (install status -> the D-Tools item; serial numbers -> one project note) and their notes (quote.notesOut).
+// v11.74.0 off / blocked days (techDays, Install Calendar) -> D-Tools time off (DAYSYNC below): Off = reason PTO (Absence),
+//   Blocked = reason "Other Work" (Contention); one commitment per person per entry, ids kept in techDays.dt {first: id}.
+//   People added on the calendar get one, people taken off (or the whole entry removed: removed:true) are cancelled.
 // env: FIREBASE_SA, DTOOLS_EMAIL, DTOOLS_PASSWORD. D-Tools calls: docs/dtools-write-api.md.
 import fs from 'fs';
 import path from 'path';
@@ -192,6 +195,46 @@ const FIELDSYNC = async (A, h, F, names) => {
   return R;
 };
 
+async function pendingDays(d) {
+  const from = new Date(Date.now() - 864e5).toISOString().slice(0, 10), out = [];
+  const users = ((await d.collection('config').doc('users').get()).data() || {}).users || {};
+  const full = {}; Object.values(users).filter(u => u && u.role === 'tech' && u.name).forEach(u => { full[String(u.name).trim().split(/\s+/)[0].toLowerCase()] = u.name; });
+  for (const s of (await d.collection('techDays').where('to', '>=', from).get()).docs) {
+    const x = s.data(), dt = x.dt || {}, want = x.removed ? [] : (x.people || []);
+    const add = want.filter(n => !dt[n]), drop = Object.keys(dt).filter(n => !want.includes(n));
+    if (!add.length && !drop.length) { if (x.removed) await s.ref.delete(); continue; }
+    out.push({ id: s.id, type: x.type, dates: (x.dates || []).filter(v => v >= from), note: x.note || '', byName: x.byName || '', add: add.map(n => ({ n, full: full[n] || n })), drop: drop.map(n => ({ n, cid: dt[n] })), removed: !!x.removed });
+  }
+  return out.slice(0, 20);
+}
+// runs IN the signed-in D-Tools page (calls found Dec 21, 2026: ResourceCommitments/CreateResourceCommitment {resourceId,
+// reasonId, dates[], allDay, note}; PUT ResourceCommitments/CancelResourceCommitment?id=; ResourceCommitmentReasons/GetResourceCommitmentReasons?classId=)
+const DAYSYNC = async (A, h, D) => {
+  const f = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const get = u => fetch(A + u, { headers: h }).then(r => { if (!r.ok) throw new Error(u.split('?')[0].split('/').pop() + ' ' + r.status); return r.json(); });
+  const U = await get('Catalog/api/v1/Users/GetUsers').catch(() => []);
+  const R1 = await get('Catalog/api/v1/ResourceCommitmentReasons/GetResourceCommitmentReasons?classId=1&activeOnly=true').catch(() => []);
+  const R2 = await get('Catalog/api/v1/ResourceCommitmentReasons/GetResourceCommitmentReasons?classId=2&activeOnly=true').catch(() => []);
+  const reason = { off: (R1.find(r => f(r.name) === 'pto') || R1[0] || {}).id, block: (R2.find(r => f(r.name) === 'other work') || R2[0] || {}).id };
+  const uid = full => { const hit = U.filter(u => f(u.name) === f(full)); if (hit.length === 1) return hit[0].id; const fn = f(full).split(' ')[0], h2 = U.filter(u => u.active !== false && f(u.name).split(' ')[0] === fn); return h2.length === 1 ? h2[0].id : 0; };
+  const R = [];
+  for (const x of D) {
+    const r = { id: x.id, added: {}, dropped: [], errs: [] };
+    for (const p of x.drop) {
+      try { const q = await fetch(A + 'Catalog/api/v1/ResourceCommitments/CancelResourceCommitment?id=' + encodeURIComponent(p.cid), { method: 'PUT', headers: h }); if (!q.ok && q.status !== 404) throw new Error('cancel ' + q.status); r.dropped.push(p.n); }
+      catch (e) { r.errs.push(p.n + ': ' + e.message); }
+    }
+    if (x.dates.length) for (const p of x.add) {
+      try { const id = uid(p.full); if (!id) throw new Error('no D-Tools user named ' + p.full); if (!reason[x.type]) throw new Error('time-off reason not found in D-Tools');
+        const q = await fetch(A + 'Catalog/api/v1/ResourceCommitments/CreateResourceCommitment', { method: 'POST', headers: h, body: JSON.stringify({ resourceId: id, reasonId: reason[x.type], dates: x.dates, allDay: true, note: ('ASBC Tools: ' + (x.type === 'off' ? 'Off' : 'Blocked, not available to schedule') + (x.note ? ' (' + x.note + ')' : '') + (x.byName ? ' · added by ' + x.byName : '')).slice(0, 250) }) });
+        if (!q.ok) throw new Error('create ' + q.status); const j = await q.json(); r.added[p.n] = j.id; }
+      catch (e) { r.errs.push(p.n + ': ' + e.message); }
+    }
+    R.push(r);
+  }
+  return R;
+};
+
 async function check() {
   const d = db(), col = d.collection('dtoolsTasks'), now = Date.now();
   for (const s of (await col.where('status', '==', 'sending').get()).docs) {
@@ -200,14 +243,15 @@ async function check() {
     console.log('marked interrupted:', s.id);
   }
   const T = (await col.where('status', '==', 'approved').get()).docs.map(s => ({ id: s.id, ...s.data() })).sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(0, 5).map(shape);
-  const P = stageSlot() ? await pendingStages(d) : [], J = await pendingJobs(d), F = await pendingField(d);
+  const P = stageSlot() ? await pendingStages(d) : [], J = await pendingJobs(d), F = await pendingField(d), D = await pendingDays(d);
+  console.log(`${D.length} off/blocked day entr(ies) to sync to D-Tools time off`);
   const users = ((await d.collection('config').doc('users').get()).data() || {}).users || {}, names = Object.fromEntries(Object.entries(users).map(([e, u]) => [e, (u || {}).name || e]));
-  fs.writeFileSync(Q, JSON.stringify({ T, P, J, F, names }));
+  fs.writeFileSync(Q, JSON.stringify({ T, P, J, F, D, names }));
   console.log(`${F.length} job(s) for the field sync (parts/notes)` + (F.some(x => x.marks.length || x.notes.length) ? '; sending ' + F.reduce((a, x) => a + x.marks.length, 0) + ' part mark(s), ' + F.reduce((a, x) => a + x.notes.length, 0) + ' note(s)' : ''));
   console.log(`${J.length} job report(s) to sync` + (J.length ? ': ' + J.map(x => x.name + (x.status ? ' → ' + x.target : '') + (x.upload ? ' + recap' : '')).join('; ') : ''));
   console.log(`${T.length} approved job(s) waiting` + (T.length ? ': ' + T.map(x => x.name + ' / ' + (x.pname || x.number)).join('; ') : ''));
   console.log(stageSlot() ? `${P.length} stage change(s) waiting` + (P.length ? ': ' + P.map(x => x.name + ' → ' + x.want).join('; ') : '') : 'stage changes: only in the 5 PM run');
-  out('count', T.length + P.length + J.length + F.length);
+  out('count', T.length + P.length + J.length + F.length + D.length);
 }
 
 const loginForm = async page => !!(await page.locator('input[type="email"], input[placeholder*="email" i], input[type="password"]').count());
@@ -257,8 +301,8 @@ function tasksSource() {  // the bookmark's own tasks() function, out of calenda
 }
 
 async function push() {
-  const q0 = JSON.parse(fs.readFileSync(Q, 'utf8')), T = Array.isArray(q0) ? q0 : (q0.T || []), P = Array.isArray(q0) ? [] : (q0.P || []), J = (Array.isArray(q0) ? [] : (q0.J || [])), F = q0.F || [], names = q0.names || {};
-  if (!T.length && !P.length && !J.length && !F.length) return console.log('nothing to push');
+  const q0 = JSON.parse(fs.readFileSync(Q, 'utf8')), T = Array.isArray(q0) ? q0 : (q0.T || []), P = Array.isArray(q0) ? [] : (q0.P || []), J = (Array.isArray(q0) ? [] : (q0.J || [])), F = q0.F || [], D = q0.D || [], names = q0.names || {};
+  if (!T.length && !P.length && !J.length && !F.length && !D.length) return console.log('nothing to push');
   db();
   for (const x of J.filter(x => x.upload)) {  // the parked recap PDF (v11.72.1 raw bytes from the relay)
     try { const t = (await admin.app().options.credential.getAccessToken()).access_token;
@@ -275,14 +319,14 @@ async function push() {
   const back = async why => { for (const x of T) await col.doc(x.id).set({ status: 'approved', sendingAt: null }, { merge: true }); throw new Error(why); };
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ headless: true });
-  let TR, SR, JR, FR;
+  let TR, SR, JR, FR, DR;
   try {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     page.setDefaultTimeout(60000);
     await page.goto('https://d-tools.cloud/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(5000);
     try { if (await loginForm(page)) { if (!EMAIL || !PASS) throw new Error('no DTOOLS_EMAIL/DTOOLS_PASSWORD secrets'); await signIn(page); } await pickAccount(page); }
     catch (e) { await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }).catch(() => {}); await back('D-Tools sign-in failed: ' + e.message); }
-    const res = await page.evaluate(async ({ src, ssrc, jsrc, fsrc, T, P, J, F, names }) => {
+    const res = await page.evaluate(async ({ src, ssrc, jsrc, fsrc, dsrc, T, P, J, F, D, names }) => {
       const H = {}, o = XMLHttpRequest.prototype.setRequestHeader;
       XMLHttpRequest.prototype.setRequestHeader = function (k, v) { H[k] = v; return o.apply(this, arguments); };
       try { history.pushState({}, '', location.pathname === '/projects' ? '/dashboard/opportunities' : '/projects'); dispatchEvent(new PopStateEvent('popstate'));
@@ -291,10 +335,10 @@ async function push() {
       const A = 'https://api.d-tools.cloud/', h = { Authorization: H.Authorization, 'Ocp-Apim-Subscription-Key': H['Ocp-Apim-Subscription-Key'], DTToken: H.DTToken, 'Content-Type': 'application/json', Accept: 'application/json', 'Referrer-Full-URL': location.href };
       const tasks = new Function('A', 'h', src + ';return tasks;')(A, h), stages = new Function('A', 'h', ssrc + ';return stages;')(A, h);
       const jobSync = new Function('return ' + jsrc)();
-      return { SR: P.length ? await stages(P.map(({ url, ...x }) => x)) : [], TR: T.length ? await tasks(T) : [], JR: J.length ? await jobSync(A, h, J.filter(x => x.status || x.pdf)) : [], FR: F.length ? await new Function('return ' + fsrc)()(A, h, F, names) : [] };
-    }, { src, ssrc, jsrc: JOBSYNC.toString(), fsrc: FIELDSYNC.toString(), T, P, J, F, names });
+      return { SR: P.length ? await stages(P.map(({ url, ...x }) => x)) : [], TR: T.length ? await tasks(T) : [], JR: J.length ? await jobSync(A, h, J.filter(x => x.status || x.pdf)) : [], FR: F.length ? await new Function('return ' + fsrc)()(A, h, F, names) : [], DR: D.length ? await new Function('return ' + dsrc)()(A, h, D) : [] };
+    }, { src, ssrc, jsrc: JOBSYNC.toString(), fsrc: FIELDSYNC.toString(), dsrc: DAYSYNC.toString(), T, P, J, F, D, names });
     if (res.noToken) { await page.screenshot({ path: '/tmp/dt_fail.png', fullPage: true }).catch(() => {}); await back('no D-Tools session token (signed out?)'); }
-    TR = res.TR; SR = res.SR; JR = res.JR; FR = res.FR;
+    TR = res.TR; SR = res.SR; JR = res.JR; FR = res.FR; DR = res.DR;
   } finally { await browser.close().catch(() => {}); }
   const fails = [];
   for (const r of TR || []) {
@@ -343,6 +387,15 @@ async function push() {
       if (Object.keys(pm).length) (upd.partMarks = upd.partMarks || {})[m.id] = pm; }
     if (Object.keys(upd).length) await ref.set(upd, { merge: true });
     console.log(`field ${x.name}: ${r.parts.length} part line(s), ${r.notes.length} note(s)` + (r.sentMarks.length ? `, sent ${r.sentMarks.length} part mark(s)` : '') + (r.sentNotes.length ? `, sent ${r.sentNotes.length} note(s)` : ''));
+  }
+  for (const r of DR || []) {  // off / blocked days -> D-Tools time off
+    const x = D.find(y => y.id === r.id) || {}, ref = d.collection('techDays').doc(r.id), FV = admin.firestore.FieldValue, upd = {};
+    Object.entries(r.added).forEach(([n, id]) => { upd['dt.' + n] = id; }); r.dropped.forEach(n => { upd['dt.' + n] = FV.delete(); });
+    upd.dtAt = now(); upd.dtErr = r.errs.join('; ').slice(0, 300);
+    const left = Object.keys(x.drop ? Object.fromEntries(x.drop.map(p => [p.n, 1])) : {}).filter(n => !r.dropped.includes(n));
+    if (x.removed && !left.length) await ref.delete().catch(() => {}); else await ref.update(upd).catch(e => console.log('techDays update', e.message));
+    console.log(`time off ${x.type} ${x.dates && x.dates[0]}: +${Object.keys(r.added).join(',') || '-'} -${r.dropped.join(',') || '-'}` + (r.errs.length ? ' ERRORS ' + r.errs.join('; ') : ''));
+    if (r.errs.length) fails.push({ id: 'dtdays-' + r.id + '-' + now().slice(0, 10), title: 'Off / blocked day not copied to D-Tools', source: 'dtools', kind: 'action', detail: r.errs.join('; ').slice(0, 500) + '. It retries every hour; add the time off in D-Tools by hand if it keeps failing.', url: 'https://asbcinc.github.io/LaborCalculator/calendar.html' });
   }
   if (fails.length) await addItems(d, fails);
 }

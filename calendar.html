@@ -153,6 +153,9 @@ let REQS = [], PEND = [];  // v11.68.0 PEND: Send-job-to-D-Tools entries not yet
    Send-job-to-D-Tools form and team requests refuse those people on those days, and the red banner flags anything already
    scheduled on one. Doc: {type 'off'|'block', dates[], to (last date), people[] (first names, lower case), all, note, by, byName, at} */
 let DAYS = [];
+// v11.74.0 an entry already copied to D-Tools (dt = {first name: time-off id}) is marked removed instead of deleted, so the
+// hourly push can cancel the D-Tools time off first (then it deletes the entry)
+const dropDay = async x => { if (x.dt && Object.keys(x.dt).length) await db.collection('techDays').doc(x._id).update({ removed: true, people: [], removedBy: ME.email, removedAt: new Date().toISOString() }); else await db.collection('techDays').doc(x._id).delete(); DAYS = DAYS.filter(y => y !== x); };
 const capN = n => n ? n[0].toUpperCase() + n.slice(1) : '';
 const allTechs = () => [...TEAMS.SF.names, ...TEAMS.LA.names];
 const dayWho = x => x.all ? 'All' : (x.people || []).map(capN).join(', ');
@@ -165,15 +168,22 @@ function dayHits(names, dates) {
   return out;
 }
 window.asbcDayConflicts = (people, dates) => dayHits(people || [], dates || []).map(h => `${capN(h.n)} is ${h.type === 'off' ? 'off' : 'blocked (not to be scheduled)'} on ${dayLbl(h.d)}`);
+// v11.74.0 weekends and major holidays (the US list below plus D-Tools company holidays) are off for every installer by default.
+// Not stored and not copied to D-Tools; scheduling on one asks "Schedule anyway?" instead of refusing (weekend work happens).
+const HOLY = {}; const holName = k => { const y = +k.slice(0, 4); if (!HOLY[y]) HOLY[y] = Object.fromEntries(usHolidays(y)); return HOLY[y][k] || HOLIDAYS[k] || ''; };
+const baseOff = k => { const h = holName(k); if (h) return h; const w = new Date(k + 'T12:00:00').getDay(); return w === 6 ? 'Saturday' : w === 0 ? 'Sunday' : ''; };
+window.asbcBaseOff = dates => (dates || []).filter(baseOff).map(d => dayLbl(d) + (holName(d) ? ' (' + holName(d) + ')' : ''));
 function dayConf() {  // things already on the calendar for someone who is off or blocked that day
   const today = ymd(new Date()), out = [];
   ALLEV.filter(e => e.date >= today).forEach(e => dayHits(e.people || [], [e.date]).forEach(h => out.push(`${capN(h.n)} ${h.type === 'off' ? 'is off' : 'is blocked'} ${dayLbl(h.d)} but is on ${e.name}`)));
   JOBS.forEach(q => ((q.schedule || {}).dates || []).filter(d => d >= today).forEach(d => dayHits(((q.schedule || {}).techs || []).map(nameOf), [d]).forEach(h => out.push(`${capN(h.n)} ${h.type === 'off' ? 'is off' : 'is blocked'} ${dayLbl(h.d)} but is on ${label(q)}`))));
+  const soon = ymd(new Date(Date.now() + 14 * 864e5));  // v11.74.0 weekend / holiday work in the next two weeks
+  ALLEV.filter(e => e.date >= today && e.date <= soon && baseOff(e.date) && (e.people || []).some(p => allTechs().includes(fn1(p)))).forEach(e => out.push(`${e.name} is on ${dayLbl(e.date)} (${baseOff(e.date)}, everyone off)`));
   return [...new Set(out)].slice(0, 12);
 }
 function dayHtml(x, day) {
   return `<div class="aev offr ${x.type}"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${x.type === 'off' ? 'OFF' : 'BLOCKED · NOT AVAILABLE TO SCHEDULE'}</span>${esc(dayWho(x))}</div>
-    <div class="meta">${day}${(x.dates || []).length > 1 ? esc(dayLbl(x.dates[0]) + ' – ' + dayLbl(x.dates[x.dates.length - 1]) + ' · ') : ''}added by ${esc(x.byName || nameOf(x.by))}</div>${x.note ? `<div class="desc">${esc(x.note)}</div>` : ''}
+    <div class="meta">${day}${(x.dates || []).length > 1 ? esc(dayLbl(x.dates[0]) + ' – ' + dayLbl(x.dates[x.dates.length - 1]) + ' · ') : ''}added by ${esc(x.byName || nameOf(x.by))} · ${x.dtErr ? '<span style="color:#B42318">D-Tools: ' + esc(x.dtErr) + '</span>' : (x.people || []).every(n => (x.dt || {})[n]) ? 'in D-Tools time off ✓' : 'copies to D-Tools time off within the hour'}</div>${x.note ? `<div class="desc">${esc(x.note)}</div>` : ''}
     ${canDays() ? `<div style="margin-top:6px"><button class="btn" style="height:28px;font-size:12px" data-tdrm="${esc(x._id)}">Remove</button></div>` : ''}</div></div>`;
 }
 /* v11.73.0 tap-to-mark: pick Off or Blocked and who, then tap days on the calendar. Tapping a day again with the same
@@ -205,7 +215,7 @@ async function markDay(k) {
   try {
     if (mine) {  // add the picked people to that day's entry, or take them off if they're all on it already
       const on = sel.every(n => (mine.people || []).includes(n)), people = on ? (mine.people || []).filter(n => !sel.includes(n)) : [...new Set((mine.people || []).concat(sel))];
-      if (!people.length) { await db.collection('techDays').doc(mine._id).delete(); DAYS = DAYS.filter(x => x !== mine); }
+      if (!people.length) await dropDay(mine);
       else { const all = allTechs().every(n => people.includes(n)); await db.collection('techDays').doc(mine._id).update({ people, all, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() }); Object.assign(mine, { people, all, byName: ME.name || ME.email }); }
     } else {
       const d = { type: MARK.type, dates: [k], to: k, people: sel, all: sel.length === allTechs().length, note: '', by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
@@ -321,7 +331,7 @@ function render() {
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d), evs = byDay[k] || [];
     if (i === 35 && d.getMonth() !== m) break;
-    html += `<div class="day ${d.getMonth() !== m ? 'out' : ''} ${k === today ? 'today' : ''} ${k === SEL ? 'sel' : ''} ${holds[k] && holds[k].some(r => !r._pend && !r._day) ? 'hold' : ''} ${(dmap[k] || []).some(x => x.all && x.type === 'off') ? 'offall' : ''}" data-day="${k}"><span class="num">${d.getDate()}</span>` +
+    html += `<div class="day ${d.getMonth() !== m ? 'out' : ''} ${k === today ? 'today' : ''} ${k === SEL ? 'sel' : ''} ${holds[k] && holds[k].some(r => !r._pend && !r._day) ? 'hold' : ''} ${(dmap[k] || []).some(x => x.all && x.type === 'off') || baseOff(k) ? 'offall' : ''}" data-day="${k}"${baseOff(k) ? ` title="${esc(baseOff(k))}: all installers off"` : ''}><span class="num">${d.getDate()}</span>` +
       (dmap[k] || []).map(x => `<span class="offt ${x.type}" title="${esc((x.type === 'off' ? 'Off: ' : 'Blocked (not available to schedule): ') + dayWho(x) + (x.note ? ' · ' + x.note : ''))}">${x.type === 'off' ? 'Off' : '⛔ Blocked'}: ${esc(dayWho(x))}</span>`).join('') +
       (holds[k] || []).filter(r => r._pend).map(r => `<span class="pendt" title="${esc(pendTitle(r._pend))}">${r._pend.status === 'failed' ? '⚠' : '⏳'} ${esc(r._pend.kind === 'followup' ? 'Follow-up' : r._pend.name)} · ${esc(r._pend.pname || r._pend.number)}</span>`).join('') +
       (holds[k] || []).filter(r => !r._pend && !r._day).map(r => `<span class="holdt" title="${esc('Hold request: ' + reqWho(r) + ' · ' + r.type + ' · ' + reqSpan(r) + (r.details ? ' · ' + r.details : ''))}">(hold request) ${esc(r.techs && r.techs.length ? r.techs.join(', ') : r.team)} · ${esc(r.type)}</span>`).join('') +
@@ -423,6 +433,7 @@ function reqForm() {
     { const who = d.techs.length ? d.techs : TEAMS[d.team].names, hit = dayHits(who, d.dates);  // v11.73.0 off / blocked days
       const bad = d.techs.length ? hit : hit.filter(h => d.dates.includes(h.d) && who.every(n => hit.some(y => y.d === h.d && y.n === n)));
       if (bad.length) { err.textContent = [...new Set(bad.map(h => capN(h.n) + ' is ' + (h.type === 'off' ? 'off' : 'blocked') + ' on ' + dayLbl(h.d)))].slice(0, 4).join(' · ') + '. Pick other days or people.'; return; } }
+    { const base = window.asbcBaseOff(d.dates); if (base.length && !confirm('All installers are off on ' + base.join(', ') + '. Request it anyway?')) return; }  // v11.74.0
     go.disabled = true; go.textContent = 'Sending…'; err.textContent = '';
     try {
       const ref = await db.collection('teamRequests').add(Object.assign({ at: firebase.firestore.FieldValue.serverTimestamp() }, d));
@@ -438,7 +449,7 @@ document.getElementById('reqBtn').onclick = () => { if (ME) reqForm(); };
 document.getElementById('agenda').addEventListener('click', async e => {  // v11.73.0 remove an off / blocked day
   const b = e.target.closest('[data-tdrm]'); if (!b || !canDays()) return; e.preventDefault(); e.stopPropagation();
   if (!confirm('Remove this off / blocked day?')) return; b.disabled = true;
-  try { await db.collection('techDays').doc(b.dataset.tdrm).delete(); DAYS = DAYS.filter(x => x._id !== b.dataset.tdrm); render(); } catch (x) { b.disabled = false; flash('Could not remove: ' + esc(x.message || x)); }
+  try { const x = DAYS.find(y => y._id === b.dataset.tdrm); if (x) await dropDay(x); render(); } catch (x) { b.disabled = false; flash('Could not remove: ' + esc(x.message || x)); }
 }, true);
 document.getElementById('agenda').addEventListener('click', async e => {
   const b = e.target.closest('[data-rq]'); if (!b) return; e.preventDefault(); b.disabled = true;
@@ -703,7 +714,7 @@ firebase.auth().onAuthStateChanged(async u => {
   try { CONF = window.asbcConflicts ? asbcConflicts(ALLEV.filter(e => e.date >= ymd(new Date())), USERS) : []; } catch (e) { CONF = []; }  // v9.3.0
   if (['admin', 'management', 'director', 'assistant'].includes(ME.access)) try { const pd = await pdP; if (!pd) throw 0; PIPE = pd.exists ? (JSON.parse(pd.data().json || '{}').projects || {}) : {}; Object.values(PIPE).forEach(p => { if (p.url) PURL[pfold(p.name)] = p.url; }); } catch (e) {}  // v10.3.0
   try { REQS = (await rqP).docs.map(d => ({ _id: d.id, ...d.data() })); } catch (e) { REQS = []; }  /* v11.42.0 */
-  try { DAYS = (await tdP).docs.map(d => ({ _id: d.id, ...d.data() })); } catch (e) { DAYS = []; }  /* v11.73.0 */
+  try { DAYS = (await tdP).docs.map(d => ({ _id: d.id, ...d.data() })).filter(x => !x.removed); } catch (e) { DAYS = []; }  /* v11.73.0; v11.74.0 removed = waiting for D-Tools cancel */
   if (canDays()) { const b = document.getElementById('daysBtn'); b.style.display = ''; b.onclick = () => { MARK = MARK ? null : { type: 'off', people: ME.role === 'tech' ? [fn1(ME.email)].filter(n => allTechs().includes(n)) : [] }; markBar(); if (MARK) document.getElementById('markBar').scrollIntoView({ block: 'nearest' }); }; }
   await loadPend();  // v11.68.0
   { const qd = new URLSearchParams(location.search).get('date'); if (/^\d{4}-\d{2}-\d{2}$/.test(qd || '')) { VIEW = new Date(qd + 'T12:00:00'); VIEW.setDate(1); SEL = qd; } }
