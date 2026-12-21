@@ -48,13 +48,6 @@
       add('high', '{n} crew double-booking(s)', c.map(x => x.techName.split(' ')[0] + ' ' + x.date.slice(5) + ': ' + x.a + ' + ' + x.b), './calendar.html');
     } catch (e) {}
     try {
-      const ev = await db.collection('config').doc('dtoolsEvents').get();
-      let PROB = ''; try { const ss = await db.collection('config').doc('syncStatus').get(); PROB = (ss.exists && ss.data().problem) || ''; } catch (e) {}  // v11.10.0
-      const day = new Date().toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' });
-      const limit = day === 'Mon' ? 74 : day === 'Sun' || day === 'Sat' ? 999 : 26;
-      if (!ev.exists || hoursAgo(ev.data().at) > limit) issues.push({ level: 'high', text: 'D-Tools calendar sync hasn\'t run since ' + (ev.exists ? new Date(ev.data().at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'ever') + (PROB ? ' (' + PROB + ')' : '') + ': open D-Tools and click the ASBC sync bookmark', href: './calendar.html', items: [] });
-    } catch (e) {}
-    try {
       const pd = await db.collection('pipeline').doc('data').get();
       if (pd.exists) { const d = JSON.parse(pd.data().json || '{}');
         if (hoursAgo(d.generatedAt) > 30) issues.push({ level: 'medium', text: 'Pipeline data is ' + Math.round(hoursAgo(d.generatedAt)) + ' hours old (Sync D-Tools opportunities workflow)', href: './calendar.html', items: [] }); }

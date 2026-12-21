@@ -780,3 +780,22 @@ ASBC Tools is now the field app for the install teams, not just a labor calculat
 - Phone alerts for every Teams message; staging reminders to reps 2 business days before installs; weather alerts.
 - Off / blocked / working days on the calendar, copied to D-Tools time off; weekends and holidays off by default.
 - 24/7 PC automations and nightly self-check.
+
+## v13.0.0 (Dec 21, 2026): Standalone scheduling (ASBC Tools is the schedule)
+Why: D-Tools' updated terms (effective Jan 16, 2027) ban bots, AI agents and unofficial use of its app interface. Anthony decided the
+Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by hand.
+**Removed (nothing signs in to D-Tools any more)**
+- The hourly headless D-Tools push (dtools-jobs.yml, dtools_jobs.mjs), the evening pull (evening-dtools-pull.yml, evening_pull.mjs,
+  calendar_import.js), the Company Calendar Feed import (feed_import.js), the ASBC sync bookmark and its stage push, and the doc of
+  D-Tools' internal calls (docs/dtools-write-api.md). The stale "D-Tools calendar hasn't synced" alert and health checks.
+- Opportunity names, clients, reps, stages, totals, parts and files still come in through the official D-Tools API (unchanged).
+**Install Calendar is the truth**
+- "Send job to D-Tools" is now **Schedule job**: a job goes straight onto the project's job (its labor quote, or a new job) and a follow-up
+  becomes its own job; the crew gets the usual Teams/phone message. Store leadership requests still wait for Anthony's Approve.
+- config/dtoolsEvents (the shared calendar copy) is rebuilt from ASBC Tools jobs by scripts/calendar_mirror.py (hourly) and by Anthony's
+  calendar right after he schedules. Older D-Tools-only events (company events, service calls) stay until their day passes.
+- Hold requests close when a job for that team lands on the calendar; staging reminders use the official-API parts list.
+**D-Tools to update (Home, Anthony only)**
+- One checklist, grouped by project, of everything D-Tools should also show: installs added / moved / re-crewed / removed, installer task
+  status, recap PDFs to attach, stage changes, techs' notes, part statuses and serials, and time off (PTO / Other Work) to add or remove.
+  Copy button for the details, Open in D-Tools link, and Done ✓ per item.

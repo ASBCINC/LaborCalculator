@@ -191,7 +191,7 @@ async function jobPdf(btn, asData) {  // v11.69.0 asData: return the PDF as a da
 
 // v11.69.0 recap upload to D-Tools, step 1 of 2 (run nightly by the 24/7 PC's "recap PDFs" scheduled task, signed in as admin):
 // builds the job report PDF of every Complete report not yet uploaded and parks it in the relay (/recap, 14 days).
-// Step 2 is the hourly GitHub push (scripts/dtools_jobs.mjs): it attaches the PDF to the installer task in D-Tools and marks the job.
+// v13.0.0 the D-Tools upload is retired: Anthony downloads the PDF from the job and attaches it in D-Tools by hand (D-Tools to update card).
 window.asbcRecapStashAll = async (days, limit) => {
   if (!ME || ME.access !== 'admin') throw new Error('admin only');
   const since = new Date(Date.now() - (days || 60) * 864e5).toISOString(), out = [], keep = [Q, REF];
@@ -371,9 +371,9 @@ function techList(jobs, archived) {
     ${archived.length ? `<p class="qmeta" style="margin-top:10px"><a href="./jobs.html?archive=1" style="color:var(--tc-accent-tx,#1F6FD1)">Older reports (${archived.length}) ›</a></p>` : ''}
     <div class="tsec dim" style="margin-top:26px">Not on the schedule?</div>
     <button class="tbtn ghost" onclick="joinDialog()">➕ Add me to a job I'm working on</button>
-    <div class="qmeta" style="margin:6px 0 12px">For a scheduled job you helped on but weren't assigned to in D-Tools, so you can log your hours and close it out.</div>
+    <div class="qmeta" style="margin:6px 0 12px">For a scheduled job you helped on but weren't assigned to on the Install Calendar, so you can log your hours and close it out.</div>
     <button class="tbtn ghost" onclick="showNew()">🚨 Unscheduled / emergency visit</button>
-    <div class="qmeta" style="margin-top:6px">Only for visits that are not on the D-Tools calendar. Scheduled jobs appear here automatically.</div>`;
+    <div class="qmeta" style="margin-top:6px">Only for visits that are not on the Install Calendar. Scheduled jobs appear here automatically.</div>`;
   fillEventJobs();
 }
 // ---------- v10.9.0 admin: Needs attention (in the app, nothing goes to To Do) ----------
@@ -484,7 +484,7 @@ async function joinDialog() {
   const t = TODAY(), list = Object.values(by).map(j => Object.assign(j, { ds: [...j.dates].sort() }))
     .sort((a, b) => Math.abs(new Date(a.ds.find(d => d >= t) || a.ds[a.ds.length - 1]) - new Date(t)) - Math.abs(new Date(b.ds.find(d => d >= t) || b.ds[b.ds.length - 1]) - new Date(t)));
   md.innerHTML = `<div style="font-size:17px;font-weight:700">Add me to a job</div>
-    <div class="qmeta">Jobs on the D-Tools calendar from the last 30 days and the next 2 weeks that you're not on yet. Pick the one you worked on.</div>
+    <div class="qmeta">Jobs on the Install Calendar from the last 30 days and the next 2 weeks that you're not on yet. Pick the one you worked on.</div>
     <input id="jq" placeholder="Search job, client or crew" style="min-height:40px;border:1px solid var(--tc-line2,#D5DBE4);border-radius:9px;padding:0 10px;font-size:15px">
     <div id="jl" style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto"></div>
     <div class="qmeta">Not listed? Use "Unscheduled / emergency visit" instead.</div>
@@ -500,10 +500,10 @@ async function joinDialog() {
     b.disabled = true; b.textContent = 'Adding…';
     try { await db.collection('quotes').doc(j.id).update({ 'schedule.techs': firebase.firestore.FieldValue.arrayUnion(ME.email), 'schedule.selfAdded': firebase.firestore.FieldValue.arrayUnion(ME.email) });
       location.href = '?quote=' + encodeURIComponent(j.id); }
-    catch (x) { b.disabled = false; b.textContent = 'Add me'; alert('Could not add you: ' + (x.code || x.message) + '. Ask Anthony to add you in D-Tools.'); } });
+    catch (x) { b.disabled = false; b.textContent = 'Add me'; alert('Could not add you: ' + (x.code || x.message) + '. Ask Anthony to add you on the Install Calendar.'); } });
 }
 
-// ---------- v11.61.0 Install Calendar events (service calls etc. on the D-Tools calendar with no job attached) as jobs ----------
+// ---------- v11.61.0 Install Calendar events (v13.0.0: older D-Tools-only events kept until their day passes) as jobs ----------
 // Listed from config/dtoolsEvents: last 30 days and the next 7, not meetings or holidays, and for installers only the
 // events they're on. "Start recap" creates the job once (doc id ev-<event id>, fromEvent = event id) and opens it,
 // so the normal job report, hours, photos and sign-off work for it. Already-created ones drop off this list.
@@ -580,7 +580,7 @@ async function fillReqJobs() {
   const can = r => ME.access === 'admin' || ME.role === 'admin' || r.by === ME.email || me1 === REQ_SCHED_J[r.team];
   const t = TODAY();
   box.innerHTML = `<div class="sect">Needs scheduling · team requests (${reqs.length})</div>
-    <div class="qmeta" style="margin:-4px 0 8px">Open "Request Team Scheduling" holds from the Install Calendar. Clear one once it's on the D-Tools calendar (that also happens on its own when the event shows up).</div>` +
+    <div class="qmeta" style="margin:-4px 0 8px">Open "Request Team Scheduling" holds from the Install Calendar. Clear one once the job is on the calendar (that also happens on its own when it's scheduled).</div>` +
     (reqs.length ? reqs.map(r => { const ds = reqDs(r), when = r.start ? t12j(r.start) + (r.end ? '–' + t12j(r.end) : '') : 'Time TBD';
       return `<div class="qrow"><div class="qtop"><div style="min-width:0"><div class="qname">${esc(r.type || 'Request')} · ${esc(r.techs && r.techs.length ? r.techs.join(', ') : REQ_TEAM[r.team] || r.team)} <span class="st st-scheduled">HOLD</span>${ds[ds.length - 1] < t ? ' <span class="st st-submitted">PAST</span>' : ''}</div>
         <div class="qmeta">${esc(ds.length > 1 ? fmtDate(ds[0]) + ' – ' + fmtDate(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : fmtDate(ds[0]))} · ${esc(when)} · ${esc(REQ_TEAM[r.team] || r.team || '')} · requested by ${esc(r.byName || nameOf(r.by))}</div>
@@ -972,20 +972,20 @@ async function geoListCheck(jobs) {
 }
 // v11.71.0 Field card on a job: the D-Tools parts list (room, order and install status) and the D-Tools project notes.
 // Techs mark parts On site / Installed and record serial numbers (typed or scanned); they can add a note to D-Tools.
-// Everything saves on the phone first (works offline) and the hourly D-Tools push (scripts/dtools_jobs.mjs) sends it:
-// install statuses go to the D-Tools item, serial numbers and notes go to the project's Notes tab. The push also refreshes
-// quote.dtParts / quote.dtNotes for jobs in the next two weeks. Fields: partMarks {itemId: {status, serials[], by, at, sent}},
+// Everything saves on the phone first (works offline). v13.0.0: nothing writes to D-Tools any more; install statuses, serial numbers
+// and notes are listed on Anthony's "D-Tools to update" card (Home) and he copies them in. The parts list is the last copy the retired
+// push saved (quote.dtParts) or, for newer jobs, the one the official D-Tools API sync writes (quote.parts.items, no rooms). Fields: partMarks {itemId: {status, serials[], by, at, sent}},
 // notesOut [{id, text, by, at}] (sent ones are listed in notesSent).
 const FIELD_ST = ['Delivered to Site', 'Installed'];
 const stChip = s => { const c = /install/i.test(s) ? '#1F7A4D' : /deliver|site/i.test(s) ? '#B26B00' : /stag/i.test(s) ? '#1F6FD1' : '#6B7280';
   return s ? `<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;color:#fff;background:${c}">${esc(s)}</span>` : ''; };
 function fieldCard(canEdit) {
-  const P = (Q.dtParts || {}).items || [], M = Q.partMarks || {}, sentN = new Set(Q.notesSent || []);
+  const P = ((Q.dtParts || {}).items || []).length ? Q.dtParts.items : ((Q.parts || {}).items || []).map(x => Object.assign({ id: 'n:' + String(x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) }, x)), M = Q.partMarks || {}, sentN = new Set(Q.notesSent || []);
   const by = {}; P.forEach(p => (by[p.loc || 'No room set'] = by[p.loc || 'No room set'] || []).push(p));
   const when = v => { try { return new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
   const row = p => { const m = M[p.id] || {}, st = m.status || p.install, wait = m.at && !m.sent;
     return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line)">
-      <div style="flex:1 1 200px;min-width:0"><b>${esc(p.name)}</b>${p.qty > 1 ? ' ×' + p.qty : ''} ${stChip(st)}${wait ? ' <span class="qmeta">⏳ sends to D-Tools within the hour</span>' : ''}
+      <div style="flex:1 1 200px;min-width:0"><b>${esc(p.name)}</b>${p.qty > 1 ? ' ×' + p.qty : ''} ${stChip(st)}${wait ? ' <span class="qmeta">⏳ Anthony updates D-Tools</span>' : ''}
         ${p.order && !/install|deliver/i.test(st || '') ? `<div class="qmeta">${esc(p.order)}${p.eta ? ' · ETA ' + esc(String(p.eta).slice(0, 10)) : ''}</div>` : ''}
         ${(m.serials || []).length ? `<div class="qmeta">S/N: ${m.serials.map(esc).join(', ')}</div>` : ''}</div>
       ${canEdit ? `<div class="no-print" style="display:flex;gap:4px;flex-wrap:wrap">${FIELD_ST.map(s => `<button class="qbtn" data-pmark="${p.id}" data-st="${esc(s)}" style="padding:2px 8px;min-height:30px${st === s ? ';background:#E8F5EE;border-color:#1F7A4D' : ''}">${s === 'Installed' ? 'Installed' : 'On site'}</button>`).join('')}
@@ -993,13 +993,13 @@ function fieldCard(canEdit) {
   const notes = ((Q.dtNotes || {}).list || []).slice(0, 15), out = (Q.notesOut || []).filter(n => !sentN.has(n.id));
   return `<div class="card" id="fieldCard"><div class="sect" style="margin-top:0">Parts${P.length ? ' (' + P.reduce((a, p) => a + (Number(p.qty) || 1), 0) + ')' : ''}</div>
     ${P.length ? Object.keys(by).sort().map(k => `<div style="margin-top:8px;font-weight:700;font-size:13px;color:var(--tc-muted,#4B5563)">${esc(k)}</div>${by[k].map(row).join('')}`).join('')
-      : `<div class="qmeta">${Q.dtParts ? 'No products on this D-Tools project.' : 'The D-Tools parts list loads here within the hour for jobs in the next two weeks.'}</div>`}
+      : `<div class="qmeta">${Q.dtParts || Q.parts ? 'No products on this D-Tools project.' : 'No parts list for this job yet.'}</div>`}
     ${Q.dtParts && Q.dtParts.at ? `<div class="qmeta" style="margin-top:6px">From D-Tools ${esc(when(Q.dtParts.at))}</div>` : ''}
-    <div class="sect">D-Tools notes</div>
-    ${out.map(n => `<div class="qmeta" style="padding:4px 0;border-top:1px solid var(--line)"><b>${esc(nameOf(n.by))}</b> · ${esc(when(n.at))} · ⏳ sending<br>${esc(n.text)}</div>`).join('')}
+    <div class="sect">Project notes</div>
+    ${out.map(n => `<div class="qmeta" style="padding:4px 0;border-top:1px solid var(--line)"><b>${esc(nameOf(n.by))}</b> · ${esc(when(n.at))} · ⏳ Anthony adds it to D-Tools<br>${esc(n.text)}</div>`).join('')}
     ${notes.map(n => `<div style="padding:4px 0;border-top:1px solid var(--line);font-size:13px"><span class="qmeta"><b>${esc(n.by || '')}</b> · ${esc(when(n.at))}</span><br>${esc(n.text)}</div>`).join('') || (out.length ? '' : '<div class="qmeta">No notes yet.</div>')}
-    ${canEdit ? `<div class="no-print" style="margin-top:8px"><textarea id="dtNoteIn" rows="2" placeholder="Add a note to the D-Tools project (the office sees it in D-Tools)" style="width:100%"></textarea>
-      <button class="qbtn gold" id="dtNoteGo" style="margin-top:4px">Add note to D-Tools</button></div>` : ''}</div>`;
+    ${canEdit ? `<div class="no-print" style="margin-top:8px"><textarea id="dtNoteIn" rows="2" placeholder="Add a note for the office (Anthony copies it to D-Tools)" style="width:100%"></textarea>
+      <button class="qbtn gold" id="dtNoteGo" style="margin-top:4px">Add note</button></div>` : ''}</div>`;
 }
 const fieldRedraw = () => { const el = document.getElementById('fieldCard'); if (el) el.outerHTML = fieldCard(true); };
 async function fieldMark(id, patch) {

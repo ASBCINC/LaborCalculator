@@ -49,17 +49,21 @@ Full version history and older design notes: `docs/CHANGELOG.md`. Read it only w
 
 ## GitHub Actions
 - `sync-opportunities.yml` hourly (:07): sync_opportunities, sync_pipeline, labor_revenue, auth_status,
-  feed_import.js (D-Tools Company Calendar Feed, secret DTOOLS_ICS; feed times are US Eastern written as UTC),
-  daily_alerts.py (prep / nudge / stale alert / geocode), ics_feeds.py (Outlook), catch-up of backup/weekly report.
+  calendar_mirror.py (rebuilds config/dtoolsEvents from the jobs scheduled in ASBC Tools; v13.0.0),
+  daily_alerts.py (prep / nudge / holds / weather / geocode), ics_feeds.py (Outlook), catch-up of backup/weekly report.
 - `nightly-backup.yml` (to private repo LaborCalculator-backups), `weekly-report.yml` (Fri), `smoke-test.yml`, `deploy-infra.yml`.
 - Scripts use `scripts/fs.py` (Firestore REST, secret FIREBASE_SA).
 
-## D-Tools
-- The D-Tools calendar is the truth for jobs: `dtools-schedule.js` importSchedule makes/updates jobs from crewed tasks,
-  keeps hand-added dates and techs (incl. techs who added themselves: `schedule.selfAdded`).
+## D-Tools (v13.0.0: ASBC Tools is standalone for scheduling)
+- THE INSTALL CALENDAR IN ASBC TOOLS IS THE SCHEDULING TRUTH. Nothing signs in to D-Tools, uses its internal (app) API, or writes to it:
+  the headless push, evening pull, calendar feed import, ASBC sync bookmark and recap upload were removed (new D-Tools terms, Jan 16, 2027).
+- Never add code that signs in to d-tools.cloud, replays the app's requests, or writes to D-Tools. Reads use ONLY the official API
+  (dtcloudapi.d-tools.cloud with the X-API-Key: sync_opportunities, sync_pipeline, dtools_stage_check) and the read-only connector.
+- "Schedule job" (dtools-tasks.js) puts jobs/follow-ups straight onto quotes (`schedule.native`, new jobs counted 'asbc-schedule').
+- Anthony copies changes into D-Tools by hand from the "D-Tools to update" card on Home (dtools-update.js; acks: schedule.dtAck,
+  dtoolsTasks.for, job.dtoolsUploaded.for, dtoolsStage.done, notesSent / partMarks.<id>.sent, techDays.dtDone).
 - Labor lines: type 'Labor', price in `unitLaborPrice` (unitPrice null); hours = quantity × unitLaborTime / 3600.
 - The "subtitle" on an opportunity is the project number finance/operations use (e.g. NS-P-…).
-- Stages are pushed only by the ASBC sync bookmark (Delayed / In Progress / Completed); scheduled tasks never change D-Tools.
 
 ## Key data
 - `quotes/{id}`: status draft > won > scheduled > submitted > closed; `schedule` {dates, techs, times, address, geo, notes, selfAdded};

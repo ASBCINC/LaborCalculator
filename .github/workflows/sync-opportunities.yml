@@ -51,18 +51,13 @@ jobs:
         run: python3 scripts/auth_status.py
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
-      - name: D-Tools calendar from the company feed (v11.11.0; no browser needed)
+      - name: Install Calendar mirror (v13.0.0; ASBC Tools is the scheduling truth, nothing reads D-Tools' calendar)
         id: feed
         continue-on-error: true
         env:
-          DTOOLS_ICS: ${{ secrets.DTOOLS_ICS }}
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
-          DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
-        run: |
-          if [ -z "$DTOOLS_ICS" ]; then echo "DTOOLS_ICS secret not set: skipped"; exit 0; fi
-          npm install --no-save --silent firebase-admin@12 google-auth-library@9 >/dev/null 2>&1
-          node scripts/feed_import.js
-      - name: Teams reminders and stale-calendar alert (v11.10.0; used to need the work computer)
+        run: python3 scripts/calendar_mirror.py
+      - name: Teams reminders (v11.10.0; v13.0.0 no stale-calendar alert)
         id: alerts
         continue-on-error: true
         run: python3 scripts/daily_alerts.py ${{ env.CAL_ONLY == 'true' && 'holds' || '' }}
@@ -125,7 +120,7 @@ jobs:
         if: always()
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
-          OUTCOMES: "opportunities=${{ steps.opps.outcome }} pipeline=${{ steps.pipeline.outcome }} sign-in=${{ steps.auth.outcome }} calendar-feed=${{ steps.feed.outcome }} reminders=${{ steps.alerts.outcome }} outlook-feeds=${{ steps.ics.outcome }} contacts=${{ steps.contacts.outcome }} invites=${{ steps.invites.outcome }}"
+          OUTCOMES: "opportunities=${{ steps.opps.outcome }} pipeline=${{ steps.pipeline.outcome }} sign-in=${{ steps.auth.outcome }} calendar-mirror=${{ steps.feed.outcome }} reminders=${{ steps.alerts.outcome }} outlook-feeds=${{ steps.ics.outcome }} contacts=${{ steps.contacts.outcome }} invites=${{ steps.invites.outcome }}"
         run: |
           # v11.56.0: both lines must succeed when there is nothing to report (a bare [ -f ] && ... returned 1 and failed the run)
           failed=$(echo "$OUTCOMES" | tr ' ' '\n' | { grep '=failure$' || true; } | cut -d= -f1 | tr '\n' ' ')

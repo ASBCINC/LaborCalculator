@@ -76,9 +76,9 @@ function techList(jobs, archived) {
     ${archived.length ? `<p class="qmeta" style="margin-top:10px"><a href="./jobs.html?archive=1" style="color:var(--tc-accent-tx,#1F6FD1)">Older reports (${archived.length}) ›</a></p>` : ''}
     <div class="tsec dim" style="margin-top:26px">Not on the schedule?</div>
     <button class="tbtn ghost" onclick="joinDialog()">➕ Add me to a job I'm working on</button>
-    <div class="qmeta" style="margin:6px 0 12px">For a scheduled job you helped on but weren't assigned to in D-Tools, so you can log your hours and close it out.</div>
+    <div class="qmeta" style="margin:6px 0 12px">For a scheduled job you helped on but weren't assigned to on the Install Calendar, so you can log your hours and close it out.</div>
     <button class="tbtn ghost" onclick="showNew()">🚨 Unscheduled / emergency visit</button>
-    <div class="qmeta" style="margin-top:6px">Only for visits that are not on the D-Tools calendar. Scheduled jobs appear here automatically.</div>`;
+    <div class="qmeta" style="margin-top:6px">Only for visits that are not on the Install Calendar. Scheduled jobs appear here automatically.</div>`;
   fillEventJobs();
 }
 // ---------- v10.9.0 admin: Needs attention (in the app, nothing goes to To Do) ----------
@@ -189,7 +189,7 @@ async function joinDialog() {
   const t = TODAY(), list = Object.values(by).map(j => Object.assign(j, { ds: [...j.dates].sort() }))
     .sort((a, b) => Math.abs(new Date(a.ds.find(d => d >= t) || a.ds[a.ds.length - 1]) - new Date(t)) - Math.abs(new Date(b.ds.find(d => d >= t) || b.ds[b.ds.length - 1]) - new Date(t)));
   md.innerHTML = `<div style="font-size:17px;font-weight:700">Add me to a job</div>
-    <div class="qmeta">Jobs on the D-Tools calendar from the last 30 days and the next 2 weeks that you're not on yet. Pick the one you worked on.</div>
+    <div class="qmeta">Jobs on the Install Calendar from the last 30 days and the next 2 weeks that you're not on yet. Pick the one you worked on.</div>
     <input id="jq" placeholder="Search job, client or crew" style="min-height:40px;border:1px solid var(--tc-line2,#D5DBE4);border-radius:9px;padding:0 10px;font-size:15px">
     <div id="jl" style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto"></div>
     <div class="qmeta">Not listed? Use "Unscheduled / emergency visit" instead.</div>
@@ -205,10 +205,10 @@ async function joinDialog() {
     b.disabled = true; b.textContent = 'Adding…';
     try { await db.collection('quotes').doc(j.id).update({ 'schedule.techs': firebase.firestore.FieldValue.arrayUnion(ME.email), 'schedule.selfAdded': firebase.firestore.FieldValue.arrayUnion(ME.email) });
       location.href = '?quote=' + encodeURIComponent(j.id); }
-    catch (x) { b.disabled = false; b.textContent = 'Add me'; alert('Could not add you: ' + (x.code || x.message) + '. Ask Anthony to add you in D-Tools.'); } });
+    catch (x) { b.disabled = false; b.textContent = 'Add me'; alert('Could not add you: ' + (x.code || x.message) + '. Ask Anthony to add you on the Install Calendar.'); } });
 }
 
-// ---------- v11.61.0 Install Calendar events (service calls etc. on the D-Tools calendar with no job attached) as jobs ----------
+// ---------- v11.61.0 Install Calendar events (v13.0.0: older D-Tools-only events kept until their day passes) as jobs ----------
 // Listed from config/dtoolsEvents: last 30 days and the next 7, not meetings or holidays, and for installers only the
 // events they're on. "Start recap" creates the job once (doc id ev-<event id>, fromEvent = event id) and opens it,
 // so the normal job report, hours, photos and sign-off work for it. Already-created ones drop off this list.
@@ -285,7 +285,7 @@ async function fillReqJobs() {
   const can = r => ME.access === 'admin' || ME.role === 'admin' || r.by === ME.email || me1 === REQ_SCHED_J[r.team];
   const t = TODAY();
   box.innerHTML = `<div class="sect">Needs scheduling · team requests (${reqs.length})</div>
-    <div class="qmeta" style="margin:-4px 0 8px">Open "Request Team Scheduling" holds from the Install Calendar. Clear one once it's on the D-Tools calendar (that also happens on its own when the event shows up).</div>` +
+    <div class="qmeta" style="margin:-4px 0 8px">Open "Request Team Scheduling" holds from the Install Calendar. Clear one once the job is on the calendar (that also happens on its own when it's scheduled).</div>` +
     (reqs.length ? reqs.map(r => { const ds = reqDs(r), when = r.start ? t12j(r.start) + (r.end ? '–' + t12j(r.end) : '') : 'Time TBD';
       return `<div class="qrow"><div class="qtop"><div style="min-width:0"><div class="qname">${esc(r.type || 'Request')} · ${esc(r.techs && r.techs.length ? r.techs.join(', ') : REQ_TEAM[r.team] || r.team)} <span class="st st-scheduled">HOLD</span>${ds[ds.length - 1] < t ? ' <span class="st st-submitted">PAST</span>' : ''}</div>
         <div class="qmeta">${esc(ds.length > 1 ? fmtDate(ds[0]) + ' – ' + fmtDate(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : fmtDate(ds[0]))} · ${esc(when)} · ${esc(REQ_TEAM[r.team] || r.team || '')} · requested by ${esc(r.byName || nameOf(r.by))}</div>

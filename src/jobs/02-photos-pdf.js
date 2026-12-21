@@ -131,7 +131,7 @@ async function jobPdf(btn, asData) {  // v11.69.0 asData: return the PDF as a da
 
 // v11.69.0 recap upload to D-Tools, step 1 of 2 (run nightly by the 24/7 PC's "recap PDFs" scheduled task, signed in as admin):
 // builds the job report PDF of every Complete report not yet uploaded and parks it in the relay (/recap, 14 days).
-// Step 2 is the hourly GitHub push (scripts/dtools_jobs.mjs): it attaches the PDF to the installer task in D-Tools and marks the job.
+// v13.0.0 the D-Tools upload is retired: Anthony downloads the PDF from the job and attaches it in D-Tools by hand (D-Tools to update card).
 window.asbcRecapStashAll = async (days, limit) => {
   if (!ME || ME.access !== 'admin') throw new Error('admin only');
   const since = new Date(Date.now() - (days || 60) * 864e5).toISOString(), out = [], keep = [Q, REF];

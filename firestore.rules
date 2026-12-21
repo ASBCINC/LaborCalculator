@@ -98,6 +98,10 @@ service cloud.firestore {
         && request.resource.data.dates is list && request.resource.data.dates.size() <= 31
         && request.resource.data.people is list && request.resource.data.people.size() <= 8;
       allow update, delete: if admin();
+      // v13.0.0 a lead marks their own entry done (or failed) once "Schedule job" has put it on the Install Calendar
+      allow update: if dtLead() && resource.data.by == em() && resource.data.status == 'approved'
+        && request.resource.data.status in ['done', 'failed']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result']);
     }
     // v11.47.0 log of client appointment emails (sent through the relay /clientEmail); written by the sender after it goes out
     match /clientEmails/{id} {

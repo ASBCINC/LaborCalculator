@@ -24,11 +24,9 @@ def main():
     if not force and (da.get('config/healthCheck') or {}).get('sent') == today: print('already sent today'); return
     bad, good = [], []
     def check(ok, okText, badText): (good if ok else bad).append('✅ ' + okText if ok else '⚠️ ' + badText)
-    # 1 D-Tools sync
-    st = da.get('config/syncStatus') or {}; h = ago(st.get('okAt'), now)
-    check(h is not None and h < 3, f'D-Tools sync ran {h:.0f} h ago' if h is not None else '', f'D-Tools sync last succeeded {h:.0f} h ago' if h is not None else 'D-Tools sync has no recorded success')
-    feed = da.get('config/feedStatus') or {}
-    check(not feed.get('problem'), 'Calendar feed import OK', 'Calendar feed import problem: ' + str(feed.get('problem'))[:120])
+    # 1 Install Calendar mirror (v13.0.0: ASBC Tools is the scheduling truth; the D-Tools calendar sync is retired)
+    ev = da.get('config/dtoolsEvents') or {}; h = ago(ev.get('at'), now)
+    check(h is not None and h < 30, f'Install Calendar mirror ran {h:.0f} h ago' if h is not None else '', f'Install Calendar mirror last ran {h:.0f} h ago (Sync D-Tools opportunities workflow)' if h is not None else 'Install Calendar mirror has never run')
     # 2 sync problems this week (Needs-action items sync-fail-<date>)
     fails = [fs.doc_id(d) for d in fs.list_docs('inbox') if fs.doc_id(d).startswith('sync-fail-') and fs.doc_id(d)[10:] >= (lt.date() - timedelta(days=7)).isoformat()]
     check(not fails, 'No failed sync runs this week', f'{len(fails)} day(s) with failed sync runs this week ({", ".join(sorted(x[10:] for x in fails))}); see the Needs-action items')

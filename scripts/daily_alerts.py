@@ -4,8 +4,7 @@ Runs from the hourly "Sync D-Tools opportunities" workflow; each part decides fo
 and remembers what it sent, so extra or late runs never send twice:
   - prep:  weekdays from 7 AM, sales-rep heads-up 2 business days before an install's first day (v11.72.0: weekends don't count)
   - nudge: weekdays 5-9 PM, techs on today's jobs with no job report yet (same as asbcRecapNudge)
-  - stale: weekdays 8 AM-6 PM, one Teams alert a day to the admin when the D-Tools calendar hasn't synced
-           (26 h, 74 h on Mondays), naming the problem a scheduled run recorded (config/syncStatus) if any.
+  - (v13.0.0) the stale D-Tools calendar alert is gone: the Install Calendar in ASBC Tools is the scheduling truth.
 Messages go through the relay's /notify with an OAuth token for the FIREBASE_SA service account (the relay checks it with Google).
 """
 import json, os, re, sys, time, unicodedata, urllib.request, urllib.error
@@ -100,8 +99,7 @@ def biz_back(d, n):
 STAGED = ('staged', 'delivered to site', 'delivered', 'installed')
 def prep(tok, today, wd):
     """Sales-rep heads-up 2 BUSINESS days before an install's first day (weekends don't count: a Monday install is flagged
-    on Thursday). Lists the products not yet Staged in D-Tools (from the job's own D-Tools parts list, quote.dtParts, kept
-    fresh by the hourly push; else the pipeline) so the rep marks them staged. A job missed on its day is still sent until
+    on Thursday). Lists the products not yet Staged in D-Tools (from the D-Tools parts list read with the official API) so the rep marks them staged. A job missed on its day is still sent until
     the install starts. Once per first-install date (quote.prepSent)."""
     by = {fold(p.get('name')): p for p in pipeline().values()}
     for qid, q in scheduled():
@@ -110,11 +108,12 @@ def prep(tok, today, wd):
         if not first or q.get('prepSent') == first or not pr.get('salesManagerName') or today < biz_back(first, 2): continue
         pp = by.get(fold(pr.get('dtoolsProjectName') or q.get('label'))) or {}
         parts = pp.get('parts') or {}
-        dp = (q.get('dtParts') or {}).get('items')
-        if dp is not None:
-            unstaged = [str(x.get('name') or 'Item') + (' ×' + str(x['qty']) if (x.get('qty') or 0) > 1 else '') + (' (' + x['loc'] + ')' if x.get('loc') else '')
-                        for x in dp if str(x.get('install') or '').strip().lower() not in STAGED]
-            names = [x.get('name') or '' for x in dp]
+        # v13.0.0 D-Tools parts from the official API (pipeline / quote.parts); quote.dtParts was the retired push's copy
+        qp = q.get('parts') or {}
+        items = parts.get('items') or qp.get('items')
+        if items:
+            unstaged = [str(x.get('name') or 'Item') + (' ×' + str(x['qty']) if (x.get('qty') or 0) > 1 else '') for x in items if str(x.get('install') or '').strip().lower() not in STAGED]
+            names = [x.get('name') or '' for x in items]
         else:
             unstaged = [x.get('name', '') + (' ×' + str(x['qty']) if (x.get('qty') or 0) > 1 else '') for x in parts.get('notStaged') or []]
             names = parts.get('names') or []
@@ -130,25 +129,6 @@ def nudge(tok, today):
         if st == 200: setf('quotes/' + qid, {'nudged': today})
         print('  nudge', (q.get('project') or {}).get('dtoolsProjectName') or q.get('label'), st)
 
-def stale(tok, now, today, wd):
-    ev = get('config/dtoolsEvents') or {}
-    at = ev.get('at')
-    age = (now - datetime.fromisoformat(at.replace('Z', '+00:00'))).total_seconds() / 3600 if at else 9999
-    limit = 74 if wd == 0 else 26
-    print(f'  calendar sync age {age:.1f} h (limit {limit})')
-    if age <= limit: return
-    alert = get('config/syncAlert') or {}
-    if alert.get('sent') == today: return
-    feed = get('config/feedStatus') or {}   # v11.11.0 hourly feed import
-    prob = '; '.join(x for x in [(get('config/syncStatus') or {}).get('problem') or '', ('hourly D-Tools feed: ' + feed['problem']) if feed.get('problem') else ''] if x)
-    when = datetime.fromisoformat(at.replace('Z', '+00:00')).astimezone(PT).strftime('%a %b %-d, %-I:%M %p') if at else 'ever'
-    text = (f'The install calendar in ASBC Tools was last synced from D-Tools {when}.' if at else 'The install calendar has never synced from D-Tools.') + \
-        (f' The last scheduled run reported: {prob}.' if prob else ' The work computer may be off, or D-Tools / ASBC Tools may be signed out.') + \
-        ' Open D-Tools and click the ASBC sync bookmark to catch up (it also pushes any waiting stage changes).' + (' The hourly feed import normally keeps this current, so check the problem above.' if feed.get('problem') else '')
-    st = notify(tok, {'kind': 'admin', 'title': "D-Tools calendar hasn't synced", 'text': text, 'url': APP + 'calendar.html', 'button': 'Open Calendar'})
-    if st == 200: setf('config/syncAlert', {'sent': today, 'at': now.isoformat()})
-    print('  stale alert', st)
-
 TEAM_NAMES = {'SF': ['joseph', 'eugene'], 'LA': ['ivan', 'mina']}
 def team_of(people):
     f = [str(n or '').strip().split(' ')[0].lower() for n in people or []]
@@ -159,8 +139,8 @@ def setraw(path, fields):
     fs.call(path, 'PATCH', {'fields': fields}, params={'updateMask.fieldPaths': list(fields)})
 
 def holds(tok):
-    """v11.43.0 Install Calendar team requests: when the D-Tools calendar (config/dtoolsEvents, refreshed by the feed import
-    just before this) has a NEW event on the request's date with that team assigned, the hold is marked scheduled and the
+    """v11.43.0 Install Calendar team requests: when the Install Calendar (config/dtoolsEvents, rebuilt from the jobs scheduled
+    in ASBC Tools by calendar_mirror.py just before this; v13.0.0) has a NEW event on the request's date with that team assigned, the hold is marked scheduled and the
     relay tells the requester, the admin and the team's scheduler. 'New' = not in the request's baseline (the events already
     on that day for the team when it was asked)."""
     reqs = [(fs.doc_id(d), fs.fields(d)) for d in fs.list_docs('teamRequests')]
@@ -173,13 +153,13 @@ def holds(tok):
         def fits(e):
             if team_of(e.get('people')) not in (r.get('team'), 'BOTH'): return False
             return not want or any(str(n or '').strip().split(' ')[0].lower() in want for n in e.get('people') or [])
-        on = [e for e in evs if e.get('date') in days and fits(e)]
-        if 'baseline' not in r:   # made before v11.43.0: remember what's there now, match from the next run
+        on = [e for e in evs if e.get('date') in days and fits(e) and str(e.get('id') or '').startswith('q:')]   # v13.0.0 jobs scheduled in ASBC Tools only
+        if 'baseline' not in r or any(not str(b).startswith('q:') for b in (r.get('baseline') or [])):   # v13.0.0 baselines from the D-Tools calendar are re-taken once
             setraw('teamRequests/' + rid, {'baseline': {'arrayValue': {'values': [{'stringValue': str(e.get('id'))} for e in on]}}}); print('  baseline', rid, len(on)); continue
         new = [e for e in on if str(e.get('id')) not in (r.get('baseline') or [])]
         if not new or any(not any(x.get('date') == d for x in new) for d in days): continue   # every requested day needs its new event
         e = new[0]
-        setraw('teamRequests/' + rid, {'status': fs.typed('scheduled'), 'closedBy': fs.typed('D-Tools'), 'closedAt': {'timestampValue': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')},
+        setraw('teamRequests/' + rid, {'status': fs.typed('scheduled'), 'closedBy': fs.typed('Install Calendar'), 'closedAt': {'timestampValue': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')},
                                        'event': fs.typed(str(e.get('name') or 'D-Tools event')[:120]), 'eventId': fs.typed(str(e.get('id')))})
         print('  hold scheduled', rid, r.get('date'), r.get('team'), e.get('name'), notify(tok, {'kind': 'teamReqDone', 'req': rid}))
 
@@ -244,7 +224,7 @@ def weather(tok, today):
 def main():
     if not os.environ.get('FIREBASE_SA'): print('FIREBASE_SA not set: skipped'); return
     now = datetime.now(timezone.utc); lt = now.astimezone(PT); today, wd, hr = lt.date().isoformat(), lt.weekday(), lt.hour
-    only = (sys.argv[1:] or [''])[0]   # optional: prep | nudge | stale (manual runs)
+    only = (sys.argv[1:] or [''])[0]   # optional: prep | nudge | holds | geo | weather (manual runs)
     tok = token()
     if only in ('', 'holds'):
         try: print('team request holds'); holds(tok)
@@ -260,7 +240,6 @@ def main():
     if only == 'geo' or (wd > 4 and not only): print('weekend: nothing else to do' if wd > 4 else 'done'); return
     if only == 'prep' or (not only and 7 <= hr < 12): print('prep reminders'); prep(tok, today, wd)
     if only == 'nudge' or (not only and 17 <= hr < 21): print('recap nudges'); nudge(tok, today)
-    if only == 'stale' or (not only and 8 <= hr < 18): print('calendar sync check'); stale(tok, now, today, wd)
 
 if __name__ == '__main__':
     main()

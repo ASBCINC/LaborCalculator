@@ -1,6 +1,8 @@
+// v13.0.0 RETIRED IMPORTER: the Install Calendar in ASBC Tools is the scheduling truth and nothing reads the D-Tools calendar any more;
+// importSchedule is kept only so old links don't break. The helpers below (holiday list, opportunity checks) are still used.
 // v8.31.0 D-Tools installer schedule -> labor calculator jobs (Install Calendar + Job Recaps).
 // v8.32.0: the hourly "ASBC D-Tools pull" scheduled task reads EVERY event on the D-Tools scheduling calendar
-// (Events/GetEvents3, from the signed-in D-Tools page in the built-in browser) and calls, signed in here as an admin:
+// (read from the signed-in D-Tools page in the built-in browser; retired in v13.0.0) and calls, signed in here as an admin:
 //   window.asbcImportSchedule(projects)
 //   projects = [{ name, number, client, rep, stage, mine, tasks: [{ id, name, start, end, status, assignees: [names], desc, address }] }]
 //   one task entry per calendar event day; start/end like "2026-11-24 09:00" (or "2026-11-24 9:00 AM"); a date alone = all day.

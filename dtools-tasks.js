@@ -1,140 +1,211 @@
-// v11.65.0 "Send job to D-Tools" (option 2: the ASBC sync bookmark writes it, in Anthony's signed-in D-Tools tab).
-// Queue: Firestore dtoolsTasks {status: requested -> approved -> done | failed | declined, number, pname, opp, name, group,
-// people[], dates[], start, end, desc, files, parts, by, byName, at, approvedBy, result}. Admins' own entries start approved;
-// store leadership / management requests wait for Anthony's Approve. The bookmark creates the task in the project's task
-// group, assigns the users, links all project files and the approved parts not already on a task, and puts it on the
-// D-Tools calendar (event category Project Task). D-Tools calls: docs/dtools-write-api.md.
+// v13.0.0 "Schedule job": THE INSTALL CALENDAR IN ASBC TOOLS IS THE SCHEDULING TRUTH. Nothing signs in to D-Tools or writes to it;
+// Anthony copies changes into D-Tools by hand from the "D-Tools to update" card on his Home dashboard (dtools-update.js).
+// (v11.65.0 this was "Send job to D-Tools", written into D-Tools by a bookmark / headless push; both are retired.)
+// Entries: Firestore dtoolsTasks {kind job|followup, status requested -> approved -> done | failed | declined, number, pname, opp, client, rep,
+// name, people[] (names), dates[], start, end, desc, by, byName, at, approvedBy, result {ok, quote, err, at}}.
+// Admins' and leads' entries are approved at once; store leadership / management requests wait for Anthony's Approve.
+// Approving puts it on the calendar: a job goes onto the project's job (its labor quote, or a job made for it, counted 'asbc-schedule');
+// a follow-up becomes its own job ("Follow-up · project") so the crew can log a report for it. Techs get the usual schedule message.
 (function () {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const db = () => firebase.firestore(), COL = () => db().collection('dtoolsTasks');
   const PRESETS = [
-    { label: 'Install day', name: 'Install', group: 'Install', start: '09:00', end: '17:00' },
-    { label: 'Pre-wire / rough-in', name: 'Rough-In', group: 'Rough-In', start: '09:00', end: '17:00' },
-    { label: 'Trim / finish', name: 'Trim', group: 'Trim', start: '09:00', end: '17:00' },
-    { label: 'Programming', name: 'Programming', group: 'Programming', start: '09:00', end: '13:00' },
-    { label: 'Service call', name: 'Service Call', group: 'Service', start: '09:00', end: '12:00' }];
+    { label: 'Install day', name: 'Install', start: '09:00', end: '17:00' },
+    { label: 'Pre-wire / rough-in', name: 'Rough-In', start: '09:00', end: '17:00' },
+    { label: 'Trim / finish', name: 'Trim', start: '09:00', end: '17:00' },
+    { label: 'Programming', name: 'Programming', start: '09:00', end: '13:00' },
+    { label: 'Service call', name: 'Service Call', start: '09:00', end: '12:00' }];
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const day = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
   const span = ds => ds.length > 1 ? day(ds[0]) + ' – ' + day(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : day(ds[0]);
   const t12 = v => { if (!v) return ''; const [h, m] = v.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+  const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const canSend = me => !!me && ['admin', 'management', 'director', 'assistant', 'lead'].includes(me.access);  // v11.67.0 leads too
-
-  // ---- queue handed to the bookmark (max 5 per run) and the results coming back ----
-  async function queue() {
-    const s = await COL().where('status', '==', 'approved').get();
-    return s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(0, 5)
-      .map(x => ({ id: x.id, kind: x.kind || 'job', number: x.number || '', pname: x.pname || '', name: x.name, group: x.group || '', people: x.people || [], dates: x.dates || [], start: x.start || '09:00', end: x.end || '17:00', desc: x.desc || '', files: !!x.files, parts: !!x.parts }));
+  const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev';
+  async function notify(body) {
+    try { const t = await firebase.auth().currentUser.getIdToken();
+      const r = await fetch(RELAY + '/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) });
+      return r.status; } catch (e) { return 'error'; }
   }
-  async function done(TR, T) {
-    const ok = new Set((T || []).map(x => x.id)), out = [];
-    for (const r of (TR || []).filter(r => r && ok.has(r.id))) {
-      const result = { mode: r.mode || '', note: r.note || '', ok: !!r.ok, step: r.step || '', err: r.err || '', taskId: r.taskId || null, project: r.project || null, group: r.group || '', users: r.users || 0, notFound: r.notFound || [], files: r.files || 0, parts: r.parts || 0, partsSkipped: r.partsSkipped || 0, at: new Date().toISOString() };
-      try { await COL().doc(r.id).set({ status: r.ok ? 'done' : 'failed', result }, { merge: true }); } catch (e) {}
-      const t = (T || []).find(x => x.id === r.id) || {};
-      out.push(`${t.kind === 'followup' ? 'Follow-up' : (t.name || 'Task')} · ${t.pname || t.number}: ` + (r.ok && r.mode ? (r.mode === 'event' ? 'follow-up event added to the D-Tools calendar' : 'follow-up task + event added (' + (r.note || '') + ')') : r.ok ? `created${r.users ? ', ' + r.users + ' user(s)' : ''}${r.files ? ', ' + r.files + ' file(s)' : ''}${r.parts ? ', ' + r.parts + ' part(s)' : ''}${(r.notFound || []).length ? ' (not found in D-Tools: ' + r.notFound.join(', ') + ')' : ''}` : `FAILED at ${r.step}: ${r.err}${r.taskId ? ' (task ' + r.taskId + ' was created; check it in D-Tools)' : ''}`));
+
+  // ---- the shared calendar copy (config/dtoolsEvents): one event per job per day; same rules as scripts/calendar_mirror.py ----
+  function mirrorEvents(pairs, users, today) {
+    const add = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    const lo = add(today, -7), hi = add(today, 120), nameOf = e => ((users || {})[e] || {}).name || e, out = [];
+    for (const [id, q] of pairs) {
+      if (!q || q.isTemplate || q.jobDeleted || q.jobHidden || !['won', 'scheduled', 'submitted', 'closed'].includes(q.status)) continue;
+      const sc = q.schedule || {}, pr = q.project || {}, j = q.job || {}, techs = (sc.techs || []).filter(Boolean), people = techs.map(nameOf);
+      const label = pr.dtoolsProjectName || q.label || pr.customerName || 'Job', done = j.jobStatus === 'Complete' && j.submittedAt ? 'Completed' : '';
+      for (const d of [...new Set(sc.dates || [])].sort()) { if (d < lo || d > hi) continue; const w = (sc.times || {})[d] || {};
+        out.push({ id: 'q:' + id + ':' + d, kind: sc.calEvent ? 'event' : 'job', job: id, date: d, start: String(w.start || sc.start || '').slice(0, 5), end: String(w.end || sc.end || '').slice(0, 5),
+          name: label, client: pr.dtoolsClientName || '', number: pr.dtoolsOppNumber || '', techs, people, crew: people, desc: (sc.notes || []).join(' / '), address: sc.address || '', status: done, stage: '', source: 'asbc' }); }
     }
     return out;
   }
+  async function mirrorSave() {  // admins only (config is admin-write); everyone else's changes reach it with the hourly scripts/calendar_mirror.py
+    const users = ((await db().collection('config').doc('users').get()).data() || {}).users || {}, today = ymd(new Date());
+    const ref = db().collection('config').doc('dtoolsEvents'), old = (await ref.get()).data() || {};
+    const pairs = (await db().collection('quotes').get()).docs.map(d => [d.id, d.data()]);
+    const first = old.source !== 'asbc';
+    const keep = (old.events || []).filter(e => (e.date || '') >= today && (e.legacy || (first && !e.job && !String(e.id || '').startsWith('q:')))).map(e => Object.assign({}, e, { legacy: true }));
+    const events = mirrorEvents(pairs, users, today).concat(keep);
+    await ref.set({ events, at: new Date().toISOString(), source: 'asbc' }, { merge: true });
+    return events.length;
+  }
 
-  // ---- the dialog: form + queue ----
+  // ---- put an approved entry on the calendar ----
+  async function apply(x, USERS) {
+    const users = USERS || ((await db().collection('config').doc('users').get()).data() || {}).users || {};
+    const byName = {}; Object.entries(users).forEach(([e, u]) => { if (u && u.name) byName[fold(u.name)] = e; });
+    const techs = [], others = []; (x.people || []).forEach(n => { const e = byName[fold(n)]; e ? techs.push(e) : others.push(n); });
+    const dates = [...new Set(x.dates || [])].sort(), times = {}; dates.forEach(d => { times[d] = { start: x.start || '', end: x.end || '' }; });
+    const fu = x.kind === 'followup', now = new Date().toISOString(), me = (firebase.auth().currentUser || {}).email || '';
+    const note = [fu ? 'Follow-up: ' + (x.desc || '') : (x.name && x.name !== 'Install' ? x.name + (x.desc ? ': ' + x.desc : '') : x.desc || ''), others.length ? 'Also: ' + others.join(', ') : ''].filter(Boolean).join(' · ');
+    let ref = null, q = null, change = 'new';
+    if (!fu) {  // the project's open job: its labor quote (or a job made earlier), matched by D-Tools id, number or name
+      const all = (await db().collection('quotes').get()).docs.filter(d => { const v = d.data(); return !v.isTemplate && !v.jobDeleted && !v.mergedInto; });
+      const hit = d => { const v = d.data(), p = v.project || {}; return (x.opp && p.dtoolsOpportunityId === x.opp) || (x.number && p.dtoolsOppNumber === x.number) || (x.pname && [p.dtoolsProjectName, v.label].some(n => fold(n) === fold(x.pname))); };
+      const open = all.filter(d => hit(d) && ['won', 'scheduled'].includes(d.data().status) && !(d.data().job || {}).submittedAt)
+        .sort((a, b) => (a.data().counted === 'asbc-schedule' || a.data().counted === 'dtools-schedule' ? 1 : 0) - (b.data().counted === 'asbc-schedule' || b.data().counted === 'dtools-schedule' ? 1 : 0) || (b.data().isLocked ? 1 : 0) - (a.data().isLocked ? 1 : 0));
+      if (open[0]) { ref = open[0].ref; q = open[0].data(); }
+    }
+    if (ref) {
+      const sc = q.schedule || {}; change = (sc.dates || []).length ? 'updated' : 'new';
+      const nd = [...new Set((sc.dates || []).concat(dates))].sort();
+      await ref.set({ status: 'scheduled', schedule: { dates: nd, techs: [...new Set((sc.techs || []).concat(techs))], start: sc.start || x.start || '', end: sc.end || x.end || '',
+        times: Object.assign({}, sc.times || {}, times), notes: note ? (sc.notes || []).concat(dates.length > 1 ? note : day(dates[0]) + ': ' + note).slice(-12) : (sc.notes || []),
+        native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '' } }, { merge: true });
+    } else {
+      const id = (fu ? 'job-fu-' : 'job-asbc-') + String(x.id || Date.now().toString(36)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+      ref = db().collection('quotes').doc(id);
+      await ref.set({ id, label: (fu ? 'Follow-up · ' : '') + (x.pname || x.number || 'Job'), noQuote: true, status: 'scheduled', items: [], isTemplate: false, counted: 'asbc-schedule', updatedAt: new Date(),
+        project: { customerName: x.pname || '', dtoolsProjectName: x.pname || '', dtoolsOpportunityId: x.opp || null, dtoolsOppNumber: x.number || '', dtoolsClientName: x.client || '', salesManagerName: x.rep || '' },
+        schedule: { dates, techs, start: x.start || '', end: x.end || '', times, notes: note ? [note] : [], kind: fu ? 'followup' : 'job', native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '' } }, { merge: true });
+    }
+    const st = dates.some(d => d >= ymd(new Date())) && techs.length ? await notify({ kind: 'schedule', quote: ref.id, change }) : '';
+    return { ok: true, quote: ref.id, change, notified: st, notFound: others, at: now };
+  }
+  async function applyApproved(USERS) {  // approved entries not on the calendar yet (a lead's entry the rules stopped, or older queue items)
+    const out = [];
+    for (const d of (await COL().where('status', '==', 'approved').get()).docs) {
+      try { const r = await apply(Object.assign({ id: d.id }, d.data()), USERS); await d.ref.set({ status: 'done', result: r }, { merge: true }); out.push(d.id); }
+      catch (e) { try { await d.ref.set({ status: 'failed', result: { ok: false, err: String(e.message || e).slice(0, 200), at: new Date().toISOString() } }, { merge: true }); } catch (x) {} }
+    }
+    if (out.length) try { await mirrorSave(); } catch (e) {}
+    return out;
+  }
+
+  // ---- the dialog: form + list ----
   async function form(ME, USERS, SEL) {
     document.querySelectorAll('.icbg').forEach(x => x.remove());
     const bg = document.createElement('div'); bg.className = 'icbg';
     const today = ymd(new Date()), def = SEL && SEL >= today ? SEL : today, admin = ME.access === 'admin', direct = admin || ME.access === 'lead';  // leads' jobs skip approval
     const techs = Object.entries(USERS || {}).filter(([e, u]) => u && u.role === 'tech' && u.name).map(([e, u]) => u.name).sort();
-    bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Send job to D-Tools" style="max-height:92vh;overflow:auto"><div class="ich"><div class="ict">Send job to D-Tools</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
-      <label>What are you scheduling?</label><div style="display:flex;gap:6px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;font-weight:600;border:1px solid var(--tc-line,#E3E7EE);border-radius:8px;padding:6px 10px"><input type="radio" name="dtKind" value="job" checked style="width:auto;height:auto">Job on a project</label><label style="display:flex;align-items:center;gap:6px;font-weight:600;border:1px solid var(--tc-line,#E3E7EE);border-radius:8px;padding:6px 10px"><input type="radio" name="dtKind" value="followup" style="width:auto;height:auto">Follow-up on a completed project</label></div>
+    const chip = 'display:flex;align-items:center;gap:6px;font-weight:600;border:1px solid var(--tc-line,#E3E7EE);border-radius:8px;padding:6px 10px';
+    bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Schedule job" style="max-height:92vh;overflow:auto"><div class="ich"><div class="ict">Schedule job</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
+      <label>What are you scheduling?</label><div style="display:flex;gap:6px;flex-wrap:wrap"><label style="${chip}"><input type="radio" name="dtKind" value="job" checked style="width:auto;height:auto">Job on a project</label><label style="${chip}"><input type="radio" name="dtKind" value="followup" style="width:auto;height:auto">Follow-up on a completed project</label></div>
       <label for="dtProj" id="dtProjLbl">Project (won, in delivery)</label><input id="dtProj" list="dtProjL" placeholder="Loading projects…" autocomplete="off" required><datalist id="dtProjL"></datalist>
       <div id="dtJobOnly">
       <label for="dtPre">Template</label><select id="dtPre">${PRESETS.map((p, i) => `<option value="${i}">${esc(p.label)}</option>`).join('')}<option value="">Custom</option></select>
-      <div class="rqrow"><div><label for="dtName">Task name</label><input id="dtName" required></div><div><label for="dtGroup">Task group in D-Tools</label><input id="dtGroup" placeholder="first group if blank"></div></div>
+      <label for="dtName">What's the visit?</label><input id="dtName" required>
       </div>
       <label>Installers</label><div id="dtPeople" style="display:flex;gap:6px;flex-wrap:wrap">${techs.map(n => `<label style="display:flex;align-items:center;gap:4px;font-weight:500;border:1px solid var(--tc-line,#E3E7EE);border-radius:8px;padding:4px 8px"><input type="checkbox" value="${esc(n)}" style="width:auto;height:auto">${esc(n)}</label>`).join('')}</div>
-      <input id="dtOther" placeholder="Other D-Tools users (comma separated, optional)" style="margin-top:6px">
+      <input id="dtOther" placeholder="Anyone else (comma separated, optional)" style="margin-top:6px">
       <div class="rqrow"><div><label for="dtD1">First day</label><input type="date" id="dtD1" required min="${today}" value="${def}"></div><div><label for="dtD2">Last day</label><input type="date" id="dtD2" min="${today}" value="${def}"></div></div>
       <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="dtWk" checked style="width:auto;height:auto"> Weekdays only</label>
       <div class="rqrow"><div><label for="dtS">Start</label><input type="time" id="dtS" required></div><div><label for="dtE">End</label><input type="time" id="dtE" required></div></div>
-      <div id="dtJobOnly2"><label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="dtFiles" checked style="width:auto;height:auto"> Attach all project files to the task</label>
-      <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="dtParts" checked style="width:auto;height:auto"> Add the project's approved parts (ones not already on a task)</label></div>
-      <label for="dtDesc" id="dtDescLbl">Notes for the calendar event</label><textarea id="dtDesc" rows="3" maxlength="1000"></textarea>
+      <label for="dtDesc" id="dtDescLbl">Notes for the crew</label><textarea id="dtDesc" rows="3" maxlength="1000"></textarea>
       <div id="dtErr" style="color:var(--tc-bad,#B42318);font-size:13px;min-height:16px"></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="submit" class="btn" id="dtGo" style="border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)">${direct ? 'Add to the D-Tools queue' : 'Send for approval'}</button></div>
-      <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:6px">${direct ? 'Queued jobs go into D-Tools automatically within about an hour (or right away when you click <b>ASBC sync</b> on D-Tools).' : 'Anthony approves it, then it goes into D-Tools automatically within about an hour.'}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="submit" class="btn" id="dtGo" style="border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)">${direct ? 'Put on the calendar' : 'Send for approval'}</button></div>
+      <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:6px">${direct ? 'It goes on the Install Calendar right away and the crew gets the usual message.' + (admin ? ' It shows up on your <b>D-Tools to update</b> list on Home.' : '') : 'Anthony approves it, then it goes on the Install Calendar.'}</div>
       <div id="dtQ" style="margin-top:14px;border-top:1px solid var(--tc-line,#E3E7EE);padding-top:10px"></div></form>`;
-    bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
+    let changed = false;
+    const close = () => { bg.remove(); if (changed) location.reload(); };
+    bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) close(); });
     document.body.appendChild(bg);
     const $ = id => bg.querySelector('#' + id);
-    const pre = () => { const p = PRESETS[$('dtPre').value]; if (!p) return; $('dtName').value = p.name; $('dtGroup').value = p.group; $('dtS').value = p.start; $('dtE').value = p.end; };
+    const pre = () => { const p = PRESETS[$('dtPre').value]; if (!p) return; $('dtName').value = p.name; $('dtS').value = p.start; $('dtE').value = p.end; };
     $('dtPre').onchange = pre; pre();
     $('dtD1').onchange = e => { if (!$('dtD2').value || $('dtD2').value < e.target.value) $('dtD2').value = e.target.value; };
     let PROJ = [];
     try { PROJ = (await db().collection('opportunities').where('stageGroup', '==', 'In Progress').get()).docs.map(d => ({ opp: d.id, ...d.data() })).filter(p => !/lost|on hold/i.test(p.stage || '')).sort((a, b) => String(a.name).localeCompare(String(b.name))); } catch (e) {}
     $('dtProjL').innerHTML = PROJ.map(p => `<option value="${esc(p.number + ' — ' + p.name)}">${esc((p.clientName || '') + ' · ' + (p.stage || ''))}</option>`).join('');
     $('dtProj').placeholder = PROJ.length ? 'Type a project number, name or client' : 'Could not load projects';
-    // v11.68.0 follow-ups on completed projects: any project (completed ones are archived in D-Tools, so free text is allowed and
-    // the push finds it by number or name, archived included). Suggestions: recent D-Tools calendar projects + finished job reports.
+    // follow-ups on completed projects: suggestions from finished job reports (free text allowed)
     let DONE = null;
     const loadDone = async () => { if (DONE) return DONE; const m = {};
-      try { ((await db().collection('config').doc('dtoolsEvents').get()).data() || {}).events.forEach(e => { if (e.number && e.kind !== 'event') m[e.number] = { number: e.number, name: e.name, client: e.client || '' }; }); } catch (e) {}
       try { const q = ME.access === 'lead' ? db().collection('quotes').where('schedule.techs', 'array-contains', ME.email) : db().collection('quotes').where('status', 'in', ['submitted', 'closed']);
-        (await q.get()).docs.forEach(d => { const x = d.data(), pr = x.project || {}, n = pr.dtoolsOppNumber; if (n && !m[n]) m[n] = { number: n, name: pr.dtoolsProjectName || x.label || pr.customerName || '', client: pr.dtoolsClientName || '' }; }); } catch (e) {}
+        (await q.get()).docs.forEach(d => { const x = d.data(), pr = x.project || {}, n = pr.dtoolsOppNumber || ''; const k = n || fold(pr.dtoolsProjectName || x.label); if (k && !m[k]) m[k] = { number: n, name: pr.dtoolsProjectName || x.label || pr.customerName || '', client: pr.dtoolsClientName || '', opp: pr.dtoolsOpportunityId || '', rep: pr.salesManagerName || '' }; }); } catch (e) {}
       return (DONE = Object.values(m).sort((a, b) => String(a.name).localeCompare(String(b.name)))); };
     const kind = () => (bg.querySelector('input[name="dtKind"]:checked') || {}).value || 'job';
+    const optOf = p => (p.number ? p.number + ' — ' : '') + p.name;
     const setKind = async () => { const fu = kind() === 'followup';
-      $('dtJobOnly').style.display = fu ? 'none' : ''; $('dtJobOnly2').style.display = fu ? 'none' : '';
+      $('dtJobOnly').style.display = fu ? 'none' : '';
       $('dtProjLbl').textContent = fu ? 'Project (completed or any; type the number or name if it is not listed)' : 'Project (won, in delivery)';
-      $('dtDescLbl').textContent = fu ? 'What is the follow-up for? (shows on the D-Tools event)' : 'Notes for the calendar event';
-      $('dtGo').textContent = fu ? (direct ? 'Add follow-up to D-Tools' : 'Send follow-up for approval') : (direct ? 'Add to the D-Tools queue' : 'Send for approval');
+      $('dtDescLbl').textContent = fu ? 'What is the follow-up for?' : 'Notes for the crew';
+      $('dtGo').textContent = fu ? (direct ? 'Put follow-up on the calendar' : 'Send follow-up for approval') : (direct ? 'Put on the calendar' : 'Send for approval');
       const L = fu ? (await loadDone()).concat(PROJ.map(p => ({ number: p.number, name: p.name, client: p.clientName || '' }))) : PROJ.map(p => ({ number: p.number, name: p.name, client: p.clientName || '' }));
-      $('dtProjL').innerHTML = L.map(p => `<option value="${esc(p.number + ' — ' + p.name)}">${esc(p.client || '')}</option>`).join('');
+      $('dtProjL').innerHTML = L.map(p => `<option value="${esc(optOf(p))}">${esc(p.client || '')}</option>`).join('');
       if (fu) { $('dtS').value = $('dtS').value || '10:00'; $('dtE').value = $('dtE').value || '11:00'; } };
     bg.querySelectorAll('input[name="dtKind"]').forEach(r => r.onchange = setKind);
     bg.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault(); const err = $('dtErr'), v = id => $(id).value.trim();
       const fu = kind() === 'followup', typed = v('dtProj');
-      let p = PROJ.find(x => (x.number + ' — ' + x.name) === typed) || PROJ.find(x => x.number === typed);
-      if (!p && fu) { const L = await loadDone(), q = L.find(x => (x.number + ' — ' + x.name) === typed) || L.find(x => x.number === typed);
-        p = q ? { number: q.number, name: q.name, clientName: q.client, opp: '' } : (typed.length >= 3 ? { number: /^[A-Z]{1,4}-?P?-?\d/i.test(typed) && !/\s/.test(typed) ? typed : '', name: typed, clientName: '', opp: '' } : null); }
+      let p = PROJ.find(x => optOf(x) === typed) || PROJ.find(x => x.number === typed);
+      if (p) p = { number: p.number, name: p.name, clientName: p.clientName, opp: p.opp, rep: p.owner || '' };
+      if (!p && fu) { const L = await loadDone(), q = L.find(x => optOf(x) === typed) || L.find(x => x.number && x.number === typed);
+        p = q ? { number: q.number, name: q.name, clientName: q.client, opp: q.opp || '', rep: q.rep || '' } : (typed.length >= 3 ? { number: /^[A-Z]{1,4}-?P?-?\d/i.test(typed) && !/\s/.test(typed) ? typed : '', name: typed, clientName: '', opp: '', rep: '' } : null); }
       if (!p) { err.textContent = fu ? 'Type the project number or name (at least 3 characters).' : 'Pick the project from the list.'; return; }
       if (fu && !v('dtDesc')) { err.textContent = 'Say what the follow-up is for.'; return; }
       const a = v('dtD1'), z = v('dtD2') || a, wk = $('dtWk').checked, dates = [];
       if (z < a) { err.textContent = 'The last day must be on or after the first day.'; return; }
       for (let x = a; x <= z && dates.length < 31; x = ymd(new Date(new Date(x + 'T12:00:00').getTime() + 864e5))) { const w = new Date(x + 'T12:00:00').getDay(); if (!wk || (w > 0 && w < 6) || x === a) dates.push(x); }
-      if ((!fu && !v('dtName')) || !v('dtS') || !v('dtE')) { err.textContent = fu ? 'Fill in start and end.' : 'Fill in task name, start and end.'; return; }
+      if ((!fu && !v('dtName')) || !v('dtS') || !v('dtE')) { err.textContent = fu ? 'Fill in start and end.' : 'Fill in what the visit is, start and end.'; return; }
       if (v('dtE') <= v('dtS')) { err.textContent = 'The end time must be after the start.'; return; }
       const people = [...bg.querySelectorAll('#dtPeople input:checked')].map(x => x.value).concat(v('dtOther').split(',').map(s => s.trim()).filter(Boolean)).slice(0, 8);
       { const hit = window.asbcDayConflicts ? asbcDayConflicts(people, dates) : [];  // v11.73.0 off / blocked days on the Install Calendar
         if (hit.length) { err.textContent = [...new Set(hit)].slice(0, 4).join(' · ') + '. Pick other people or days.'; return; } }
       { const base = window.asbcBaseOff ? asbcBaseOff(dates, people) : [];  // v11.74.0 weekends and major holidays are off for everyone by default
         if (base.length && !confirm('All installers are off on ' + base.join(', ') + '. Schedule anyway?')) return; }
-      const d = { kind: fu ? 'followup' : 'job', status: direct ? 'approved' : 'requested', number: p.number || '', pname: p.name || '', opp: p.opp || '', client: p.clientName || '', name: fu ? 'Follow-up' : v('dtName').slice(0, 120), group: fu ? '' : v('dtGroup').slice(0, 80), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), files: !fu && $('dtFiles').checked, parts: !fu && $('dtParts').checked, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
+      const d = { kind: fu ? 'followup' : 'job', status: direct ? 'approved' : 'requested', number: p.number || '', pname: p.name || '', opp: p.opp || '', client: p.clientName || '', rep: p.rep || '',
+        name: fu ? 'Follow-up' : v('dtName').slice(0, 120), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
       if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }
       $('dtGo').disabled = true; err.textContent = '';
-      try { await COL().add(d); bg.querySelector('form').reset(); pre(); $('dtD1').value = def; $('dtD2').value = def; $('dtGo').disabled = false; err.style.color = '#0E7A4D'; err.textContent = direct ? 'Queued. It goes into D-Tools within about an hour (or click ASBC sync on D-Tools now).' : 'Sent to Anthony for approval.'; listQ(); badge(ME); if (window.asbcPendReload) asbcPendReload(); }
-      catch (x) { $('dtGo').disabled = false; err.style.color = '#B42318'; err.textContent = 'Could not save: ' + (x.message || x); }
+      try {
+        const ref = await COL().add(d); let msg = 'Sent to Anthony for approval.';
+        if (direct) { try { const r = await apply(Object.assign({ id: ref.id }, d), USERS); await ref.set({ status: 'done', result: r }, { merge: true }).catch(() => {}); changed = true;
+            if (admin) await mirrorSave().catch(() => {}); msg = 'On the Install Calendar.' + ((r.notFound || []).length ? ' Not in User Roles (added to the notes): ' + r.notFound.join(', ') + '.' : ''); }
+          catch (x) { msg = 'Saved. Anthony\'s calendar adds it the next time it opens (' + (x.code || x.message || x) + ').'; } }
+        bg.querySelector('form').reset(); pre(); $('dtD1').value = def; $('dtD2').value = def; $('dtGo').disabled = false; err.style.color = '#0E7A4D'; err.textContent = msg; listQ(); badge(ME); if (window.asbcPendReload) asbcPendReload();
+      } catch (x) { $('dtGo').disabled = false; err.style.color = '#B42318'; err.textContent = 'Could not save: ' + (x.message || x); }
     });
     async function listQ() {
       const box = $('dtQ'); if (!box) return;
       let L = []; try { L = (await COL().get()).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { box.innerHTML = ''; return; }
-      const open = L.filter(x => ['requested', 'approved', 'sending', 'failed'].includes(x.status)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+      const open = L.filter(x => ['requested', 'approved', 'failed'].includes(x.status)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
       const recent = L.filter(x => ['done', 'declined'].includes(x.status)).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 5);
-      const badgeOf = s => ({ requested: '<span style="color:var(--tc-warn,#92400E)">NEEDS APPROVAL</span>', approved: '<span style="color:var(--tc-accent-tx,#1F6FD1)">QUEUED</span>', sending: '<span style="color:var(--tc-accent-tx,#1F6FD1)">SENDING…</span>', failed: '<span style="color:var(--tc-bad,#B42318)">FAILED</span>', done: '<span style="color:var(--tc-good,#0E7A4D)">IN D-TOOLS</span>', declined: '<span style="color:var(--tc-muted2,#6B7280)">DECLINED</span>' }[s] || s);
+      const badgeOf = s => ({ requested: '<span style="color:var(--tc-warn,#92400E)">NEEDS APPROVAL</span>', approved: '<span style="color:var(--tc-accent-tx,#1F6FD1)">APPROVED</span>', failed: '<span style="color:var(--tc-bad,#B42318)">FAILED</span>', done: '<span style="color:var(--tc-good,#0E7A4D)">ON THE CALENDAR</span>', declined: '<span style="color:var(--tc-muted,#4B5563)">DECLINED</span>' }[s] || esc(s));
       const row = x => `<div style="border:1px solid var(--tc-line,#E3E7EE);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">
         <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.kind === 'followup' ? 'Follow-up' : x.name)} · ${esc(x.pname || x.number)}</b><span style="font-size:11px;font-weight:700">${badgeOf(x.status)}</span></div>
         <div style="color:var(--tc-muted,#4B5563)">${esc(span(x.dates || []))} · ${esc(t12(x.start))}–${esc(t12(x.end))}${(x.people || []).length ? ' · ' + esc(x.people.join(', ')) : ''} · by ${esc(x.byName || x.by)}</div>
-        ${x.result && x.result.err ? `<div style="color:var(--tc-bad,#B42318)">Failed at ${esc(x.result.step)}: ${esc(x.result.err)}</div>` : ''}${x.result && x.result.ok && (x.result.notFound || []).length ? `<div style="color:var(--tc-warn,#92400E)">Not found in D-Tools: ${esc(x.result.notFound.join(', '))}</div>` : ''}
-        ${admin ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${x.status === 'requested' ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Approve</button><button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="declined">Decline</button>` : ''}${x.status === 'failed' ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Retry</button>` : ''}${['requested', 'approved', 'failed', 'declined'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="del">Remove</button>` : ''}</div>` : ''}</div>`;
-      box.innerHTML = `<div style="font-weight:700;margin-bottom:6px">D-Tools queue (${open.length})</div>${open.map(row).join('') || '<div style="color:var(--tc-muted,#4B5563);font-size:13px">Nothing waiting.</div>'}${recent.length ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">Recent (${recent.length})</summary>${recent.map(row).join('')}</details>` : ''}`;
+        ${x.result && x.result.err ? `<div style="color:var(--tc-bad,#B42318)">${esc(x.result.err)}</div>` : ''}
+        ${admin ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${x.status === 'requested' ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Approve</button><button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="declined">Decline</button>` : ''}${['approved', 'failed'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Put on calendar</button>` : ''}${['requested', 'approved', 'failed', 'declined'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="del">Remove</button>` : ''}</div>` : ''}</div>`;
+      box.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Waiting (${open.length})</div>${open.map(row).join('') || '<div style="color:var(--tc-muted,#4B5563);font-size:13px">Nothing waiting.</div>'}${recent.length ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">Recent (${recent.length})</summary>${recent.map(row).join('')}</details>` : ''}`;
     }
     bg.addEventListener('click', async e => { const b = e.target.closest('[data-dq]'); if (!b) return; b.disabled = true;
-      try { if (b.dataset.st === 'del') { if (!confirm('Remove this from the D-Tools queue? Nothing in D-Tools is changed.')) { b.disabled = false; return; } await COL().doc(b.dataset.dq).delete(); }
-        else await COL().doc(b.dataset.dq).set(Object.assign({ status: b.dataset.st }, b.dataset.st === 'approved' ? { approvedBy: ME.email, approvedAt: new Date().toISOString(), result: null } : {}), { merge: true });
+      try { const ref = COL().doc(b.dataset.dq);
+        if (b.dataset.st === 'del') { if (!confirm('Remove this request? Jobs already on the calendar stay.')) { b.disabled = false; return; } await ref.delete(); }
+        else if (b.dataset.st === 'approved') { const x = (await ref.get()).data() || {}; await ref.set({ status: 'approved', approvedBy: ME.email, approvedAt: new Date().toISOString(), result: null }, { merge: true });
+          const r = await apply(Object.assign({ id: ref.id }, x), USERS); await ref.set({ status: 'done', result: r }, { merge: true }); await mirrorSave().catch(() => {}); changed = true; }
+        else await ref.set({ status: b.dataset.st }, { merge: true });
         listQ(); badge(ME); if (window.asbcPendReload) asbcPendReload(); } catch (x) { b.disabled = false; alert('Could not update: ' + (x.message || x)); } });
     listQ();
   }
   async function badge(ME) {
     const b = document.getElementById('dtBtn'); if (!b || !ME || ME.access !== 'admin') return;
-    try { const s = await COL().where('status', 'in', ['requested', 'approved', 'failed']).get(); const n = s.size; b.textContent = 'Send job to D-Tools' + (n ? ` (${n})` : ''); } catch (e) {}
+    try { const s = await COL().where('status', 'in', ['requested', 'failed']).get(); const n = s.size; b.textContent = 'Schedule job' + (n ? ` (${n} waiting)` : ''); } catch (e) {}
   }
-  window.asbcDtTasks = { queue, done, form, badge, canSend };
+  window.asbcMirrorEvents = mirrorEvents;
+  window.asbcMirrorSave = mirrorSave;
+  window.asbcDtTasks = { form, badge, canSend, apply, applyApproved };
 })();
