@@ -3,7 +3,7 @@
 // The old top-menu links (nav.js / the calculator header) are hidden by tools.css; buttons marked data-keep stay in the page header.
 (function () {
   if (window.ASBCSidebar) return;
-  const APP_VER = '11.75.1', APP_DATE = '2026-12-21';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
+  const APP_VER = '12.0.0', APP_DATE = '2026-12-21';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
   const LINKS = [
     ['home', 'Dashboard', './home.html?dash=1', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
     ['calculator', 'Calculator', './index.html?calc=1', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>'],
@@ -35,7 +35,7 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
   }
   // v11.75.0 light / black & gold switch: shown on devices that opened the app with ?theme=dark (or light) once, until v12
-  const themeOn = () => { try { return localStorage.getItem('asbcThemeTried') === '1' || window.ASBC_THEME_SWITCH === true; } catch (e) { return false; } };
+  const themeOn = () => true;  // v12.0.0 everyone gets the light / black & gold switch
   const themeBtn = () => themeOn() ? `<button type="button" class="thm" id="asbcThm">${document.documentElement.getAttribute('data-theme') === 'dark' ? '☀ Light mode' : '☾ Black &amp; gold'}</button>` : '';
   function render(access, name, role) {
     if (!side) build();

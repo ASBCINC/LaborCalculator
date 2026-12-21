@@ -3,7 +3,8 @@
 (function () { try {
   const q = new URLSearchParams(location.search).get('theme');
   if (q === 'dark' || q === 'light') { localStorage.setItem('asbcTheme', q); localStorage.setItem('asbcThemeTried', '1'); }
-  if (localStorage.getItem('asbcTheme') === 'dark' && !/signoff\.html$/.test(location.pathname)) document.documentElement.setAttribute('data-theme', 'dark');
+  // v12.0.0 black & gold is the default; 'light' (the sidebar switch or ?theme=light) keeps the light look on that device
+  if (localStorage.getItem('asbcTheme') !== 'light' && !/signoff\.html$/.test(location.pathname)) document.documentElement.setAttribute('data-theme', 'dark');
 } catch (e) {} })();
 // v10.8.0 App error log (Anthony, Nov 24 2026, after Eugene reported the Jobs page not loading).
 // Records, per page view, into Firestore clientLogs (admins read it on the Users page > App problems):

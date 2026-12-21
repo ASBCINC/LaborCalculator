@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#2F7FD1">
+<meta name="theme-color" content="#000000">
 <title>Install Calendar | ASBC Tools</title>
 <link rel="icon" href="./tools-favicon.svg">
 <link rel="manifest" href="./manifest.json">
@@ -87,6 +87,7 @@ select { background:var(--tc-card,#FFFFFF); border:1px solid var(--line); color:
 #markBar .mchip.on { background:#7E22CE; border-color:#7E22CE; color:#fff; }
 #markBar .mchip.blk.on { background:#B42318; border-color:#B42318; }
 body.marking #cal .day { cursor:copy; } body.marking #cal { outline:2px dashed #7E22CE; outline-offset:4px; border-radius:10px; }
+.tbadge { display:inline-block; vertical-align:-3px; margin-right:3px; flex:0 0 auto; } .ev .tbadge { vertical-align:-4px; } .tbadges { display:inline-flex; gap:3px; align-items:center; flex:0 0 auto; }  /* v12.0.0 */
 .day.offall { background:#EEF0F3; } .day.offall .num { color:#8B8F98; }  /* v11.75.1 days off: plain grey, no stripes */
 html[data-theme="dark"] .day.offall { background:#0E0F11; } html[data-theme="dark"] .day.offall .num { color:#6B6F78; }
 html[data-theme="dark"] .day.offall .offt:not(.block):not(.work) { color:#8B8F98; }
@@ -121,7 +122,7 @@ html[data-theme="dark"] .day.offall .offt:not(.block):not(.work) { color:#8B8F98
     <button class="btn" id="dtBtn" style="display:none;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" title="Create a task in a D-Tools project and put it on the D-Tools calendar">Send job to D-Tools</button>
     <button class="btn" id="syncBtn" style="display:none" title="Pull the D-Tools calendar into the app right now">Sync from D-Tools</button>
     <select id="teamF" aria-label="Filter by team"><option value="">All teams</option><option value="SF">SF Team</option><option value="LA">LA Team</option></select>
-    <div class="legend"><span><i style="background:var(--sf)"></i>SF Team (Joseph, Eugene)</span><span><i style="background:var(--la)"></i>LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#FDE68A"></i>Hold request</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><b style="color:var(--tc-teal,#0F766E);font-size:10px">Holiday</b></span><span><b style="color:var(--tc-accent-tx,#1F6FD1);font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
+    <div class="legend"><span><span data-badge="SF"></span> SF Team (Joseph, Eugene)</span><span><span data-badge="LA"></span> LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#FDE68A"></i>Hold request</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><b style="color:var(--tc-teal,#0F766E);font-size:10px">Holiday</b></span><span><b style="color:var(--tc-accent-tx,#1F6FD1);font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
   </div>
   <div id="markBar" style="display:none"></div>
   <div id="conf"></div>
@@ -281,7 +282,14 @@ function teamOf(techs) {
   return sf && la ? 'BOTH' : sf ? 'SF' : la ? 'LA' : '';
 }
 const teamOfNames = names => { const f = (names || []).map(n => String(n || '').trim().split(/\s+/)[0].toLowerCase()); const sf = f.some(n => TEAMS.SF.names.includes(n)), la = f.some(n => TEAMS.LA.names.includes(n)); return sf && la ? 'BOTH' : sf ? 'SF' : la ? 'LA' : ''; };
-const teamTag = t => t === 'BOTH' ? '<span class="tag SF">SF Team</span> <span class="tag LA">LA Team</span>' : t ? `<span class="tag ${t}">${TEAMS[t].label}</span>` : '<span class="tag none">No team</span>';
+// v12.0.0 team badges (our own shield + monogram in team colors) instead of the text tags
+const BADGE = { SF: ['#111111', '#F3E9D2', '#F26A21', '#111111'], LA: ['#13284B', '#FFFFFF', '#1E5BA8', '#FFFFFF'] };
+function teamBadge(t, px) {
+  const c = BADGE[t]; if (!c) return ''; const w = px || 22, h = Math.round(w * 110 / 96), small = w < 20;
+  return `<svg class="tbadge" width="${w}" height="${h}" viewBox="0 0 96 110" role="img" aria-label="${t} Team"><title>${TEAMS[t].label}</title><path d="M48 3 L90 14 V58 C90 82 72 99 48 107 C24 99 6 82 6 58 V14 Z" fill="${c[0]}"/>${small ? '' : `<path d="M48 9 L84 18.5 V58 C84 78.5 69 93.5 48 100.5 C27 93.5 12 78.5 12 58 V18.5 Z" fill="${c[1]}"/>`}<path d="M48 14 L79 22 V58 C79 75.5 66 88.5 48 95 C30 88.5 17 75.5 17 58 V22 Z" fill="${c[2]}"/><text x="48" y="69" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="900" font-size="${small ? 40 : 34}" fill="${c[3]}">${t}</text></svg>`;
+}
+const teamBadges = (t, px) => t === 'BOTH' ? teamBadge('SF', px) + teamBadge('LA', px) : teamBadge(t, px);
+const teamTag = t => t ? `<span class="tbadges">${teamBadges(t, 22)}</span>` : '<span class="tag none">No team</span>';
 const t12 = v => { if (!v) return ''; const [h, m] = v.split(':').map(Number); return ((h % 12) || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? 'a' : 'p'); };
 // v8.32.0: per-day windows from the D-Tools calendar (schedule.times[date]); D-Tools all-day events show "All day"
 const windowOf = (s, d) => { s = s || {}; const w = (d && s.times && s.times[d]) || (s.times && Object.keys(s.times).length ? null : s); return w && w.start ? t12(w.start) + (w.end ? '–' + t12(w.end) : '') : s.fromDtools ? 'All day' : 'Time TBD'; };
@@ -319,6 +327,7 @@ async function loadWx() {
   } catch (e) { console.warn('weather', e.message); }
 }
 function render() {
+  document.querySelectorAll('[data-badge]').forEach(e => { if (!e.firstChild) e.innerHTML = teamBadge(e.dataset.badge, 16); });  // v12.0.0 legend badges
   const teamF = document.getElementById('teamF').value;
   const y = VIEW.getFullYear(), m = VIEW.getMonth();
   document.getElementById('monthLbl').textContent = VIEW.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -344,8 +353,8 @@ function render() {
       (holds[k] || []).filter(r => r._pend).map(r => `<span class="pendt" title="${esc(pendTitle(r._pend))}">${r._pend.status === 'failed' ? '⚠' : '⏳'} ${esc(r._pend.kind === 'followup' ? 'Follow-up' : r._pend.name)} · ${esc(r._pend.pname || r._pend.number)}</span>`).join('') +
       (holds[k] || []).filter(r => !r._pend && !r._day).map(r => `<span class="holdt" title="${esc('Hold request: ' + reqWho(r) + ' · ' + r.type + ' · ' + reqSpan(r) + (r.details ? ' · ' + r.details : ''))}">(hold request) ${esc(r.techs && r.techs.length ? r.techs.join(', ') : r.team)} · ${esc(r.type)}</span>`).join('') +
       evs.filter(q => q._hol).map(q => `<span class="hol" title="${esc(q._hol)}">${esc(q._hol)}</span>`).join('') +
-      evs.filter(q => !q._hol).slice(0, 4).map(q => q._ev ? `<div class="ev dt ${q._team} ${q._ev.kind === 'event' ? 'cev' : ''} ${/complete/i.test(q._ev.status) || (/installed|completed/i.test(q._ev.stage) && k < today) ? 'done' : ''}" data-ev="${esc(q._ev.id)}" style="cursor:pointer" title="${esc(q._ev.name)} · ${esc(q._win)}${q._ev.desc ? ' · ' + esc(q._ev.desc) : ''}"><b><span class="dtb">${q._ev.kind === 'event' ? 'EVT' : 'D-T'}</span>${esc(q._ev.name)}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></div>`
-        : `<a class="ev ${q._team} ${['submitted', 'closed'].includes(q.status) ? 'done' : ''}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}" title="${esc(label(q))} · ${esc(q._win)}${((q.schedule || {}).notes || []).length ? ' · ' + esc(q.schedule.notes.join(' / ')) : ''}"><b>${CONF.some(c => c.date === k && [c.a, c.b].includes(label(q))) ? '<span class="warn">⚠</span>' : ''}${esc(label(q))}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></a>`).join('') +
+      evs.filter(q => !q._hol).slice(0, 4).map(q => q._ev ? `<div class="ev dt ${q._team} ${q._ev.kind === 'event' ? 'cev' : ''} ${/complete/i.test(q._ev.status) || (/installed|completed/i.test(q._ev.stage) && k < today) ? 'done' : ''}" data-ev="${esc(q._ev.id)}" style="cursor:pointer" title="${esc(q._ev.name)} · ${esc(q._win)}${q._ev.desc ? ' · ' + esc(q._ev.desc) : ''}"><b>${teamBadges(q._team, 16)}<span class="dtb">${q._ev.kind === 'event' ? 'EVT' : 'D-T'}</span>${esc(q._ev.name)}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></div>`
+        : `<a class="ev ${q._team} ${['submitted', 'closed'].includes(q.status) ? 'done' : ''}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}" title="${esc(label(q))} · ${esc(q._win)}${((q.schedule || {}).notes || []).length ? ' · ' + esc(q.schedule.notes.join(' / ')) : ''}"><b>${teamBadges(q._team, 16)}${CONF.some(c => c.date === k && [c.a, c.b].includes(label(q))) ? '<span class="warn">⚠</span>' : ''}${esc(label(q))}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></a>`).join('') +
       (evs.filter(q => !q._hol).length > 4 ? `<div class="more">+${evs.filter(q => !q._hol).length - 4} more</div>` : '') + '</div>';
   }
   document.getElementById('cal').innerHTML = html + '</div>';

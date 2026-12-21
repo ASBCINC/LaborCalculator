@@ -763,3 +763,20 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.75.1 (Dec 21, 2026)
 - Install Calendar: days off for everyone (weekends, holidays, Off: All) are plain grey instead of purple stripes, darker grey in black & gold with the "Off" label toned down.
+
+## v12.0.0 (Dec 21, 2026): What's new in 12
+
+ASBC Tools is now the field app for the install teams, not just a labor calculator. Version 12 marks that, and changes the look.
+
+**New look**
+- Black & gold is the default for everyone (black, dark cards, gold buttons and highlights, white text). The sidebar has a "☀ Light mode / ☾ Black & gold" switch, remembered per device; ?theme=light / ?theme=dark also work. Prints, PDFs and the client sign-off page stay white. Phone status bar / installed-app color: black.
+- Install Calendar: our own SF / LA team badges (orange and blue shields with a monogram) on every job and event, in the day list, the job card and the legend. Jobs with both teams show both; nobody assigned keeps the grey "No team" tag.
+
+**Since v11.65 (the field-app features)**
+- Send job to D-Tools (task, people, files, parts, calendar) and follow-ups on completed projects; leads schedule directly; hourly push.
+- Installer task statuses, job recap PDFs and daily stage changes go to D-Tools automatically.
+- Offline mode (pages, job photos, saving on a weak signal), Firebase 10.14.
+- Parts list with On site / Installed and serial numbers; D-Tools notes both ways.
+- Phone alerts for every Teams message; staging reminders to reps 2 business days before installs; weather alerts.
+- Off / blocked / working days on the calendar, copied to D-Tools time off; weekends and holidays off by default.
+- 24/7 PC automations and nightly self-check.
