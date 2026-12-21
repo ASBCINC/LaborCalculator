@@ -28,6 +28,10 @@ service cloud.firestore {
       allow read: if approved();
       allow write: if admin();
     }
+    // v13.2.0 a lead's Schedule job updates the shared Install Calendar copy right away (events and time stamp only)
+    match /config/dtoolsEvents {
+      allow update: if dtLead() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['events', 'at']);
+    }
     // v11.23.0 Store Sales Calendar (store-calendar.html). Everyone approved reads. Admins and the store's Store Director / Assistant Store Director
     // write shifts and store settings. A shift swap is applied by the coworker who accepts it, in the same batch that marks
     // the request accepted (getAfter), and may only hand each of the two shifts to the other person.
@@ -135,9 +139,11 @@ service cloud.firestore {
         && b.get('selfAdded', []).toSet().difference(a.get('selfAdded', []).toSet()).hasOnly([em()]);
     }
     match /quotes/{id} {
-      allow read: if approved() && (!installer() || em() in resource.data.schedule.techs);
-      allow update: if approved() && (!installer() || em() in resource.data.schedule.techs || joinSelf());
-      allow create: if approved() && (!installer() || em() in request.resource.data.schedule.techs);
+      allow read: if approved() && (!installer() || dtLead() || em() in resource.data.schedule.techs);  // v13.2.0 leads see every job to schedule
+      allow update: if approved() && (!installer() || em() in resource.data.schedule.techs || joinSelf()
+        || (dtLead() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule', 'status', 'updatedAt'])));  // v13.2.0 Schedule job
+      allow create: if approved() && (!installer() || em() in request.resource.data.schedule.techs
+        || (dtLead() && request.resource.data.counted == 'asbc-schedule'));  // v13.2.0 a lead's Schedule job makes the job
       allow delete: if approved() && !installer();
     }
     // v9.6.0 receipts waiting for their Ramp charge to post (photo held here until the hourly sync matches it).

@@ -1068,6 +1068,7 @@ function wire() {
     const sched = { dates, techs: ts, start: tS, end: tE, updatedAt: new Date().toISOString(), updatedBy: ME.email };
     if (tS !== (sc0.start || '') || tE !== (sc0.end || '')) sched.times = firebase.firestore.FieldValue.delete();  // v8.32.0: a hand-set window replaces the per-day D-Tools windows
     await save(REF, { status: st, jobHidden: false, jobDeleted: false, schedule: sched });
+    if (window.asbcMirrorSave) asbcMirrorSave().catch(e => console.warn('calendar copy', e));  // v13.2.0 other crews see it right away
     showJob(qid);
   });
   on('addEx', () => { const tr = document.querySelector('#exT tr:last-child').cloneNode(true); tr.querySelectorAll('input').forEach(i => i.value = ''); document.getElementById('exT').appendChild(tr); });

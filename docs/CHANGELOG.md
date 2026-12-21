@@ -806,3 +806,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 ## v13.1.1 (Dec 21, 2026)
 - Jobs made by "Schedule job" (counted 'asbc-schedule') now get their D-Tools files, proposal PDF, client contact, quoted labor and parts list
   from the official API, like the jobs the old calendar import made.
+
+## v13.2.0 (Dec 21, 2026): Leads' scheduling shows up instantly
+- Ivan and Eugene (access 'lead') can read every job, so their Schedule job finds the project's job and puts the visit on it right away,
+  even when they schedule other techs (rules: leads may change only schedule / status / updatedAt on a job, and create jobs counted 'asbc-schedule').
+- The shared Install Calendar copy (config/dtoolsEvents) updates the moment anyone schedules: admins rebuild it, leads patch just that
+  job's days (rules: leads may change only events / at). Anthony's schedule edits on a job page (Schedule & assign) update it too.

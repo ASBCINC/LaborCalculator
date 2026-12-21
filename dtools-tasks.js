@@ -53,6 +53,16 @@
     return events.length;
   }
 
+  async function mirrorPatch(id) {  // v13.2.0 one job's days in the shared copy (leads can't rebuild it all); admins rebuild everything
+    if (!id) return 0;
+    const users = ((await db().collection('config').doc('users').get()).data() || {}).users || {}, today = ymd(new Date());
+    const ref = db().collection('config').doc('dtoolsEvents'), old = (await ref.get()).data() || {}, q = (await db().collection('quotes').doc(id).get()).data();
+    const events = (old.events || []).filter(e => e.job !== id).concat(mirrorEvents([[id, q]], users, today));
+    await ref.update({ events, at: new Date().toISOString() });
+    return events.length;
+  }
+  const mirrorAfter = (ME, id) => (ME && ME.access === 'admin' ? mirrorSave() : mirrorPatch(id)).catch(e => console.warn('calendar copy', e));
+
   // ---- put an approved entry on the calendar ----
   async function apply(x, USERS) {
     const users = USERS || ((await db().collection('config').doc('users').get()).data() || {}).users || {};
@@ -174,7 +184,7 @@
       try {
         const ref = await COL().add(d); let msg = 'Sent to Anthony for approval.';
         if (direct) { try { const r = await apply(Object.assign({ id: ref.id }, d), USERS); await ref.set({ status: 'done', result: r }, { merge: true }).catch(() => {}); changed = true;
-            if (admin) await mirrorSave().catch(() => {}); msg = 'On the Install Calendar.' + ((r.notFound || []).length ? ' Not in User Roles (added to the notes): ' + r.notFound.join(', ') + '.' : ''); }
+            await mirrorAfter(ME, r.quote); msg = 'On the Install Calendar.' + ((r.notFound || []).length ? ' Not in User Roles (added to the notes): ' + r.notFound.join(', ') + '.' : ''); }
           catch (x) { msg = 'Saved. Anthony\'s calendar adds it the next time it opens (' + (x.code || x.message || x) + ').'; } }
         bg.querySelector('form').reset(); pre(); $('dtD1').value = def; $('dtD2').value = def; $('dtGo').disabled = false; err.style.color = '#0E7A4D'; err.textContent = msg; listQ(); badge(ME); if (window.asbcPendReload) asbcPendReload();
       } catch (x) { $('dtGo').disabled = false; err.style.color = '#B42318'; err.textContent = 'Could not save: ' + (x.message || x); }
@@ -207,5 +217,6 @@
   }
   window.asbcMirrorEvents = mirrorEvents;
   window.asbcMirrorSave = mirrorSave;
+  window.asbcMirrorPatch = mirrorPatch;
   window.asbcDtTasks = { form, badge, canSend, apply, applyApproved };
 })();
