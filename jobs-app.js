@@ -14,7 +14,7 @@ async function save(ref, data) {
   const slow = await Promise.race([p.then(() => false), new Promise(r => setTimeout(() => r(true), 6000))]);
   if (slow) { flash('Weak signal: saved on this device. It will sync automatically when the signal improves.'); p.catch(() => {}); }
 }
-function flash(t) { let b = document.getElementById('flash'); if (!b) { b = document.createElement('div'); b.id = 'flash'; b.className = 'no-print'; b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;background:#FFFFFF;border:1px solid #1F6FD1;color:#1F2937;padding:10px 12px;border-radius:10px;font-size:13px;z-index:99'; document.body.appendChild(b); } b.textContent = t; b.style.display = ''; clearTimeout(b._t); b._t = setTimeout(() => b.style.display = 'none', 5000); }
+function flash(t) { let b = document.getElementById('flash'); if (!b) { b = document.createElement('div'); b.id = 'flash'; b.className = 'no-print'; b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;background:var(--tc-card,#FFFFFF);border:1px solid var(--tc-accent,#1F6FD1);color:var(--tc-tx,#1F2937);padding:10px 12px;border-radius:10px;font-size:13px;z-index:99'; document.body.appendChild(b); } b.textContent = t; b.style.display = ''; clearTimeout(b._t); b._t = setTimeout(() => b.style.display = 'none', 5000); }
 window.addEventListener('offline', () => flash('You are offline. Keep working; your entries will sync later.'));
 window.addEventListener('online', () => flash('Back online: syncing your saved entries.'));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,7 +32,7 @@ const isSigned = q => !!(q && q.signoff && q.signoff.status === 'signed');
 function signoffBox(q) {
   const so = q && q.signoff, sk = ((q && q.job) || {}).signoffSkip || {}, signed = isSigned(q);
   return `<div id="soCard" class="no-print" style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><div class="sect" style="margin-top:0">Customer sign-off ${signed ? '<span class="st st-closed">SIGNED</span>' : '<span style="text-transform:none;letter-spacing:0;font-weight:400">(required to mark Complete)</span>'}</div>
-    ${signed ? `<div class="qmeta">Signed by <b>${esc(so.name)}</b> · ${esc(new Date(so.signedAt).toLocaleString('en-US'))}${so.concerns ? ' · <span style="color:#B42318">client noted concerns</span>' : ''}</div>` : '<div class="qmeta">Fill in the recap first, then tap below and hand the device to the client.</div>'}
+    ${signed ? `<div class="qmeta">Signed by <b>${esc(so.name)}</b> · ${esc(new Date(so.signedAt).toLocaleString('en-US'))}${so.concerns ? ' · <span style="color:var(--tc-bad,#B42318)">client noted concerns</span>' : ''}</div>` : '<div class="qmeta">Fill in the recap first, then tap below and hand the device to the client.</div>'}
     <div class="qactions"><button type="button" class="qbtn ${signed ? '' : 'gold'}" id="soOpen">${signed ? 'Redo customer sign-off' : 'Open customer sign-off'}</button></div>
     ${signed ? '' : `<div class="qmeta" style="margin-top:8px">Can't get a signature?</div><div class="row2"><select id="soSkip"><option value="">—</option>${Object.entries(SKIP).map(([k, v]) => `<option value="${k}" ${sk.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select><input id="soReason" placeholder="Reason" value="${esc(sk.reason || '')}"></div>`}</div>`;
 }
@@ -46,15 +46,15 @@ function signoffReport(q) {
   const so = q.signoff, sk = (q.job || {}).signoffSkip;
   if (isSigned(q)) {
     const a = so.answers || {}, good = (k, v) => k === 'issues' ? v === 'no' : v === 'yes';
-    const sig = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(so.signature || '') ? `<img src="${so.signature}" alt="Client signature" style="display:block;max-width:320px;width:100%;background:#fff;border:1px solid #ccc;border-radius:8px;margin-top:8px">` : '';
-    return `<div class="card" style="${so.concerns ? 'border-color:#F1A9A0' : ''}"><div class="sect" style="margin-top:0">Customer sign-off ${so.concerns ? '<span class="st" style="color:#B42318;border-color:#F1A9A0">CLIENT CONCERNS</span>' : '<span class="st st-closed">SIGNED</span>'}</div>
+    const sig = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(so.signature || '') ? `<img src="${so.signature}" alt="Client signature" style="display:block;max-width:320px;width:100%;background:var(--tc-card,#fff);border:1px solid #ccc;border-radius:8px;margin-top:8px">` : '';
+    return `<div class="card" style="${so.concerns ? 'border-color:var(--tc-badline,#F1A9A0)' : ''}"><div class="sect" style="margin-top:0">Customer sign-off ${so.concerns ? '<span class="st" style="color:var(--tc-bad,#B42318);border-color:var(--tc-badline,#F1A9A0)">CLIENT CONCERNS</span>' : '<span class="st st-closed">SIGNED</span>'}</div>
       <table>${SO_Q.map(([k, t]) => `<tr><td>${t}</td><td class="right ${a[k] ? (good(k, a[k]) ? 'pos' : 'neg') : ''}"><b>${a[k] === 'yes' ? 'Yes' : a[k] === 'no' ? 'No' : '—'}</b></td></tr>`).join('')}</table>
       ${so.issuesText ? `<div class="qmeta" style="margin-top:8px">Issue described by the client</div><div style="white-space:pre-wrap">${esc(so.issuesText)}</div>` : ''}
       ${so.comments ? `<div class="qmeta" style="margin-top:8px">Client comments</div><div style="white-space:pre-wrap">${esc(so.comments)}</div>` : ''}
       <div style="margin-top:10px">✓ The client acknowledged that the installation meets their expectations.</div>${sig}
       <div class="qmeta" style="margin-top:4px">Signed by <b>${esc(so.name)}</b> · ${esc(new Date(so.signedAt).toLocaleString('en-US'))} · collected by ${esc(nameOf(so.collectedBy))}</div></div>`;
   }
-  if (sk && sk.status) return `<div class="card"><div class="sect" style="margin-top:0">Customer sign-off</div><div style="color:#A1440B">${esc(SKIP[sk.status] || sk.status)}</div>${sk.reason ? `<div class="qmeta">${esc(sk.reason)}</div>` : ''}</div>`;
+  if (sk && sk.status) return `<div class="card"><div class="sect" style="margin-top:0">Customer sign-off</div><div style="color:var(--tc-orange,#A1440B)">${esc(SKIP[sk.status] || sk.status)}</div>${sk.reason ? `<div class="qmeta">${esc(sk.reason)}</div>` : ''}</div>`;
   if ((q.job || {}).jobStatus === 'Complete') return '<div class="card"><div class="sect" style="margin-top:0">Customer sign-off</div><div class="qmeta">Not collected.</div></div>';
   return '';
 }
@@ -216,10 +216,10 @@ window.asbcRecapStashAll = async (days, limit) => {
   return out;
 };
 // v10.9.8 client phone from D-Tools (primary contact), tap to call
-const phoneLine = q => { const c = (q.project || {}).clientContact; return c && c.phone ? `<div class="qmeta" style="font-size:14px;margin-top:4px">📞 ${c.name ? esc(c.name) + ' · ' : ''}<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}" style="color:#1F6FD1">${esc(c.phone)}</a></div>` : ''; };
+const phoneLine = q => { const c = (q.project || {}).clientContact; return c && c.phone ? `<div class="qmeta" style="font-size:14px;margin-top:4px">📞 ${c.name ? esc(c.name) + ' · ' : ''}<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(c.phone)}</a></div>` : ''; };
 // v10.9.6 where the quoted time comes from (replaces the old "Job report without a labor quote" line)
 const quoteLine = q => { const h = quotedHrs(q);
-  if (!h.est) return '<div class="qmeta" style="color:#A1440B">No labor quoted (no calculator quote or labor line on the D-Tools proposal)</div>';
+  if (!h.est) return '<div class="qmeta" style="color:var(--tc-orange,#A1440B)">No labor quoted (no calculator quote or labor line on the D-Tools proposal)</div>';
   return `<div class="qmeta">Quoted: <b>${hrs(h.est)} hrs</b>${h.prog ? ' (install ' + hrs(h.inst) + ' · programming ' + hrs(h.prog) + ')' : ''} from the ${esc(h.src)}</div>`; };
 // v8.21.0: who did each task (item lines and extra work)
 const jobTechs = () => { const ids = ((typeof Q !== 'undefined' && Q && Q.schedule) || {}).techs || []; const list = techs().filter(t => ids.includes(t.email)); return list.length ? list : techs(); };
@@ -332,7 +332,7 @@ async function showList() {
       <div class="qmeta">${esc((q.project || {}).dtoolsClientName || '')}${(q.project || {}).dtoolsOppNumber ? ' · #' + esc(q.project.dtoolsOppNumber) : ''} · Rep: ${esc((q.project || {}).salesManagerName || '—')}</div>${subLabel(q) ? `<div class="qmeta">${esc(subLabel(q))}</div>` : ''}</div>
       <div class="qnums"><div class="qnum-b" style="white-space:pre-line">${esc(dayWins(q.schedule || {}, '\n') || 'Not scheduled')}</div>
       <div class="qmeta">${esc(((q.schedule || {}).techs || []).map(e => nameOf(e) + (((q.schedule || {}).selfAdded || []).includes(e) ? ' (added self)' : '')).join(', '))}${teamCls(q) && teamCls(q) !== 'BOTH' ? ` <span class="tm ${teamCls(q)}">${teamCls(q)} Team</span>` : ''}</div>${ME.role === 'admin' ? `<button class="qbtn qbtn-del" style="margin-top:6px" onclick="event.preventDefault();event.stopPropagation();deleteJob('${esc(q._id)}')">Delete</button>` : ''}</div></div></div></a>`).join('') : '<div class="empty" style="padding:10px 0">None</div>')).join('')
-    + (!ARCH && archived.length ? `<p class="qmeta" style="margin-top:14px"><a href="./jobs.html?archive=1" style="color:#1F6FD1">Archive: ${archived.length} report${archived.length === 1 ? '' : 's'} older than 30 days ›</a></p>` : '')
+    + (!ARCH && archived.length ? `<p class="qmeta" style="margin-top:14px"><a href="./jobs.html?archive=1" style="color:var(--tc-accent-tx,#1F6FD1)">Archive: ${archived.length} report${archived.length === 1 ? '' : 's'} older than 30 days ›</a></p>` : '')
     + (ME.role === 'admin' && !ARCH ? '<p class="qmeta" style="margin-top:14px">To schedule any quote (even one not yet Won), open it from the Quote Log and tap Job.</p>' : '');
   if (!ARCH && !DONE && ME.role !== 'rep') { const a = app().querySelector('.qactions'); a ? a.insertAdjacentHTML('afterend', '<div id="reqJobs"></div><div id="evJobs"></div>') : app().insertAdjacentHTML('afterbegin', '<div id="reqJobs"></div><div id="evJobs"></div>'); fillReqJobs(); fillEventJobs(); }
 }
@@ -368,7 +368,7 @@ function techList(jobs, archived) {
     <div id="evJobs"></div>
     ${soon.length ? `<div class="tsec dim">Coming up</div>${soon.map(q => row(q, nextD(q))).join('')}` : ''}
     <a class="tbtn ghost" style="margin-top:16px" href="./jobs.html?done=1">✓ Completed reports (${window.__doneN || 0}) ›</a>
-    ${archived.length ? `<p class="qmeta" style="margin-top:10px"><a href="./jobs.html?archive=1" style="color:#1F6FD1">Older reports (${archived.length}) ›</a></p>` : ''}
+    ${archived.length ? `<p class="qmeta" style="margin-top:10px"><a href="./jobs.html?archive=1" style="color:var(--tc-accent-tx,#1F6FD1)">Older reports (${archived.length}) ›</a></p>` : ''}
     <div class="tsec dim" style="margin-top:26px">Not on the schedule?</div>
     <button class="tbtn ghost" onclick="joinDialog()">➕ Add me to a job I'm working on</button>
     <div class="qmeta" style="margin:6px 0 12px">For a scheduled job you helped on but weren't assigned to in D-Tools, so you can log your hours and close it out.</div>
@@ -386,7 +386,7 @@ function attentionCard(jobs) {
     if ((q.unscheduled || q.counted === 'no-quote') && !sc.fromDtools && !q.fromEvent && !q.unschedAck && ['submitted', 'closed', 'scheduled'].includes(q.status)) items.push(`<div class="row"><div><b>${nm}</b><div class="qmeta">Unscheduled visit by ${esc(nameOf((q.job || {}).submittedBy || (sc.techs || [])[0] || ''))}${ds.length ? ' on ' + esc(fmtDate(ds[0])) : ''}: add it to the D-Tools calendar so the records match.</div></div><div style="display:flex;gap:6px">${open(q)}<button class="qbtn" onclick="ackUnsched('${q._id}')">It’s on D-Tools</button></div></div>`);
     if (q.status === 'scheduled' && ds.length && ds[0] <= soon && !(q.quoteSuggest && q.quoteSuggest.id) && quotedHrs(q).est === 0 && !q.noLaborAck) items.push(`<div class="row"><div><b>${nm}</b><div class="qmeta">No labor quoted (no calculator quote, no INSTALL_SERVICE / SRV-PROG / flat-rate labor in D-Tools) · ${esc(fmtDate(ds.find(d => d >= t) || ds[ds.length - 1]))} · Rep: ${esc((q.project || {}).salesManagerName || '—')}</div></div><div style="display:flex;gap:6px">${open(q)}<button class="qbtn" onclick="ackNoLabor('${q._id}')">OK</button></div></div>`);
   });
-  return items.length ? `<div class="sect" style="color:#8A5A00">Needs attention (${items.length})</div><div class="attn">${items.join('')}</div>` : '';
+  return items.length ? `<div class="sect" style="color:var(--tc-warn,#8A5A00)">Needs attention (${items.length})</div><div class="attn">${items.join('')}</div>` : '';
 }
 async function flagSet(id, data) { await save(db.collection('quotes').doc(id), data); showList(); }
 const noSuggest = id => db.collection('quotes').doc(id).get().then(s => flagSet(id, { quoteSuggest: null, quoteSuggestNo: ((s.data() || {}).quoteSuggest || {}).id || '' }));
@@ -432,7 +432,7 @@ async function linkQuotePicker() {
   const draw = () => { const t = f(document.getElementById('lqQ').value);
     const list = all.filter(q => !t || [q.label, client(q), (q.project || {}).salesManagerName, (q.project || {}).dtoolsProjectName].map(f).some(v => v.includes(t))).slice(0, 40);
     document.getElementById('lqL').innerHTML = list.length ? list.map(q => `<div class="row" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">
-      <div><b>${esc(q.label || q._id)}</b>${near(q) ? ' <span class="qmeta" style="color:#0E7A4D">same client</span>' : ''}<div class="qmeta">${esc([client(q), 'Rep: ' + ((q.project || {}).salesManagerName || '—'), hrs(quotedHrs(q).est) + ' hrs', when(q) ? new Date(when(q)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''].filter(Boolean).join(' · '))}${((q.schedule || {}).dates || []).length ? ' · has its own install dates (this job\'s dates are used)' : ''}</div></div>
+      <div><b>${esc(q.label || q._id)}</b>${near(q) ? ' <span class="qmeta" style="color:var(--tc-good,#0E7A4D)">same client</span>' : ''}<div class="qmeta">${esc([client(q), 'Rep: ' + ((q.project || {}).salesManagerName || '—'), hrs(quotedHrs(q).est) + ' hrs', when(q) ? new Date(when(q)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''].filter(Boolean).join(' · '))}${((q.schedule || {}).dates || []).length ? ' · has its own install dates (this job\'s dates are used)' : ''}</div></div>
       <button class="qbtn gold" data-pick="${esc(q._id)}">Link</button></div>`).join('') : '<div class="qmeta">No matching calculator quotes. Quotes that already have their own job report are not listed.</div>'; };
   document.getElementById('lqQ').addEventListener('input', draw); draw();
   document.getElementById('lqL').addEventListener('click', async e => { const b = e.target.closest('[data-pick]'); if (!b) return; b.disabled = true; await attachQuote(jobId, b.dataset.pick, { open: true }); b.disabled = false; });
@@ -470,7 +470,7 @@ async function joinDialog() {
   document.querySelectorAll('.jbg').forEach(x => x.remove());
   const bg = document.createElement('div'); bg.className = 'jbg';
   bg.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:999;display:flex;align-items:flex-start;justify-content:center;padding:50px 12px;overflow:auto';
-  bg.innerHTML = '<div style="background:#FFFFFF;color:#1F2937;border-radius:14px;max-width:540px;width:100%;padding:16px;display:flex;flex-direction:column;gap:8px">Loading jobs…</div>';
+  bg.innerHTML = '<div style="background:var(--tc-card,#FFFFFF);color:var(--tc-tx,#1F2937);border-radius:14px;max-width:540px;width:100%;padding:16px;display:flex;flex-direction:column;gap:8px">Loading jobs…</div>';
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-jx]')) bg.remove(); });
   document.body.appendChild(bg); const md = bg.firstChild;
   let evs = [];
@@ -485,7 +485,7 @@ async function joinDialog() {
     .sort((a, b) => Math.abs(new Date(a.ds.find(d => d >= t) || a.ds[a.ds.length - 1]) - new Date(t)) - Math.abs(new Date(b.ds.find(d => d >= t) || b.ds[b.ds.length - 1]) - new Date(t)));
   md.innerHTML = `<div style="font-size:17px;font-weight:700">Add me to a job</div>
     <div class="qmeta">Jobs on the D-Tools calendar from the last 30 days and the next 2 weeks that you're not on yet. Pick the one you worked on.</div>
-    <input id="jq" placeholder="Search job, client or crew" style="min-height:40px;border:1px solid #D5DBE4;border-radius:9px;padding:0 10px;font-size:15px">
+    <input id="jq" placeholder="Search job, client or crew" style="min-height:40px;border:1px solid var(--tc-line2,#D5DBE4);border-radius:9px;padding:0 10px;font-size:15px">
     <div id="jl" style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto"></div>
     <div class="qmeta">Not listed? Use "Unscheduled / emergency visit" instead.</div>
     <div style="text-align:right"><button class="qbtn" data-jx>Close</button></div>`;
@@ -647,8 +647,8 @@ function sheet({ title, sub, must = [], check = [], okLabel }) {
     const bg = document.createElement('div'); bg.className = 'sheetbg no-print';
     const row = ([t, sel]) => `<button type="button" class="it" data-sel="${esc(sel)}"><span>${esc(t)}</span><span>Fix ›</span></button>`;
     bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${sub ? `<div class="qmeta" style="font-size:13px">${esc(sub)}</div>` : ''}
-      ${must.length ? `<div class="grp" style="color:#B42318">Must fix before submitting</div>${must.map(row).join('')}` : ''}
-      ${check.length ? `<div class="grp" style="color:#8A5A00">Please check</div>${check.map(row).join('')}` : ''}
+      ${must.length ? `<div class="grp" style="color:var(--tc-bad,#B42318)">Must fix before submitting</div>${must.map(row).join('')}` : ''}
+      ${check.length ? `<div class="grp" style="color:var(--tc-warn,#8A5A00)">Please check</div>${check.map(row).join('')}` : ''}
       <div class="acts">${must.length || !okLabel ? '<button type="button" class="qbtn gold" data-x="0">OK, fix it</button>' : `<button type="button" class="qbtn" data-x="0">Go back</button><button type="button" class="qbtn gold" data-x="1">${esc(okLabel)}</button>`}</div></div>`;
     const done = (v, sel) => { bg.remove(); res(v); if (sel) jumpTo(sel); };
     bg.addEventListener('click', e => {
@@ -729,7 +729,7 @@ function revisionsCard() {
   const th = r => hrs((r.log || []).reduce((x, l) => x + (Number(l.hours) || 0), 0));
   return `<div class="card"><div class="sect" style="margin-top:0">Revisions</div>
     <div style="font-size:13px"><b>Rev ${j.revision || 1} (current)</b> · ${esc(nameOf(j.submittedBy))} · ${esc(j.submittedAt ? new Date(j.submittedAt).toLocaleString('en-US') : '')}${j.changeSummary ? `<div class="qmeta">Changed: ${esc(j.changeSummary)}</div>` : ''}</div>
-    ${revs.map(r => `<div style="font-size:13px;margin-top:8px;color:#374151">Rev ${r.revision || 1} · ${esc(nameOf(r.submittedBy))} · ${esc(r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-US') : '')} · ${esc(r.jobStatus || '—')} · ${th(r)} hrs${r.changeSummary ? `<div class="qmeta">Changed: ${esc(r.changeSummary)}</div>` : ''}</div>`).join('')}</div>`;
+    ${revs.map(r => `<div style="font-size:13px;margin-top:8px;color:var(--tc-tx2,#374151)">Rev ${r.revision || 1} · ${esc(nameOf(r.submittedBy))} · ${esc(r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-US') : '')} · ${esc(r.jobStatus || '—')} · ${th(r)} hrs${r.changeSummary ? `<div class="qmeta">Changed: ${esc(r.changeSummary)}</div>` : ''}</div>`).join('')}</div>`;
 }
 // Other visits on the same D-Tools project (original install + return visits)
 async function projectVisits() {
@@ -764,12 +764,12 @@ async function showJob(id) {
   const st = Q.status || 'draft';
   let html = `<div class="card"><div class="qtop"><div><div class="qname">${esc(label(Q))} ${stBadge(st)} ${jsBadge((Q.job || {}).jobStatus)}</div>
     <div class="qmeta">${esc([(Q.project || {}).dtoolsClientName || '', (Q.project || {}).dtoolsOppNumber ? 'D-Tools #' + Q.project.dtoolsOppNumber : '', 'Rep: ' + ((Q.project || {}).salesManagerName || '—')].filter(Boolean).join(' · '))}</div>
-    ${subLabel(Q) ? `<div class="qmeta">${esc(subLabel(Q))}</div>` : ''}${quoteLine(Q)}${ME.role === 'admin' && (!(Q.items || []).length || Q.laborQuote) ? `<div class="no-print" style="margin-top:4px"><button class="qbtn" id="linkQuote" type="button" style="padding:4px 10px;font-size:13px">${Q.laborQuote ? 'Change linked quote' : 'Link a calculator quote'}</button></div>` : ''}${phoneLine(Q)}<div class="qmeta">Dates: ${esc(dayWins(Q.schedule || {}) || '—')} · Techs: ${esc(((Q.schedule || {}).techs || []).map(nameOf).join(', ') || '—')}</div>${(Q.schedule || {}).address ? `<div class="qmeta">Address: <a href="https://maps.google.com/?q=${encodeURIComponent(Q.schedule.address)}" target="_blank" rel="noopener" style="color:#1F6FD1">${esc(Q.schedule.address)}</a></div>` : ''}${((Q.schedule || {}).notes || []).length ? `<div class="qmeta" style="white-space:pre-wrap;color:#374151">D-Tools notes: ${esc(Q.schedule.notes.join('\n'))}</div>` : ''}${(Q.project || {}).proposalPdf ? `<div class="qmeta"><a href="${esc(Q.project.proposalPdf)}" target="_blank" rel="noopener" style="color:#1F6FD1">Open proposal PDF</a></div>` : ''}${((Q.project || {}).files || []).filter(f => f.url !== (Q.project || {}).proposalPdf).map(f => `<div class="qmeta"><a href="${esc(f.url)}" target="_blank" rel="noopener" style="color:#1F6FD1">${esc(f.name)}</a></div>`).join('')}${Q.parts && Q.parts.total ? `<div class="qmeta" style="color:${Q.parts.ready >= Q.parts.total ? '#0E7A4D' : '#B42318'}">Parts: ${Q.parts.ready >= Q.parts.total ? 'all ' + Q.parts.total + ' staged' : (Q.parts.total - Q.parts.ready) + ' of ' + Q.parts.total + ' not staged' + ((Q.parts.notReady || []).length ? ' (' + esc(Q.parts.notReady.join(', ')) + ')' : '')}</div>` : ''}</div></div>
-    ${Q.job && Q.job.reviewNote && st === 'scheduled' ? `<div class="qmeta" style="color:#A1440B;margin-top:6px">Sent back by ${esc(nameOf(Q.job.reviewedBy))}: ${esc(Q.job.reviewNote)}</div>` : ''}</div>`;
+    ${subLabel(Q) ? `<div class="qmeta">${esc(subLabel(Q))}</div>` : ''}${quoteLine(Q)}${ME.role === 'admin' && (!(Q.items || []).length || Q.laborQuote) ? `<div class="no-print" style="margin-top:4px"><button class="qbtn" id="linkQuote" type="button" style="padding:4px 10px;font-size:13px">${Q.laborQuote ? 'Change linked quote' : 'Link a calculator quote'}</button></div>` : ''}${phoneLine(Q)}<div class="qmeta">Dates: ${esc(dayWins(Q.schedule || {}) || '—')} · Techs: ${esc(((Q.schedule || {}).techs || []).map(nameOf).join(', ') || '—')}</div>${(Q.schedule || {}).address ? `<div class="qmeta">Address: <a href="https://maps.google.com/?q=${encodeURIComponent(Q.schedule.address)}" target="_blank" rel="noopener" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(Q.schedule.address)}</a></div>` : ''}${((Q.schedule || {}).notes || []).length ? `<div class="qmeta" style="white-space:pre-wrap;color:var(--tc-tx2,#374151)">D-Tools notes: ${esc(Q.schedule.notes.join('\n'))}</div>` : ''}${(Q.project || {}).proposalPdf ? `<div class="qmeta"><a href="${esc(Q.project.proposalPdf)}" target="_blank" rel="noopener" style="color:var(--tc-accent-tx,#1F6FD1)">Open proposal PDF</a></div>` : ''}${((Q.project || {}).files || []).filter(f => f.url !== (Q.project || {}).proposalPdf).map(f => `<div class="qmeta"><a href="${esc(f.url)}" target="_blank" rel="noopener" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(f.name)}</a></div>`).join('')}${Q.parts && Q.parts.total ? `<div class="qmeta" style="color:${Q.parts.ready >= Q.parts.total ? '#0E7A4D' : '#B42318'}">Parts: ${Q.parts.ready >= Q.parts.total ? 'all ' + Q.parts.total + ' staged' : (Q.parts.total - Q.parts.ready) + ' of ' + Q.parts.total + ' not staged' + ((Q.parts.notReady || []).length ? ' (' + esc(Q.parts.notReady.join(', ')) + ')' : '')}</div>` : ''}</div></div>
+    ${Q.job && Q.job.reviewNote && st === 'scheduled' ? `<div class="qmeta" style="color:var(--tc-orange,#A1440B);margin-top:6px">Sent back by ${esc(nameOf(Q.job.reviewedBy))}: ${esc(Q.job.reviewNote)}</div>` : ''}</div>`;
   if (ME.role === 'admin') html += scheduleCard(st);
   html += '<div id="visits"></div>';
   if (['scheduled', 'submitted', 'closed'].includes(st) && ME.role !== 'rep') html += fieldCard(assigned || ME.role === 'admin' || ME.access === 'lead');  // v11.71.0 parts + D-Tools notes
-  if (EDIT) html += `<div class="card no-print" style="border-color:#E0B860"><div style="color:#8A5A00;font-weight:700">Editing rev ${Q._live.revision || 1} of this report</div><div class="qmeta" style="font-size:12px">Changes save as you go but stay private until you tap Resubmit to PM.</div></div>` + logForm();
+  if (EDIT) html += `<div class="card no-print" style="border-color:var(--tc-warnline,#E0B860)"><div style="color:var(--tc-warn,#8A5A00);font-weight:700">Editing rev ${Q._live.revision || 1} of this report</div><div class="qmeta" style="font-size:12px">Changes save as you go but stay private until you tap Resubmit to PM.</div></div>` + logForm();
   else if (st === 'scheduled' && (assigned || ME.role === 'admin')) html += logForm();
   else if (st === 'submitted' || st === 'closed') html += report(ME.role === 'admin', canEdit);
   if (['scheduled', 'submitted', 'closed'].includes(st)) { const ex = expensesCard(assigned || ME.role === 'admin'), at = html.lastIndexOf('<div class="actbar');  // v9.6.0
@@ -785,8 +785,8 @@ function expensesCard(canAdd) {
   const tot = ex.reduce((a, e) => a + (Number(e.amount) || 0), 0);
   const usd = n => '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `<div class="card"><div class="sect" style="margin-top:0">Expenses${ex.length ? ' · ' + usd(tot) : ''}</div>
-    ${ex.map(e => `<div class="qmeta" style="display:flex;justify-content:space-between;gap:8px"><span>${esc(e.date || '')} · ${esc(e.merchant || 'Receipt')}${e.who || e.by ? ' · ' + esc(e.who || nameOf(e.by)) : ''}${e.note ? `<br><span style="color:#A1440B">${esc(e.note)}</span>` : ''}</span>
-      <span style="white-space:nowrap">${usd(e.amount)} ${ME.role === 'admin' ? `<button class="qbtn no-print" data-rmx="${esc(e.id || e.pid || '')}" title="Not this job" style="padding:0 6px;min-height:0;height:22px">✕</button> ` : ''}${e.status === 'pending' ? '<span class="st" style="color:#8A5A00">WAITING FOR CHARGE</span>' : `<span class="st st-closed">IN RAMP${e.receipt ? ' · RECEIPT' : ''}</span>`}</span></div>`).join('') || '<div class="qmeta">No expenses on this job yet.</div>'}
+    ${ex.map(e => `<div class="qmeta" style="display:flex;justify-content:space-between;gap:8px"><span>${esc(e.date || '')} · ${esc(e.merchant || 'Receipt')}${e.who || e.by ? ' · ' + esc(e.who || nameOf(e.by)) : ''}${e.note ? `<br><span style="color:var(--tc-orange,#A1440B)">${esc(e.note)}</span>` : ''}</span>
+      <span style="white-space:nowrap">${usd(e.amount)} ${ME.role === 'admin' ? `<button class="qbtn no-print" data-rmx="${esc(e.id || e.pid || '')}" title="Not this job" style="padding:0 6px;min-height:0;height:22px">✕</button> ` : ''}${e.status === 'pending' ? '<span class="st" style="color:var(--tc-warn,#8A5A00)">WAITING FOR CHARGE</span>' : `<span class="st st-closed">IN RAMP${e.receipt ? ' · RECEIPT' : ''}</span>`}</span></div>`).join('') || '<div class="qmeta">No expenses on this job yet.</div>'}
     ${canAdd ? `<div class="no-print" style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
       <div class="qmeta">Add a receipt: it's attached to your Ramp charge with this project in the memo. If the charge hasn't posted yet, it's matched automatically when it does.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center"><label class="qbtn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;max-width:260px;overflow:hidden"><input type="file" id="rcFile" accept="image/*,application/pdf" style="position:absolute;width:1px;height:1px;opacity:0" onchange="document.getElementById('rcName').textContent = this.files[0] ? this.files[0].name : 'Choose photo or PDF'">📎 <span id="rcName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Choose photo or PDF</span></label>
@@ -866,7 +866,7 @@ function moneyCard(j, show) {  // v10.2.0 time quoted vs time on site (no dollar
     <div><div class="qmeta">Actual labor (${hrs(site)} hrs on site × techs)</div><div style="font-size:22px;font-weight:800;color:var(--gold)">${hrs(lab)} hrs</div></div>
     <div><div class="qmeta">Days</div><div style="font-size:22px;font-weight:800">${days}</div></div></div>
     ${est ? `<div style="margin-top:10px;font-size:15px"><b class="${verdict[1]}">${verdict[0]}</b>: ${diff > 0 ? hrs(diff) + ' hrs over' : diff < 0 ? hrs(-diff) + ' hrs under' : 'right on'} (${d > 0 ? '+' : ''}${Math.round(d * 100)}%)${show ? ` · <span class="${pts >= 0 ? 'pl' : 'mi'}">${pts > 0 ? '+' : ''}${pts} pts</span> to ${esc((Q.project || {}).salesManagerName || 'the rep')}` : ''}</div>`
-      : `<div class="qmeta" style="margin-top:6px"><b style="color:#A1440B">No labor quoted</b>: no calculator labor quote and no INSTALL_SERVICE / SRV-PROG / flat-rate labor on the D-Tools proposal, so there is no quoted time to compare.</div>`}</div>`;
+      : `<div class="qmeta" style="margin-top:6px"><b style="color:var(--tc-orange,#A1440B)">No labor quoted</b>: no calculator labor quote and no INSTALL_SERVICE / SRV-PROG / flat-rate labor on the D-Tools proposal, so there is no quoted time to compare.</div>`}</div>`;
 }
 function logForm() {
   const j = Q.job || {}; const lines = j.lines || [];
@@ -886,7 +886,7 @@ function logForm() {
     ${clock ? `<div class="qmeta">Clocked in at <b>${esc(new Date(clock.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}</b> (${esc(new Date(clock.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}).</div>
       <div class="qactions"><button class="qbtn gold" id="clockOut">End day</button><button class="qbtn" id="clockCancel">Cancel timer</button></div>`
     : `<div class="qmeta">Tap Start when you arrive; tap End when you leave. Your hours are added to the time log below.</div><div class="qmeta" style="font-size:12px">📍 Start and End note whether you were at the job site (distance only, nothing else is tracked).</div><div class="qactions"><button class="qbtn gold" id="clockIn">Start day</button></div>`}</div>`;
-  const parent = Q.returnFor ? `<div class="card" style="border-color:#E0B860"><div class="sect" style="margin-top:0;color:#8A5A00">Return visit</div><div class="qmeta">For: ${esc(Q.returnFor.label || '')}</div><div style="white-space:pre-wrap;margin-top:6px">${esc(Q.returnFor.openItems || '')}</div></div>` : '';
+  const parent = Q.returnFor ? `<div class="card" style="border-color:var(--tc-warnline,#E0B860)"><div class="sect" style="margin-top:0;color:var(--tc-warn,#8A5A00)">Return visit</div><div class="qmeta">For: ${esc(Q.returnFor.label || '')}</div><div style="white-space:pre-wrap;margin-top:6px">${esc(Q.returnFor.openItems || '')}</div></div>` : '';
   const extrasCard = `<div class="card"><div class="sect" style="margin-top:0">Unplanned / extra work</div>
     <div class="qmeta">Anything done that was NOT on the quote (possible change order). Anthony and the sales rep are flagged.</div>
     <table id="exT"><tr><th>What was done</th><th style="width:80px">Hours</th><th style="width:130px">Who</th></tr>${extras.map(x => `<tr><td><input class="exd" value="${esc(x.desc || '')}" placeholder="e.g. Moved outlet behind TV"></td><td><input type="number" class="exh" min="0" step="0.25" value="${esc(x.hours ?? '')}"></td><td>${techPick('exw', '', x.by).replace('max-width:48%', 'max-width:100%;width:100%')}</td></tr>`).join('')}</table>
@@ -922,11 +922,11 @@ function report(admin, canEdit) {
   const recapCard = () => `    <div class="card"><div class="sect" style="margin-top:0">Recap ${jsBadge(j.jobStatus)}</div>${[['work', 'Work completed'], ['issues', 'Problems / what took longer'], ['followups', 'Open items / return visit'], ['client', 'Client feedback']].map(([k, t]) => `<div class="qmeta" style="margin-top:6px">${t}</div><div style="white-space:pre-wrap">${esc((j.recap || {})[k] || '—')}</div>`).join('')}
     <div class="qmeta" style="margin-top:10px">Submitted by ${esc(nameOf(j.submittedBy))}${j.submittedAt ? ' · ' + esc(new Date(j.submittedAt).toLocaleString('en-US')) : ''}${j.reviewedAt && (Q.status === 'closed') ? ' · Approved by ' + esc(nameOf(j.reviewedBy)) + ' ' + esc(new Date(j.reviewedAt).toLocaleDateString('en-US')) : ''}</div></div>`;
   const actions = revisionsCard() + `<div class="qactions no-print"><button class="qbtn" id="pdfJob">Export PDF</button><a class="qbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="${ipHref(REF && REF.id)}">${ipDevs(Q).length ? 'IP plan' : '+ IP / VLAN plan'}</a>${canEdit ? '<button class="qbtn gold" id="addDayJob">+ Log another day</button><button class="qbtn" id="editJob">Edit &amp; resubmit</button>' : ''}${canEdit && (Q.project || {}).dtoolsOpportunityId ? `<a class="qbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="?new=1&opp=${encodeURIComponent(Q.project.dtoolsOpportunityId)}&rep=${encodeURIComponent(Q.project.salesManagerName || '')}">+ Another report for this project</a>` : ''}<button class="qbtn" onclick="window.print()">Print / Save PDF</button>
-    ${admin && (j.recap || {}).followups && !j.returnVisitId ? '<button class="qbtn" id="makeReturn" style="border-color:#E0B860;color:#8A5A00">Create return visit</button>' : ''}${admin && j.returnVisitId ? '<a class="qbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="?quote=' + encodeURIComponent(j.returnVisitId) + '">Open return visit</a>' : ''}
+    ${admin && (j.recap || {}).followups && !j.returnVisitId ? '<button class="qbtn" id="makeReturn" style="border-color:var(--tc-warnline,#E0B860);color:var(--tc-warn,#8A5A00)">Create return visit</button>' : ''}${admin && j.returnVisitId ? '<a class="qbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="?quote=' + encodeURIComponent(j.returnVisitId) + '">Open return visit</a>' : ''}
     ${admin && Q.status === 'closed' && j.submittedAt ? dtoolsMarks(j) : ''}
     ${admin && Q.status === 'submitted' ? '<button class="qbtn gold" id="approveJob">Approve &amp; close</button><button class="qbtn qbtn-del" id="sendBack">Send back</button>' : ''}</div><div id="revMsg" class="qmeta no-print"></div>`;
   const ex = (j.extras || []).filter(x => x.desc || x.hours);
-  const extrasCard = ex.length ? `<div class="card" style="border-color:#F3B98F"><div class="sect" style="margin-top:0;color:#A1440B">Unplanned / extra work: possible change order (${hrs(ex.reduce((a, x) => a + (Number(x.hours) || 0), 0))} hrs)</div>
+  const extrasCard = ex.length ? `<div class="card" style="border-color:#F3B98F"><div class="sect" style="margin-top:0;color:var(--tc-orange,#A1440B)">Unplanned / extra work: possible change order (${hrs(ex.reduce((a, x) => a + (Number(x.hours) || 0), 0))} hrs)</div>
     <table><tr><th>What was done</th><th class="right">Hours</th><th>Who</th></tr>${ex.map(x => `<tr><td>${esc(x.desc)}</td><td class="right">${hrs(x.hours)}</td><td>${esc(techLabel(x.by))}</td></tr>`).join('')}</table></div>` : '';
   const parentCard = Q.returnFor ? `<div class="card"><div class="qmeta">Return visit for <b>${esc(Q.returnFor.label || '')}</b>. Open items were:</div><div style="white-space:pre-wrap">${esc(Q.returnFor.openItems || '')}</div></div>` : '';
   return parentCard + moneyCard(j, show) + productsReport(j) + extrasCard + daily() + recapCard() + punchCard(admin || canEdit) + photoReport(Q) + ipPlanCard(Q) + signoffReport(Q) + actions;
@@ -992,7 +992,7 @@ function fieldCard(canEdit) {
         <button class="qbtn" data-pserial="${p.id}" style="padding:2px 8px;min-height:30px">+ S/N</button></div>` : ''}</div>`; };
   const notes = ((Q.dtNotes || {}).list || []).slice(0, 15), out = (Q.notesOut || []).filter(n => !sentN.has(n.id));
   return `<div class="card" id="fieldCard"><div class="sect" style="margin-top:0">Parts${P.length ? ' (' + P.reduce((a, p) => a + (Number(p.qty) || 1), 0) + ')' : ''}</div>
-    ${P.length ? Object.keys(by).sort().map(k => `<div style="margin-top:8px;font-weight:700;font-size:13px;color:#4B5563">${esc(k)}</div>${by[k].map(row).join('')}`).join('')
+    ${P.length ? Object.keys(by).sort().map(k => `<div style="margin-top:8px;font-weight:700;font-size:13px;color:var(--tc-muted,#4B5563)">${esc(k)}</div>${by[k].map(row).join('')}`).join('')
       : `<div class="qmeta">${Q.dtParts ? 'No products on this D-Tools project.' : 'The D-Tools parts list loads here within the hour for jobs in the next two weeks.'}</div>`}
     ${Q.dtParts && Q.dtParts.at ? `<div class="qmeta" style="margin-top:6px">From D-Tools ${esc(when(Q.dtParts.at))}</div>` : ''}
     <div class="sect">D-Tools notes</div>
@@ -1178,7 +1178,7 @@ function showNew() {
     let ex = []; try { ex = (await db.collection('quotes').where('project.dtoolsOpportunityId', '==', e.target.value).get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate); } catch (err) { ex = []; }  // v8.29.0: installers only read their own jobs
     NEW.closed = ex.length && !ex.some(q => ['draft', 'won', 'scheduled', undefined].includes(q.status));
     NEW.open = ex.find(q => ['draft', 'won', 'scheduled', undefined].includes(q.status)) || null;
-    if (NEW.open) box.innerHTML = `<span style="color:#8A5A00">This opportunity already has a labor quote (${esc(label(NEW.open))}).</span> <button class="qbtn gold" onclick="attachToQuote()">Log hours on that quote instead</button>`;
+    if (NEW.open) box.innerHTML = `<span style="color:var(--tc-warn,#8A5A00)">This opportunity already has a labor quote (${esc(label(NEW.open))}).</span> <button class="qbtn gold" onclick="attachToQuote()">Log hours on that quote instead</button>`;
     if (NEW.open) box.innerHTML += '<div class="qmeta" style="margin-top:4px">Or keep going to submit a separate report.</div>';
     else if (NEW.closed) box.innerHTML = '<span class="qmeta">This project already has a job report. You can submit another one (e.g. another day or visit).</span>';
   };

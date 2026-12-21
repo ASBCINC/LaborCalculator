@@ -1,16 +1,16 @@
 /* v11.0.0 ASBC Tools look (D-Tools style): light pages, white cards, blue sidebar. Loaded last on every page.
    Page colors themselves are converted by scripts/build_tools_look.py; this file adds the sidebar, the font,
    and overrides for the calculator's prebuilt Tailwind classes. */
-html, body { background: #F3F5F8 !important; color: #1F2937; }
+html, body { background: var(--tc-bg,#F3F5F8) !important; color: var(--tc-tx,#1F2937); }
 body { font-family: Montserrat, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important; }
 input, select, textarea, button { font-family: inherit; }
-input, select, textarea { background-color: #FFFFFF; color: #1F2937; border-color: #D5DBE4; }
-input::placeholder, textarea::placeholder { color: #6B7280; }
-a { color: #1F6FD1; }
-h1 span, .ict span { color: #1F6FD1 !important; }
+input, select, textarea { background-color: var(--tc-card,#FFFFFF); color: var(--tc-tx,#1F2937); border-color: var(--tc-line2,#D5DBE4); }
+input::placeholder, textarea::placeholder { color: var(--tc-muted2,#6B7280); }
+a { color: var(--tc-accent-tx,#1F6FD1); }
+h1 span, .ict span { color: var(--tc-accent-tx,#1F6FD1) !important; }
 
 /* ---- sidebar (desktop) ---- */
-#asbcSide { position: fixed; left: 0; top: 0; bottom: 0; width: 236px; z-index: 60; background: #2F7FD1; color: #FFFFFF;
+#asbcSide { position: fixed; left: 0; top: 0; bottom: 0; width: 236px; z-index: 60; background: var(--tc-side,#2F7FD1); color: #FFFFFF;
   display: flex; flex-direction: column; gap: 4px; padding: 16px 0; overflow-y: auto; box-sizing: border-box; }
 #asbcSide a { color: #FFFFFF; text-decoration: none; }
 #asbcSide .brand { display: flex; align-items: center; gap: 10px; padding: 0 18px 6px; font-weight: 700; font-size: 15px; line-height: 1.15; }
@@ -21,7 +21,7 @@ h1 span, .ict span { color: #1F6FD1 !important; }
 #asbcSide .it.on { background: #1E5FA8; }
 #asbcSide .me { margin-top: auto; padding: 14px 18px 0; border-top: 1px solid #5A9BE0; font-size: 13px; }
 #asbcSide .me .nm { font-weight: 700; } #asbcSide .me .rl { opacity: .95; margin-top: 2px; }
-#asbcSide .me button { margin-top: 10px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #FFFFFF; background: transparent; color: #FFFFFF; font-weight: 600; cursor: pointer; }
+#asbcSide .me button { margin-top: 10px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--tc-card,#FFFFFF); background: transparent; color: #FFFFFF; font-weight: 600; cursor: pointer; }
 #asbcBar, #asbcScrim { display: none; }
 html.has-side body { padding-left: 236px !important; }
 
@@ -32,7 +32,7 @@ html.has-side body { padding-left: 236px !important; }
 /* ---- phones and small tablets: top bar + slide-in sidebar ---- */
 @media (max-width: 899px) {
   html.has-side body { padding-left: 0 !important; padding-top: 56px !important; }
-  #asbcBar { display: flex; position: fixed; top: 0; left: 0; right: 0; height: 56px; z-index: 55; background: #2F7FD1; color: #FFFFFF;
+  #asbcBar { display: flex; position: fixed; top: 0; left: 0; right: 0; height: 56px; z-index: 55; background: var(--tc-side,#2F7FD1); color: #FFFFFF;
     align-items: center; gap: 6px; padding: 0 8px; box-sizing: border-box; }
   #asbcBar button { width: 44px; height: 44px; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
   #asbcBar .t { flex: 1; min-width: 0; font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -44,3 +44,44 @@ html.has-side body { padding-left: 236px !important; }
 @media print { #asbcSide, #asbcBar, #asbcScrim { display: none !important; } html.has-side body { padding: 0 !important; } }
 
 /* v11.9.0: the calculator's colors now live in calculator.css under honest names (bg-card, text-ink, ...). */
+
+/* ======================================================================================================================
+   v11.75.0 Black & gold theme (html[data-theme="dark"], set by diag.js before the page draws; switch in the sidebar).
+   The light palette's fixed colors were turned into var(--tc-*, <same light color>) by scripts/build_theme_vars.py, so
+   the light look is unchanged; this block only gives those variables (and the pages' own --gold/--bg/... ) dark values.
+   ====================================================================================================================== */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --tc-bg: #0A0A0B; --tc-card: #141519; --tc-soft: #101114; --tc-sel: #1E1A10; --tc-line: #2A2C31; --tc-line2: #3A3C42;
+  --tc-tx: #F4F4F5; --tc-tx2: #D4D4D8; --tc-muted: #A1A1AA; --tc-muted2: #8B8F98;
+  --tc-accent: #C7A66A; --tc-accent2: #A8853F; --tc-accent-tx: #D9BB80; --tc-on-accent: #0A0A0B; --tc-accentline: #5C4A28; --tc-side: #000000;
+  --tc-bad: #F87171; --tc-badbg: #2A1414; --tc-badline: #7F1D1D; --tc-good: #4ADE80; --tc-goodbg: #0F2A1C; --tc-goodline: #14532D;
+  --tc-warn: #FBBF24; --tc-warnbg: #2A2110; --tc-warnline: #78591E; --tc-orange: #FB923C; --tc-purple: #C4B5FD; --tc-teal: #5EEAD4;
+  --tc-offbg: #1B1524; --tc-offbg2: #231A30;
+  /* the pages' own variables */
+  --gold: #C7A66A; --blue: #C7A66A; --bg: #0A0A0B; --card: #141519; --line: #2A2C31; --muted: #A1A1AA; --none: #8B8F98;
+  --good: #4ADE80; --warn: #FBBF24; --bad: #F87171;
+}
+html[data-theme="dark"], html[data-theme="dark"] body { background: #0A0A0B !important; color: #F4F4F5; }
+html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea { background-color: #101114; color: #F4F4F5; border-color: #3A3C42; }
+html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::placeholder { color: #8B8F98; }
+html[data-theme="dark"] a { color: #D9BB80; }
+html[data-theme="dark"] #asbcSide { border-right: 1px solid #23252A; }
+html[data-theme="dark"] #asbcSide .it { color: #D4D4D8; }
+html[data-theme="dark"] #asbcSide .it:hover { background: #17140E; color: #F4F4F5; }
+html[data-theme="dark"] #asbcSide .it.on { background: #17140E; color: #C7A66A; box-shadow: inset 3px 0 0 #C7A66A; }
+html[data-theme="dark"] #asbcSide .brand span, html[data-theme="dark"] #asbcSide .ver { color: #A1A1AA; }
+html[data-theme="dark"] #asbcSide .me { border-top-color: #2A2C31; }
+html[data-theme="dark"] #asbcSide .me button { border-color: #3A3C42; }
+html[data-theme="dark"] #asbcBar { border-bottom: 1px solid #23252A; }
+/* gold buttons: black text (white on gold is hard to read) */
+html[data-theme="dark"] .tbtn, html[data-theme="dark"] .qbtn.gold, html[data-theme="dark"] .btn.gold, html[data-theme="dark"] button.primary { background: #C7A66A !important; color: #0A0A0B !important; border-color: #C7A66A !important; }
+html[data-theme="dark"] .qbtn, html[data-theme="dark"] .btn { background-color: #17181C; color: #F4F4F5; border-color: #3A3C42; }
+html[data-theme="dark"] .qbtn:hover, html[data-theme="dark"] .btn:hover { border-color: #C7A66A; }
+html[data-theme="dark"] table th { color: #A1A1AA; } html[data-theme="dark"] table td, html[data-theme="dark"] table th { border-color: #2A2C31; }
+html[data-theme="dark"] img[src$="asbc-logo.png"] { filter: none; }
+html[data-theme="dark"] ::-webkit-scrollbar { width: 10px; height: 10px; } html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #2A2C31; border-radius: 8px; }
+/* theme switch in the sidebar */
+#asbcSide .thm { margin: 10px 18px 0; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.45); background: transparent; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+html[data-theme="dark"] #asbcSide .thm { border-color: #3A3C42; color: #D9BB80; }
+@media print { html[data-theme="dark"], html[data-theme="dark"] body { background: #FFFFFF !important; color: #111111 !important; } }

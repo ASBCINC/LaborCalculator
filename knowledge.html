@@ -18,20 +18,20 @@
 <style>
 :root { --gold:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:#1F2937; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+body { margin:0; background:var(--bg); color:var(--tc-tx,#1F2937); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
 .wrap { max-width:1100px; margin:0 auto; padding:14px 14px 60px; }
 header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
 h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
 .intro { color:var(--muted); font-size:13px; margin:0 0 14px; }
-input, select { background:#FFFFFF; border:1px solid #D5DBE4; color:#1F2937; border-radius:9px; min-height:42px; padding:0 12px; font-size:15px; width:100%; font-family:inherit; }
-.btn { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:0 14px; border-radius:9px; border:1px solid #D5DBE4; color:#1F2937; background:#FFFFFF; text-decoration:none; font-size:14px; font-weight:600; cursor:pointer; }
-.btn.blue { border-color:#1F6FD1; color:#1F6FD1; } .btn.green { background:#14945C; border-color:#14945C; color:#FFFFFF; }
+input, select { background:var(--tc-card,#FFFFFF); border:1px solid var(--tc-line2,#D5DBE4); color:var(--tc-tx,#1F2937); border-radius:9px; min-height:42px; padding:0 12px; font-size:15px; width:100%; font-family:inherit; }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:0 14px; border-radius:9px; border:1px solid var(--tc-line2,#D5DBE4); color:var(--tc-tx,#1F2937); background:var(--tc-card,#FFFFFF); text-decoration:none; font-size:14px; font-weight:600; cursor:pointer; }
+.btn.blue { border-color:var(--tc-accent,#1F6FD1); color:var(--tc-accent-tx,#1F6FD1); } .btn.green { background:#14945C; border-color:#14945C; color:#FFFFFF; }
 .crumbs { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:4px 0 14px; font-size:14px; }
-.crumbs a { color:#1F6FD1; text-decoration:none; font-weight:600; cursor:pointer; } .crumbs span.sep { color:#9AA4B2; } .crumbs b { color:#1F2937; }
+.crumbs a { color:var(--tc-accent-tx,#1F6FD1); text-decoration:none; font-weight:600; cursor:pointer; } .crumbs span.sep { color:#9AA4B2; } .crumbs b { color:var(--tc-tx,#1F2937); }
 .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:12px; }
 .br { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; cursor:pointer; display:flex; gap:12px; align-items:center; text-align:left; font:inherit; color:inherit; min-height:84px; }
-.br:hover, .br:focus-visible { border-color:#1F6FD1; outline:none; box-shadow:0 0 0 3px #E8F1FC; }
-.br .ic { width:40px; height:40px; border-radius:10px; background:#E8F1FC; color:#1F6FD1; display:flex; align-items:center; justify-content:center; flex:none; }
+.br:hover, .br:focus-visible { border-color:var(--tc-accent,#1F6FD1); outline:none; box-shadow:0 0 0 3px #E8F1FC; }
+.br .ic { width:40px; height:40px; border-radius:10px; background:var(--tc-sel,#E8F1FC); color:var(--tc-accent-tx,#1F6FD1); display:flex; align-items:center; justify-content:center; flex:none; }
 .br .ic svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .br .nm { font-weight:700; font-size:16px; } .br .ct { font-size:12px; color:var(--muted); margin-top:2px; }
 .br.empty { opacity:.6; }
@@ -39,11 +39,11 @@ input, select { background:#FFFFFF; border:1px solid #D5DBE4; color:#1F2937; bor
 .list { display:flex; flex-direction:column; gap:8px; }
 .doc { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 .doc .ti { flex:1 1 260px; } .doc .ti b { font-size:15px; } .doc .meta { font-size:12px; color:var(--muted); margin-top:2px; }
-.kind { display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:#E8F1FC; color:#16529C; margin-right:6px; }
-.adm { background:none; border:0; color:#4B5563; font-size:12px; text-decoration:underline; cursor:pointer; padding:6px; min-height:32px; }
-.none { background:var(--card); border:1px dashed #C5CDD8; border-radius:12px; padding:18px; color:var(--muted); font-size:14px; }
+.kind { display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--tc-sel,#E8F1FC); color:var(--tc-accent-tx,#16529C); margin-right:6px; }
+.adm { background:none; border:0; color:var(--tc-muted,#4B5563); font-size:12px; text-decoration:underline; cursor:pointer; padding:6px; min-height:32px; }
+.none { background:var(--card); border:1px dashed var(--tc-line2,#C5CDD8); border-radius:12px; padding:18px; color:var(--muted); font-size:14px; }
 .form { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin-bottom:14px; }
-.form label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:#374151; } .form .full { grid-column:1 / -1; }
+.form label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:var(--tc-tx2,#374151); } .form .full { grid-column:1 / -1; }
 @media (max-width:700px) { .form { grid-template-columns:1fr; } .br { padding:12px; gap:10px; } }
 @media (max-width:520px) { .grid { grid-template-columns:1fr; } .br { min-height:68px; } }
 </style>
@@ -106,7 +106,7 @@ function form() {
     <label class="full">Title<input id="fTitle" value="${esc(d.title || '')}" placeholder="e.g. Wall bracket installation poster"></label>
     <label>Type<input id="fKind" list="dlKind" value="${esc(d.kind || '')}"></label>${dl('dlKind', ['Install guide', 'Poster', 'Setup', 'Technical', 'Wiring', 'Compatibility', 'Spec sheet', 'SOP', 'Training', 'Template'].concat(ITEMS.map(x => x.kind)))}
     <label style="grid-column:span 2">Link (OneDrive / SharePoint, vendor https link, or ./page in this app)<input id="fUrl" value="${esc(d.url || '')}" placeholder="https://…"></label>
-    <div class="full" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn green" id="saveBtn">Save</button><button type="button" class="btn" id="cancelBtn">Cancel</button><span id="fMsg" style="color:#B42318;font-size:13px"></span></div></div>`;
+    <div class="full" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn green" id="saveBtn">Save</button><button type="button" class="btn" id="cancelBtn">Cancel</button><span id="fMsg" style="color:var(--tc-bad,#B42318);font-size:13px"></span></div></div>`;
 }
 function render() {
   const app = document.getElementById('app'); let html = '';
@@ -175,7 +175,7 @@ async function pwPanel() {
   if (!ADMIN) return; let pw; try { pw = await pwRead(); } catch (e) { return; }
   const done = (pw.done || []).slice(-8).reverse(), q = (pw.queue || []).length; if (!done.length && !q) return;
   const el = document.getElementById('pwPanel'); if (!el) return;
-  el.innerHTML = `<div class="sect" style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#4B5563;font-weight:700;margin:0 0 8px">New products from proposals${q ? ' · ' + q + ' waiting' : ''}</div>` +
+  el.innerHTML = `<div class="sect" style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--tc-muted,#4B5563);font-weight:700;margin:0 0 8px">New products from proposals${q ? ' · ' + q + ' waiting' : ''}</div>` +
     done.map(x => `<div class="doc" style="margin-bottom:6px"><div class="ti"><b>${esc(x.name || x.model)}</b><div class="meta">${esc([x.brand, x.model].filter(Boolean).join(' '))}${x.opp ? ' · ' + esc(x.opp) : ''} · ${esc(new Date(x.at).toLocaleDateString('en-US'))}</div>
       <div class="meta">${x.manuals ? x.manuals + ' manual' + (x.manuals > 1 ? 's' : '') + ' added' : 'no manuals added'} · ${x.tile ? 'new labor tile: <b>' + esc(x.tile) + '</b>' + (x.hours ? ' (' + esc(x.hours) + ')' : '') : x.coveredBy ? 'covered by tile: ' + esc(x.coveredBy) : 'no labor tile'}${x.note ? ' · ' + esc(x.note) : ''}</div></div></div>`).join('');
 }

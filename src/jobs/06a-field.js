@@ -20,7 +20,7 @@ function fieldCard(canEdit) {
         <button class="qbtn" data-pserial="${p.id}" style="padding:2px 8px;min-height:30px">+ S/N</button></div>` : ''}</div>`; };
   const notes = ((Q.dtNotes || {}).list || []).slice(0, 15), out = (Q.notesOut || []).filter(n => !sentN.has(n.id));
   return `<div class="card" id="fieldCard"><div class="sect" style="margin-top:0">Parts${P.length ? ' (' + P.reduce((a, p) => a + (Number(p.qty) || 1), 0) + ')' : ''}</div>
-    ${P.length ? Object.keys(by).sort().map(k => `<div style="margin-top:8px;font-weight:700;font-size:13px;color:#4B5563">${esc(k)}</div>${by[k].map(row).join('')}`).join('')
+    ${P.length ? Object.keys(by).sort().map(k => `<div style="margin-top:8px;font-weight:700;font-size:13px;color:var(--tc-muted,#4B5563)">${esc(k)}</div>${by[k].map(row).join('')}`).join('')
       : `<div class="qmeta">${Q.dtParts ? 'No products on this D-Tools project.' : 'The D-Tools parts list loads here within the hour for jobs in the next two weeks.'}</div>`}
     ${Q.dtParts && Q.dtParts.at ? `<div class="qmeta" style="margin-top:6px">From D-Tools ${esc(when(Q.dtParts.at))}</div>` : ''}
     <div class="sect">D-Tools notes</div>

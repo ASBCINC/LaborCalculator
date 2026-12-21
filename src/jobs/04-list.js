@@ -37,7 +37,7 @@ async function showList() {
       <div class="qmeta">${esc((q.project || {}).dtoolsClientName || '')}${(q.project || {}).dtoolsOppNumber ? ' · #' + esc(q.project.dtoolsOppNumber) : ''} · Rep: ${esc((q.project || {}).salesManagerName || '—')}</div>${subLabel(q) ? `<div class="qmeta">${esc(subLabel(q))}</div>` : ''}</div>
       <div class="qnums"><div class="qnum-b" style="white-space:pre-line">${esc(dayWins(q.schedule || {}, '\n') || 'Not scheduled')}</div>
       <div class="qmeta">${esc(((q.schedule || {}).techs || []).map(e => nameOf(e) + (((q.schedule || {}).selfAdded || []).includes(e) ? ' (added self)' : '')).join(', '))}${teamCls(q) && teamCls(q) !== 'BOTH' ? ` <span class="tm ${teamCls(q)}">${teamCls(q)} Team</span>` : ''}</div>${ME.role === 'admin' ? `<button class="qbtn qbtn-del" style="margin-top:6px" onclick="event.preventDefault();event.stopPropagation();deleteJob('${esc(q._id)}')">Delete</button>` : ''}</div></div></div></a>`).join('') : '<div class="empty" style="padding:10px 0">None</div>')).join('')
-    + (!ARCH && archived.length ? `<p class="qmeta" style="margin-top:14px"><a href="./jobs.html?archive=1" style="color:#1F6FD1">Archive: ${archived.length} report${archived.length === 1 ? '' : 's'} older than 30 days ›</a></p>` : '')
+    + (!ARCH && archived.length ? `<p class="qmeta" style="margin-top:14px"><a href="./jobs.html?archive=1" style="color:var(--tc-accent-tx,#1F6FD1)">Archive: ${archived.length} report${archived.length === 1 ? '' : 's'} older than 30 days ›</a></p>` : '')
     + (ME.role === 'admin' && !ARCH ? '<p class="qmeta" style="margin-top:14px">To schedule any quote (even one not yet Won), open it from the Quote Log and tap Job.</p>' : '');
   if (!ARCH && !DONE && ME.role !== 'rep') { const a = app().querySelector('.qactions'); a ? a.insertAdjacentHTML('afterend', '<div id="reqJobs"></div><div id="evJobs"></div>') : app().insertAdjacentHTML('afterbegin', '<div id="reqJobs"></div><div id="evJobs"></div>'); fillReqJobs(); fillEventJobs(); }
 }
@@ -73,7 +73,7 @@ function techList(jobs, archived) {
     <div id="evJobs"></div>
     ${soon.length ? `<div class="tsec dim">Coming up</div>${soon.map(q => row(q, nextD(q))).join('')}` : ''}
     <a class="tbtn ghost" style="margin-top:16px" href="./jobs.html?done=1">✓ Completed reports (${window.__doneN || 0}) ›</a>
-    ${archived.length ? `<p class="qmeta" style="margin-top:10px"><a href="./jobs.html?archive=1" style="color:#1F6FD1">Older reports (${archived.length}) ›</a></p>` : ''}
+    ${archived.length ? `<p class="qmeta" style="margin-top:10px"><a href="./jobs.html?archive=1" style="color:var(--tc-accent-tx,#1F6FD1)">Older reports (${archived.length}) ›</a></p>` : ''}
     <div class="tsec dim" style="margin-top:26px">Not on the schedule?</div>
     <button class="tbtn ghost" onclick="joinDialog()">➕ Add me to a job I'm working on</button>
     <div class="qmeta" style="margin:6px 0 12px">For a scheduled job you helped on but weren't assigned to in D-Tools, so you can log your hours and close it out.</div>
@@ -91,7 +91,7 @@ function attentionCard(jobs) {
     if ((q.unscheduled || q.counted === 'no-quote') && !sc.fromDtools && !q.fromEvent && !q.unschedAck && ['submitted', 'closed', 'scheduled'].includes(q.status)) items.push(`<div class="row"><div><b>${nm}</b><div class="qmeta">Unscheduled visit by ${esc(nameOf((q.job || {}).submittedBy || (sc.techs || [])[0] || ''))}${ds.length ? ' on ' + esc(fmtDate(ds[0])) : ''}: add it to the D-Tools calendar so the records match.</div></div><div style="display:flex;gap:6px">${open(q)}<button class="qbtn" onclick="ackUnsched('${q._id}')">It’s on D-Tools</button></div></div>`);
     if (q.status === 'scheduled' && ds.length && ds[0] <= soon && !(q.quoteSuggest && q.quoteSuggest.id) && quotedHrs(q).est === 0 && !q.noLaborAck) items.push(`<div class="row"><div><b>${nm}</b><div class="qmeta">No labor quoted (no calculator quote, no INSTALL_SERVICE / SRV-PROG / flat-rate labor in D-Tools) · ${esc(fmtDate(ds.find(d => d >= t) || ds[ds.length - 1]))} · Rep: ${esc((q.project || {}).salesManagerName || '—')}</div></div><div style="display:flex;gap:6px">${open(q)}<button class="qbtn" onclick="ackNoLabor('${q._id}')">OK</button></div></div>`);
   });
-  return items.length ? `<div class="sect" style="color:#8A5A00">Needs attention (${items.length})</div><div class="attn">${items.join('')}</div>` : '';
+  return items.length ? `<div class="sect" style="color:var(--tc-warn,#8A5A00)">Needs attention (${items.length})</div><div class="attn">${items.join('')}</div>` : '';
 }
 async function flagSet(id, data) { await save(db.collection('quotes').doc(id), data); showList(); }
 const noSuggest = id => db.collection('quotes').doc(id).get().then(s => flagSet(id, { quoteSuggest: null, quoteSuggestNo: ((s.data() || {}).quoteSuggest || {}).id || '' }));
@@ -137,7 +137,7 @@ async function linkQuotePicker() {
   const draw = () => { const t = f(document.getElementById('lqQ').value);
     const list = all.filter(q => !t || [q.label, client(q), (q.project || {}).salesManagerName, (q.project || {}).dtoolsProjectName].map(f).some(v => v.includes(t))).slice(0, 40);
     document.getElementById('lqL').innerHTML = list.length ? list.map(q => `<div class="row" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">
-      <div><b>${esc(q.label || q._id)}</b>${near(q) ? ' <span class="qmeta" style="color:#0E7A4D">same client</span>' : ''}<div class="qmeta">${esc([client(q), 'Rep: ' + ((q.project || {}).salesManagerName || '—'), hrs(quotedHrs(q).est) + ' hrs', when(q) ? new Date(when(q)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''].filter(Boolean).join(' · '))}${((q.schedule || {}).dates || []).length ? ' · has its own install dates (this job\'s dates are used)' : ''}</div></div>
+      <div><b>${esc(q.label || q._id)}</b>${near(q) ? ' <span class="qmeta" style="color:var(--tc-good,#0E7A4D)">same client</span>' : ''}<div class="qmeta">${esc([client(q), 'Rep: ' + ((q.project || {}).salesManagerName || '—'), hrs(quotedHrs(q).est) + ' hrs', when(q) ? new Date(when(q)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''].filter(Boolean).join(' · '))}${((q.schedule || {}).dates || []).length ? ' · has its own install dates (this job\'s dates are used)' : ''}</div></div>
       <button class="qbtn gold" data-pick="${esc(q._id)}">Link</button></div>`).join('') : '<div class="qmeta">No matching calculator quotes. Quotes that already have their own job report are not listed.</div>'; };
   document.getElementById('lqQ').addEventListener('input', draw); draw();
   document.getElementById('lqL').addEventListener('click', async e => { const b = e.target.closest('[data-pick]'); if (!b) return; b.disabled = true; await attachQuote(jobId, b.dataset.pick, { open: true }); b.disabled = false; });
@@ -175,7 +175,7 @@ async function joinDialog() {
   document.querySelectorAll('.jbg').forEach(x => x.remove());
   const bg = document.createElement('div'); bg.className = 'jbg';
   bg.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:999;display:flex;align-items:flex-start;justify-content:center;padding:50px 12px;overflow:auto';
-  bg.innerHTML = '<div style="background:#FFFFFF;color:#1F2937;border-radius:14px;max-width:540px;width:100%;padding:16px;display:flex;flex-direction:column;gap:8px">Loading jobs…</div>';
+  bg.innerHTML = '<div style="background:var(--tc-card,#FFFFFF);color:var(--tc-tx,#1F2937);border-radius:14px;max-width:540px;width:100%;padding:16px;display:flex;flex-direction:column;gap:8px">Loading jobs…</div>';
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-jx]')) bg.remove(); });
   document.body.appendChild(bg); const md = bg.firstChild;
   let evs = [];
@@ -190,7 +190,7 @@ async function joinDialog() {
     .sort((a, b) => Math.abs(new Date(a.ds.find(d => d >= t) || a.ds[a.ds.length - 1]) - new Date(t)) - Math.abs(new Date(b.ds.find(d => d >= t) || b.ds[b.ds.length - 1]) - new Date(t)));
   md.innerHTML = `<div style="font-size:17px;font-weight:700">Add me to a job</div>
     <div class="qmeta">Jobs on the D-Tools calendar from the last 30 days and the next 2 weeks that you're not on yet. Pick the one you worked on.</div>
-    <input id="jq" placeholder="Search job, client or crew" style="min-height:40px;border:1px solid #D5DBE4;border-radius:9px;padding:0 10px;font-size:15px">
+    <input id="jq" placeholder="Search job, client or crew" style="min-height:40px;border:1px solid var(--tc-line2,#D5DBE4);border-radius:9px;padding:0 10px;font-size:15px">
     <div id="jl" style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto"></div>
     <div class="qmeta">Not listed? Use "Unscheduled / emergency visit" instead.</div>
     <div style="text-align:right"><button class="qbtn" data-jx>Close</button></div>`;

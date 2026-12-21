@@ -18,21 +18,21 @@
 <style>
 :root { --gold:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:#1F2937; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+body { margin:0; background:var(--bg); color:var(--tc-tx,#1F2937); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
 .wrap { max-width:1100px; margin:0 auto; padding:14px 14px 60px; }
 header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
 h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
 h2 { font-size:15px; margin:0 0 10px; }
 .intro { color:var(--muted); font-size:13px; margin:0 0 14px; }
 .box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
-.btn { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:0 12px; border-radius:9px; border:1px solid #D5DBE4; color:#1F2937; background:#FFFFFF; font-size:13px; font-weight:600; cursor:pointer; }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:0 12px; border-radius:9px; border:1px solid var(--tc-line2,#D5DBE4); color:var(--tc-tx,#1F2937); background:var(--tc-card,#FFFFFF); font-size:13px; font-weight:600; cursor:pointer; }
 .btn.green { background:#14945C; border-color:#14945C; color:#fff; } .btn:disabled { opacity:.5; cursor:default; }
 table { width:100%; border-collapse:collapse; font-size:13px; } th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
 th { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
 .tbl { overflow-x:auto; } .num { white-space:nowrap; } .muted { color:var(--muted); font-size:12px; }
-.up { color:#B42318; font-weight:700; } .down { color:#0E7A4D; font-weight:700; }
-.pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#E8F1FC; color:#16529C; }
-.pill.done { background:#E7F7EE; color:#0E7A4D; } .pill.no { background:#F2F4F7; color:#4B5563; }
+.up { color:var(--tc-bad,#B42318); font-weight:700; } .down { color:var(--tc-good,#0E7A4D); font-weight:700; }
+.pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:var(--tc-sel,#E8F1FC); color:var(--tc-accent-tx,#16529C); }
+.pill.done { background:var(--tc-goodbg,#E7F7EE); color:var(--tc-good,#0E7A4D); } .pill.no { background:#F2F4F7; color:var(--tc-muted,#4B5563); }
 details summary { cursor:pointer; font-weight:600; font-size:14px; }
 </style>
 <script>window.ASBC_TOOLS = true;</script>
@@ -113,7 +113,7 @@ function render() {
     <td class="num">${s.curI} + ${s.curP} h</td><td class="num"><b>${s.installHours} + ${s.programmingHours} h</b></td><td class="num">${s.jobs}${s.ratio ? ' · ' + pct(s.ratio) : ''}</td><td>${esc(s.reason)}</td>
     <td class="num">${s.status ? `<span class="pill ${s.status === 'applied' ? 'done' : 'no'}">${s.status}</span>` : `<button class="btn green" data-apply="${esc(s.id)}">Apply</button> <button class="btn" data-dismiss="${esc(s.id)}">Dismiss</button>`}</td></tr>`).join('')}</table></div>
     <div class="muted" style="margin-top:6px">Hours are install + programming per unit. Apply updates the labor calculator right away.</div>` : '<div class="muted">No changes suggested.</div>'}</div>`;
-  h += `<div class="box"><h2>Overruns reviewed</h2>${O.length ? `<div class="tbl"><table><tr><th>Job</th><th>Quoted</th><th>Actual</th><th></th><th>Cause</th></tr>${O.map(o => `<tr><td><a href="./jobs.html?quote=${encodeURIComponent(o.id)}" style="color:#1F6FD1">${esc(o.label)}</a></td><td class="num">${o.est} h</td><td class="num">${o.act} h</td><td class="num">${pct(o.ratio)}</td><td>${esc(o.cause || '')}${o.tileRelated ? ' <span class="pill">tile</span>' : ''}</td></tr>`).join('')}</table></div>` : '<div class="muted">None this week.</div>'}</div>`;
+  h += `<div class="box"><h2>Overruns reviewed</h2>${O.length ? `<div class="tbl"><table><tr><th>Job</th><th>Quoted</th><th>Actual</th><th></th><th>Cause</th></tr>${O.map(o => `<tr><td><a href="./jobs.html?quote=${encodeURIComponent(o.id)}" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(o.label)}</a></td><td class="num">${o.est} h</td><td class="num">${o.act} h</td><td class="num">${pct(o.ratio)}</td><td>${esc(o.cause || '')}${o.tileRelated ? ' <span class="pill">tile</span>' : ''}</td></tr>`).join('')}</table></div>` : '<div class="muted">None this week.</div>'}</div>`;
   if (LIVE) h += `<div class="box"><details><summary>All tiles with real jobs (last 12 months, ${LIVE.jobs.length} job reports)</summary><div class="tbl" style="margin-top:10px"><table><tr><th>Tile</th><th>Jobs</th><th>Units</th><th>Catalog / unit</th><th>Real / unit</th><th></th></tr>
     ${LIVE.tiles.map(t => `<tr><td>${esc(t.name)}</td><td class="num">${t.jobs}</td><td class="num">${t.qty}</td><td class="num">${t.perUnitNow} h</td><td class="num">${t.perUnitReal} h</td><td class="num">${pct(t.ratio)}</td></tr>`).join('')}</table></div>
     <div class="muted" style="margin-top:6px">Real hours are each job's actual labor (minus logged extra work) shared across its tiles in proportion to their quoted hours. Jobs quoted only in D-Tools count toward overruns but not toward tiles.</div></details></div>`;

@@ -16,11 +16,11 @@
     document.querySelectorAll('.asbc-ol').forEach(x => x.remove());
     const bg = document.createElement('div'); bg.className = 'asbc-ol';
     bg.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:60px 12px;overflow:auto';
-    bg.innerHTML = `<div style="background:#FFFFFF;color:#1F2937;border-radius:14px;max-width:520px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.45">${html}</div>`;
+    bg.innerHTML = `<div style="background:var(--tc-card,#FFFFFF);color:var(--tc-tx,#1F2937);border-radius:14px;max-width:520px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.45">${html}</div>`;
     bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-olx]')) bg.remove(); });
     document.body.appendChild(bg); return bg;
   }
-  const btn = (extra) => `style="min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #D5DBE4;background:#FFFFFF;color:#1F2937;font-weight:600;font-size:14px;cursor:pointer;${extra || ''}"`;
+  const btn = (extra) => `style="min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--tc-line2,#D5DBE4);background:var(--tc-card,#FFFFFF);color:var(--tc-tx,#1F2937);font-weight:600;font-size:14px;cursor:pointer;${extra || ''}"`;
   async function open() {
     const u = firebase.auth().currentUser; if (!u) return;
     const email = String(u.email || '').toLowerCase();
@@ -31,13 +31,13 @@
       const url = BASE + token + '.ics', web = 'webcal://' + url.replace(/^https:\/\//, '');
       const owa = 'https://outlook.office.com/owa?path=%2Fcalendar%2Faction%2Fcompose&rru=addsubscription&url=' + encodeURIComponent(url) + '&name=' + encodeURIComponent('ASBC Tools');
       bg.firstChild.innerHTML = `<h3 style="margin:0;font-size:17px">Add to Outlook</h3>
-        <div style="color:#6B7280">Your own store shifts, approved time off and the installs you're on or sold show up in Outlook as a separate "ASBC Tools" calendar. Changes reach Outlook within a few hours.</div>
-        <a href="${esc(owa)}" target="_blank" rel="noopener" ${btn('background:#1F6FD1;border-color:#1F6FD1;color:#FFFFFF;display:flex;align-items:center;justify-content:center;text-decoration:none')}>Add in Outlook (work account)</a>
+        <div style="color:var(--tc-muted2,#6B7280)">Your own store shifts, approved time off and the installs you're on or sold show up in Outlook as a separate "ASBC Tools" calendar. Changes reach Outlook within a few hours.</div>
+        <a href="${esc(owa)}" target="_blank" rel="noopener" ${btn('background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF);display:flex;align-items:center;justify-content:center;text-decoration:none')}>Add in Outlook (work account)</a>
         <a href="${esc(web)}" ${btn('display:flex;align-items:center;justify-content:center;text-decoration:none')}>Open in my calendar app (phone / desktop)</a>
-        <div style="font-size:12px;font-weight:600;color:#374151;margin-top:4px">Or copy the link: Outlook → Calendar → Add calendar → Subscribe from web</div>
-        <div style="display:flex;gap:8px"><input readonly value="${esc(url)}" style="flex:1;min-width:0;min-height:40px;border:1px solid #D5DBE4;border-radius:9px;padding:0 10px;font-size:13px"><button data-olcopy ${btn()}>Copy</button></div>
-        <div style="font-size:12px;color:#6B7280">Keep this link to yourself: anyone with it can see your schedule. If it gets shared, make a new one (the old link stops working).</div>
-        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><button data-olreset ${btn('color:#B42318')}>Make a new link</button><button data-olx ${btn()}>Close</button></div>`;
+        <div style="font-size:12px;font-weight:600;color:var(--tc-tx2,#374151);margin-top:4px">Or copy the link: Outlook → Calendar → Add calendar → Subscribe from web</div>
+        <div style="display:flex;gap:8px"><input readonly value="${esc(url)}" style="flex:1;min-width:0;min-height:40px;border:1px solid var(--tc-line2,#D5DBE4);border-radius:9px;padding:0 10px;font-size:13px"><button data-olcopy ${btn()}>Copy</button></div>
+        <div style="font-size:12px;color:var(--tc-muted2,#6B7280)">Keep this link to yourself: anyone with it can see your schedule. If it gets shared, make a new one (the old link stops working).</div>
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><button data-olreset ${btn('color:var(--tc-bad,#B42318)')}>Make a new link</button><button data-olx ${btn()}>Close</button></div>`;
       bg.querySelector('[data-olcopy]').onclick = async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copied'; } catch (x) { bg.querySelector('input').select(); } };
       bg.querySelector('[data-olreset]').onclick = async () => {
         if (!confirm('Make a new link? The old one stops working, so you will need to add the new one in Outlook again.')) return;

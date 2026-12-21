@@ -18,29 +18,29 @@
 <style>
 :root { --gold:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:#1F2937; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+body { margin:0; background:var(--bg); color:var(--tc-tx,#1F2937); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
 .wrap { max-width:1100px; margin:0 auto; padding:14px 14px 60px; }
 header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
 h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
 .intro { color:var(--muted); font-size:13px; margin:0 0 14px; }
 .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
 .bar input { flex:1 1 260px; }
-input, select, textarea { background:#FFFFFF; border:1px solid #D5DBE4; color:#1F2937; border-radius:9px; min-height:42px; padding:0 12px; font-size:15px; width:100%; font-family:inherit; }
+input, select, textarea { background:var(--tc-card,#FFFFFF); border:1px solid var(--tc-line2,#D5DBE4); color:var(--tc-tx,#1F2937); border-radius:9px; min-height:42px; padding:0 12px; font-size:15px; width:100%; font-family:inherit; }
 textarea { padding:10px 12px; min-height:70px; }
-.btn { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:0 14px; border-radius:9px; border:1px solid #D5DBE4; color:#1F2937; background:#FFFFFF; text-decoration:none; font-size:14px; font-weight:600; cursor:pointer; }
-.btn.blue { border-color:#1F6FD1; color:#1F6FD1; } .btn.green { background:#14945C; border-color:#14945C; color:#FFFFFF; }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:0 14px; border-radius:9px; border:1px solid var(--tc-line2,#D5DBE4); color:var(--tc-tx,#1F2937); background:var(--tc-card,#FFFFFF); text-decoration:none; font-size:14px; font-weight:600; cursor:pointer; }
+.btn.blue { border-color:var(--tc-accent,#1F6FD1); color:var(--tc-accent-tx,#1F6FD1); } .btn.green { background:#14945C; border-color:#14945C; color:#FFFFFF; }
 .sect { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:700; margin:20px 0 10px; }
 .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:12px; }
 .lk { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:6px; min-height:130px; }
-.lk:hover { border-color:#1F6FD1; }
+.lk:hover { border-color:var(--tc-accent,#1F6FD1); }
 .lk .nm { font-weight:700; font-size:16px; } .lk .ds { color:var(--muted); font-size:13px; flex:1; }
-.lk .cat { align-self:flex-start; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:#E8F1FC; color:#16529C; }
+.lk .cat { align-self:flex-start; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--tc-sel,#E8F1FC); color:var(--tc-accent-tx,#16529C); }
 .lk .row { display:flex; gap:8px; align-items:center; margin-top:4px; }
 .lk .open { flex:1; }
-.adm { background:none; border:0; color:#4B5563; font-size:12px; text-decoration:underline; cursor:pointer; padding:6px; min-height:32px; }
-.empty { background:var(--card); border:1px dashed #C5CDD8; border-radius:12px; padding:18px; color:var(--muted); font-size:14px; }
+.adm { background:none; border:0; color:var(--tc-muted,#4B5563); font-size:12px; text-decoration:underline; cursor:pointer; padding:6px; min-height:32px; }
+.empty { background:var(--card); border:1px dashed var(--tc-line2,#C5CDD8); border-radius:12px; padding:18px; color:var(--muted); font-size:14px; }
 .form { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-bottom:14px; }
-.form label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:#374151; }
+.form label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:var(--tc-tx2,#374151); }
 .form .full { grid-column:1 / -1; }
 @media (max-width:640px) { .form { grid-template-columns:1fr; } }
 </style>
@@ -93,7 +93,7 @@ function form() {
     <label>Name<input id="fName" value="${esc(l.name || '')}" placeholder="e.g. Lutron Design Center"></label>
     <label>Link<input id="fUrl" value="${esc(l.url || '')}" placeholder="https://…"></label>
     <label class="full">Short description<textarea id="fDesc" placeholder="What it's for, who uses it">${esc(l.desc || '')}</textarea></label>
-    <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn green" id="saveBtn">Save link</button><button type="button" class="btn" id="cancelBtn">Cancel</button><span id="fMsg" class="muted" style="align-self:center;color:#B42318;font-size:13px"></span></div></div>`;
+    <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn green" id="saveBtn">Save link</button><button type="button" class="btn" id="cancelBtn">Cancel</button><span id="fMsg" class="muted" style="align-self:center;color:var(--tc-bad,#B42318);font-size:13px"></span></div></div>`;
 }
 function render() {
   const q = Q.toLowerCase(), match = l => !q || [l.name, l.desc, l.cat].some(v => String(v || '').toLowerCase().includes(q));

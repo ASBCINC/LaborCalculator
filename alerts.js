@@ -98,7 +98,7 @@
   function strip(alerts) {
     if (!alerts || !alerts.length) return '';
     const dot = { high: '#DC2626', medium: '#D97706', low: '#6B7280' };
-    return `<div class="asbc-alerts" style="background:#FFF8EB;border:1px solid #E0B860;border-radius:12px;padding:10px 14px;margin:0 0 12px">${alerts.map(a => `<a href="${esc(a.href)}" style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;color:#1F2937;text-decoration:none;font-size:14px;font-weight:600"><span style="flex:0 0 8px;height:8px;border-radius:50%;margin-top:6px;background:${dot[a.level] || dot.low}"></span><span>${esc(a.text)}${a.items && a.items.length ? `<span style="display:block;font-weight:400;font-size:12px;color:#4B5563">${esc(a.items.join(' · '))}</span>` : ''}</span></a>`).join('')}</div>`;
+    return `<div class="asbc-alerts" style="background:var(--tc-warnbg,#FFF8EB);border:1px solid var(--tc-warnline,#E0B860);border-radius:12px;padding:10px 14px;margin:0 0 12px">${alerts.map(a => `<a href="${esc(a.href)}" style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;color:var(--tc-tx,#1F2937);text-decoration:none;font-size:14px;font-weight:600"><span style="flex:0 0 8px;height:8px;border-radius:50%;margin-top:6px;background:${dot[a.level] || dot.low}"></span><span>${esc(a.text)}${a.items && a.items.length ? `<span style="display:block;font-weight:400;font-size:12px;color:var(--tc-muted,#4B5563)">${esc(a.items.join(' · '))}</span>` : ''}</span></a>`).join('')}</div>`;
   }
   window.asbcDashboard = dashboard;
   window.asbcAlertStrip = strip;

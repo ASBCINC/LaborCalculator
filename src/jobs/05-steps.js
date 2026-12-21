@@ -47,8 +47,8 @@ function sheet({ title, sub, must = [], check = [], okLabel }) {
     const bg = document.createElement('div'); bg.className = 'sheetbg no-print';
     const row = ([t, sel]) => `<button type="button" class="it" data-sel="${esc(sel)}"><span>${esc(t)}</span><span>Fix ›</span></button>`;
     bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${sub ? `<div class="qmeta" style="font-size:13px">${esc(sub)}</div>` : ''}
-      ${must.length ? `<div class="grp" style="color:#B42318">Must fix before submitting</div>${must.map(row).join('')}` : ''}
-      ${check.length ? `<div class="grp" style="color:#8A5A00">Please check</div>${check.map(row).join('')}` : ''}
+      ${must.length ? `<div class="grp" style="color:var(--tc-bad,#B42318)">Must fix before submitting</div>${must.map(row).join('')}` : ''}
+      ${check.length ? `<div class="grp" style="color:var(--tc-warn,#8A5A00)">Please check</div>${check.map(row).join('')}` : ''}
       <div class="acts">${must.length || !okLabel ? '<button type="button" class="qbtn gold" data-x="0">OK, fix it</button>' : `<button type="button" class="qbtn" data-x="0">Go back</button><button type="button" class="qbtn gold" data-x="1">${esc(okLabel)}</button>`}</div></div>`;
     const done = (v, sel) => { bg.remove(); res(v); if (sel) jumpTo(sel); };
     bg.addEventListener('click', e => {
@@ -129,7 +129,7 @@ function revisionsCard() {
   const th = r => hrs((r.log || []).reduce((x, l) => x + (Number(l.hours) || 0), 0));
   return `<div class="card"><div class="sect" style="margin-top:0">Revisions</div>
     <div style="font-size:13px"><b>Rev ${j.revision || 1} (current)</b> · ${esc(nameOf(j.submittedBy))} · ${esc(j.submittedAt ? new Date(j.submittedAt).toLocaleString('en-US') : '')}${j.changeSummary ? `<div class="qmeta">Changed: ${esc(j.changeSummary)}</div>` : ''}</div>
-    ${revs.map(r => `<div style="font-size:13px;margin-top:8px;color:#374151">Rev ${r.revision || 1} · ${esc(nameOf(r.submittedBy))} · ${esc(r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-US') : '')} · ${esc(r.jobStatus || '—')} · ${th(r)} hrs${r.changeSummary ? `<div class="qmeta">Changed: ${esc(r.changeSummary)}</div>` : ''}</div>`).join('')}</div>`;
+    ${revs.map(r => `<div style="font-size:13px;margin-top:8px;color:var(--tc-tx2,#374151)">Rev ${r.revision || 1} · ${esc(nameOf(r.submittedBy))} · ${esc(r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-US') : '')} · ${esc(r.jobStatus || '—')} · ${th(r)} hrs${r.changeSummary ? `<div class="qmeta">Changed: ${esc(r.changeSummary)}</div>` : ''}</div>`).join('')}</div>`;
 }
 // Other visits on the same D-Tools project (original install + return visits)
 async function projectVisits() {

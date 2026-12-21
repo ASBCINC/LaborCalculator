@@ -21,7 +21,7 @@
               }
           });
 
-        const APP_VERSION = '11.74.0';
+        const APP_VERSION = '11.75.0';
         const BUILD_DATE = '2026-12-21';
         let HOURLY_RATE = 200;
 
@@ -1514,7 +1514,7 @@
         function forceAppRefresh() {
             const banner = document.createElement('div');
             banner.textContent = 'Updating app...';
-            banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:300;background:#1F6FD1;color:#FFFFFF;font:600 13px/1.4 sans-serif;text-align:center;padding:8px 12px;';
+            banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:300;background:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF);font:600 13px/1.4 sans-serif;text-align:center;padding:8px 12px;';
             document.body.appendChild(banner);
             (async () => {
                 try {

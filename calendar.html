@@ -23,50 +23,50 @@
 <style>
 :root { --gold:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; --sf:#f59e0b; --la:#3b82f6; --none:#6B7280; }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:#1F2937; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+body { margin:0; background:var(--bg); color:var(--tc-tx,#1F2937); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
 .wrap { max-width:1200px; margin:0 auto; padding:14px 14px 40px; }
 header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
 h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
-.btn { display:inline-flex; align-items:center; justify-content:center; height:38px; padding:0 12px; border-radius:9px; border:1px solid var(--line); color:#1F2937; text-decoration:none; font-size:13px; font-weight:600; background:#FFFFFF; cursor:pointer; }
+.btn { display:inline-flex; align-items:center; justify-content:center; height:38px; padding:0 12px; border-radius:9px; border:1px solid var(--line); color:var(--tc-tx,#1F2937); text-decoration:none; font-size:13px; font-weight:600; background:var(--tc-card,#FFFFFF); cursor:pointer; }
 .bar { display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
 .bar .month { font-size:18px; font-weight:800; min-width:170px; text-align:center; }
 .legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-left:auto; }
 .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:5px; }
 .grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
-.dow { background:#F1F4F8; color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; padding:6px; text-align:center; border-bottom:1px solid var(--line); }
-.day { min-height:118px; border-right:1px solid #E3E7EE; border-bottom:1px solid #E3E7EE; padding:4px; background:var(--card); cursor:pointer; overflow:hidden; }
+.dow { background:var(--tc-soft,#F1F4F8); color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; padding:6px; text-align:center; border-bottom:1px solid var(--line); }
+.day { min-height:118px; border-right:1px solid var(--tc-line,#E3E7EE); border-bottom:1px solid var(--tc-line,#E3E7EE); padding:4px; background:var(--card); cursor:pointer; overflow:hidden; }
 .day:nth-child(7n) { border-right:0; }
-.day.out { background:#FFFFFF; } .day.out .num { color:#454a53; }
+.day.out { background:var(--tc-card,#FFFFFF); } .day.out .num { color:#454a53; }
 .day.today .num { background:var(--gold); color:#FFFFFF; }
 .day.sel { outline:2px solid var(--gold); outline-offset:-2px; }
-.num { display:inline-block; font-size:12px; font-weight:700; min-width:22px; height:22px; line-height:22px; text-align:center; border-radius:11px; color:#374151; margin-bottom:2px; }
-.ev { display:block; text-decoration:none; color:#1F2937; border-radius:6px; padding:3px 5px; margin-top:3px; font-size:11px; line-height:1.25; border-left:4px solid var(--none); background:#F1F4F8; overflow:hidden; }
+.num { display:inline-block; font-size:12px; font-weight:700; min-width:22px; height:22px; line-height:22px; text-align:center; border-radius:11px; color:var(--tc-tx2,#374151); margin-bottom:2px; }
+.ev { display:block; text-decoration:none; color:var(--tc-tx,#1F2937); border-radius:6px; padding:3px 5px; margin-top:3px; font-size:11px; line-height:1.25; border-left:4px solid var(--none); background:var(--tc-soft,#F1F4F8); overflow:hidden; }
 .ev b { display:block; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.ev .t { color:#374151; font-size:10px; white-space:nowrap; }
+.ev .t { color:var(--tc-tx2,#374151); font-size:10px; white-space:nowrap; }
 .ev.SF { border-left-color:var(--sf); background:rgba(245,158,11,.16); } .ev.LA { border-left-color:var(--la); background:rgba(59,130,246,.18); }
 .ev.BOTH { border-left-color:var(--sf); background:linear-gradient(90deg, rgba(245,158,11,.22), rgba(59,130,246,.22)); }
 .ev.done { opacity:.55; }
-.conf { background:#FDECEC; border:1px solid #F1A9A0; color:#B42318; border-radius:10px; padding:8px 12px; margin:0 0 10px; font-size:13px; } .conf b { color:#1F2937; }
-.warn { color:#B42318; font-weight:800; margin-right:3px; }
-.wx { margin-left:5px; font-weight:600; color:#4B5563; white-space:nowrap; } .wx.wet { color:#B42318; background:#FDECEC; border-radius:5px; padding:0 4px; }
-.crew { width:100%; border-collapse:collapse; font-size:12px; } .crew th, .crew td { border:1px solid #E3E7EE; padding:6px; vertical-align:top; text-align:left; } .crew th { color:#4B5563; font-size:11px; background:#FFFFFF; } .crew td.c { background:#FDECEC; } .crew .h { color:#1F6FD1; font-weight:700; } .crew .j { display:block; margin-top:2px; } .crewwrap { overflow-x:auto; }
+.conf { background:var(--tc-badbg,#FDECEC); border:1px solid var(--tc-badline,#F1A9A0); color:var(--tc-bad,#B42318); border-radius:10px; padding:8px 12px; margin:0 0 10px; font-size:13px; } .conf b { color:var(--tc-tx,#1F2937); }
+.warn { color:var(--tc-bad,#B42318); font-weight:800; margin-right:3px; }
+.wx { margin-left:5px; font-weight:600; color:var(--tc-muted,#4B5563); white-space:nowrap; } .wx.wet { color:var(--tc-bad,#B42318); background:var(--tc-badbg,#FDECEC); border-radius:5px; padding:0 4px; }
+.crew { width:100%; border-collapse:collapse; font-size:12px; } .crew th, .crew td { border:1px solid var(--tc-line,#E3E7EE); padding:6px; vertical-align:top; text-align:left; } .crew th { color:var(--tc-muted,#4B5563); font-size:11px; background:var(--tc-card,#FFFFFF); } .crew td.c { background:var(--tc-badbg,#FDECEC); } .crew .h { color:var(--tc-accent-tx,#1F6FD1); font-weight:700; } .crew .j { display:block; margin-top:2px; } .crewwrap { overflow-x:auto; }
 .icbg { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:80; display:flex; align-items:center; justify-content:center; padding:16px; }
-.ic { width:min(440px,100%); background:#FFFFFF; border:1px solid #E3E7EE; border-radius:16px; padding:16px; box-shadow:0 16px 40px rgba(0,0,0,.6); }
+.ic { width:min(440px,100%); background:var(--tc-card,#FFFFFF); border:1px solid var(--tc-line,#E3E7EE); border-radius:16px; padding:16px; box-shadow:0 16px 40px rgba(0,0,0,.6); }
 .ich { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px; } .ict { font-size:17px; font-weight:800; margin-bottom:4px; }
-.icr { display:flex; gap:12px; padding:9px 0; border-top:1px solid #E3E7EE; font-size:14px; } .ick { flex:0 0 96px; color:#4B5563; font-size:12px; text-transform:uppercase; letter-spacing:.05em; font-weight:700; padding-top:2px; } .icv { flex:1; min-width:0; line-height:1.4; } .icv a { color:#1F6FD1; }
+.icr { display:flex; gap:12px; padding:9px 0; border-top:1px solid var(--tc-line,#E3E7EE); font-size:14px; } .ick { flex:0 0 96px; color:var(--tc-muted,#4B5563); font-size:12px; text-transform:uppercase; letter-spacing:.05em; font-weight:700; padding-top:2px; } .icv { flex:1; min-width:0; line-height:1.4; } .icv a { color:var(--tc-accent-tx,#1F6FD1); }
 @media (max-width:700px) { .icbg { align-items:flex-end; padding:0; } .ic { border-radius:16px 16px 0 0; padding-bottom:calc(16px + env(safe-area-inset-bottom)); } }
-.hol { display:block; font-size:10px; font-weight:700; color:#0F766E; margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .aev.holr { border-left-color:#2dd4bf; cursor:default; }
-.ev.dt { cursor:default; border-left-style:dashed; } .ev.dt.cev, .aev.dt.cev { border-left-color:#a78bfa !important; border-left-style:dotted; box-shadow:none; } /* v10.9.0 company events (no labor) */ .aev.dt { cursor:default; } .aev .desc { color:#374151; font-size:12px; margin-top:3px; white-space:pre-wrap; } .dtb { font-size:9px; font-weight:800; color:#1F6FD1; letter-spacing:.05em; margin-right:4px; }
+.hol { display:block; font-size:10px; font-weight:700; color:var(--tc-teal,#0F766E); margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .aev.holr { border-left-color:#2dd4bf; cursor:default; }
+.ev.dt { cursor:default; border-left-style:dashed; } .ev.dt.cev, .aev.dt.cev { border-left-color:#a78bfa !important; border-left-style:dotted; box-shadow:none; } /* v10.9.0 company events (no labor) */ .aev.dt { cursor:default; } .aev .desc { color:var(--tc-tx2,#374151); font-size:12px; margin-top:3px; white-space:pre-wrap; } .dtb { font-size:9px; font-weight:800; color:var(--tc-accent-tx,#1F6FD1); letter-spacing:.05em; margin-right:4px; }
 .more { font-size:10px; color:var(--muted); margin-top:3px; }
 .agenda { margin-top:12px; }
 .agenda h3 { font-size:14px; margin:0 0 6px; color:var(--gold); }
-.aev { display:flex; gap:10px; align-items:center; text-decoration:none; color:#1F2937; background:var(--card); border:1px solid var(--line); border-left:6px solid var(--none); border-radius:10px; padding:10px 12px; margin-bottom:6px; }
+.aev { display:flex; gap:10px; align-items:center; text-decoration:none; color:var(--tc-tx,#1F2937); background:var(--card); border:1px solid var(--line); border-left:6px solid var(--none); border-radius:10px; padding:10px 12px; margin-bottom:6px; }
 .aev.SF { border-left-color:var(--sf); } .aev.LA { border-left-color:var(--la); } .aev.BOTH { border-left-color:var(--sf); box-shadow:inset 6px 0 0 -3px var(--la); }
 .aev .nm { font-weight:700; font-size:15px; } .aev .meta { color:var(--muted); font-size:12px; margin-top:2px; }
 .tag { font-size:10px; font-weight:800; letter-spacing:.05em; padding:2px 7px; border-radius:999px; border:1px solid; white-space:nowrap; }
 .tag.SF { color:var(--sf); border-color:rgba(245,158,11,.5); } .tag.LA { color:var(--la); border-color:rgba(59,130,246,.5); } .tag.none { color:var(--muted); border-color:var(--line); }
 .empty { text-align:center; color:var(--muted); padding:30px 0; }
-select { background:#FFFFFF; border:1px solid var(--line); color:#1F2937; border-radius:9px; height:38px; padding:0 10px; font-size:14px; }
+select { background:var(--tc-card,#FFFFFF); border:1px solid var(--line); color:var(--tc-tx,#1F2937); border-radius:9px; height:38px; padding:0 10px; font-size:14px; }
 @media (max-width:700px) {
   .wrap { padding:10px 8px 40px; } .bar .month { min-width:0; flex:1; font-size:16px; }
   .legend { margin-left:0; width:100%; }
@@ -77,22 +77,22 @@ select { background:#FFFFFF; border:1px solid var(--line); color:#1F2937; border
 }
 /* v11.42.0 team scheduling hold requests */
 .day.hold { background:#FEF3C7; } .day.hold.out { background:#FEF9E7; }
-.pendt { display:block; font-size:10px; font-weight:800; color:#1F6FD1; margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }  /* v11.68.0 jobs waiting to go into D-Tools */
-.aev.pend { border-left-color:#1F6FD1; background:#EFF6FF; cursor:default; } .aev.pend .dtb { color:#1F6FD1; } .aev.pend.bad { border-left-color:#B42318; background:#FEF3F2; }
-.offt { display:block; font-size:10px; font-weight:800; margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#6B21A8; }  /* v11.73.0 off days */
-.offt.block { color:#B42318; } .offt.work { color:#0E7A4D; } .aev.offr.work { border-left-color:#0E7A4D; }
+.pendt { display:block; font-size:10px; font-weight:800; color:var(--tc-accent-tx,#1F6FD1); margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }  /* v11.68.0 jobs waiting to go into D-Tools */
+.aev.pend { border-left-color:var(--tc-accent,#1F6FD1); background:#EFF6FF; cursor:default; } .aev.pend .dtb { color:var(--tc-accent-tx,#1F6FD1); } .aev.pend.bad { border-left-color:#B42318; background:var(--tc-badbg,#FEF3F2); }
+.offt { display:block; font-size:10px; font-weight:800; margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--tc-purple,#6B21A8); }  /* v11.73.0 off days */
+.offt.block { color:var(--tc-bad,#B42318); } .offt.work { color:var(--tc-good,#0E7A4D); } .aev.offr.work { border-left-color:#0E7A4D; }
 #markBar .mchip.wrk.on { background:#0E7A4D; border-color:#0E7A4D; }
-#markBar { position:sticky; top:0; z-index:20; background:#FAF5FF; border:2px solid #7E22CE; border-radius:12px; padding:10px 12px; margin:8px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; }
-#markBar .mchip { border:1px solid #D8B4FE; background:#fff; border-radius:999px; padding:5px 11px; font-weight:600; cursor:pointer; }
+#markBar { position:sticky; top:0; z-index:20; background:var(--tc-offbg,#FAF5FF); border:2px solid #7E22CE; border-radius:12px; padding:10px 12px; margin:8px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; }
+#markBar .mchip { border:1px solid #D8B4FE; background:var(--tc-card,#fff); border-radius:999px; padding:5px 11px; font-weight:600; cursor:pointer; }
 #markBar .mchip.on { background:#7E22CE; border-color:#7E22CE; color:#fff; }
 #markBar .mchip.blk.on { background:#B42318; border-color:#B42318; }
 body.marking #cal .day { cursor:copy; } body.marking #cal { outline:2px dashed #7E22CE; outline-offset:4px; border-radius:10px; }
 .day.offall { background:repeating-linear-gradient(135deg,#FAF5FF,#FAF5FF 6px,#F3E8FF 6px,#F3E8FF 12px); }
 .aev.offr { border-left:4px solid #7E22CE; } .aev.offr.block { border-left-color:#B42318; }
-.holdt { display:block; font-size:10px; font-weight:800; color:#92400E; margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.aev.hold { border-left-color:#F59E0B; background:#FFFBEB; cursor:default; } .aev.hold .dtb { color:#92400E; }
-.rqf label { display:block; font-size:12px; font-weight:700; color:#4B5563; margin:10px 0 4px; }
-.rqf select, .rqf input, .rqf textarea { width:100%; border:1px solid var(--line); border-radius:9px; padding:8px 10px; font:inherit; font-size:14px; background:#FFFFFF; color:#1F2937; }
+.holdt { display:block; font-size:10px; font-weight:800; color:var(--tc-warn,#92400E); margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.aev.hold { border-left-color:#F59E0B; background:#FFFBEB; cursor:default; } .aev.hold .dtb { color:var(--tc-warn,#92400E); }
+.rqf label { display:block; font-size:12px; font-weight:700; color:var(--tc-muted,#4B5563); margin:10px 0 4px; }
+.rqf select, .rqf input, .rqf textarea { width:100%; border:1px solid var(--line); border-radius:9px; padding:8px 10px; font:inherit; font-size:14px; background:var(--tc-card,#FFFFFF); color:var(--tc-tx,#1F2937); }
 .rqf select, .rqf input { height:38px; } .rqrow { display:flex; gap:8px; flex-wrap:wrap; } .rqrow > div { flex:1 1 110px; }
 @media (max-width:700px) { .holdt { font-size:8px; } }
 </style>
@@ -114,12 +114,12 @@ body.marking #cal .day { cursor:copy; } body.marking #cal { outline:2px dashed #
     <button class="btn" id="today">Today</button>
     <button class="btn" id="crewBtn" title="Who is booked or free each day">Crew / who's free</button>
     <button class="btn" id="olBtn" title="See your installs and store shifts in Outlook" onclick="window.ASBCOutlook && ASBCOutlook.open()">Add to Outlook</button>
-    <button class="btn" id="reqBtn" style="border-color:#F59E0B;color:#92400E" title="Ask for an installer team on a date">Request Team Scheduling</button>
-    <button class="btn" id="daysBtn" style="display:none;border-color:#7E22CE;color:#6B21A8" title="Mark installers off, or block days so they can't be scheduled">Off / blocked days</button>
-    <button class="btn" id="dtBtn" style="display:none;border-color:#1F6FD1;color:#1F6FD1" title="Create a task in a D-Tools project and put it on the D-Tools calendar">Send job to D-Tools</button>
+    <button class="btn" id="reqBtn" style="border-color:#F59E0B;color:var(--tc-warn,#92400E)" title="Ask for an installer team on a date">Request Team Scheduling</button>
+    <button class="btn" id="daysBtn" style="display:none;border-color:#7E22CE;color:var(--tc-purple,#6B21A8)" title="Mark installers off, or block days so they can't be scheduled">Off / blocked days</button>
+    <button class="btn" id="dtBtn" style="display:none;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" title="Create a task in a D-Tools project and put it on the D-Tools calendar">Send job to D-Tools</button>
     <button class="btn" id="syncBtn" style="display:none" title="Pull the D-Tools calendar into the app right now">Sync from D-Tools</button>
     <select id="teamF" aria-label="Filter by team"><option value="">All teams</option><option value="SF">SF Team</option><option value="LA">LA Team</option></select>
-    <div class="legend"><span><i style="background:var(--sf)"></i>SF Team (Joseph, Eugene)</span><span><i style="background:var(--la)"></i>LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#FDE68A"></i>Hold request</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><b style="color:#0F766E;font-size:10px">Holiday</b></span><span><b style="color:#1F6FD1;font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
+    <div class="legend"><span><i style="background:var(--sf)"></i>SF Team (Joseph, Eugene)</span><span><i style="background:var(--la)"></i>LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#FDE68A"></i>Hold request</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><b style="color:var(--tc-teal,#0F766E);font-size:10px">Holiday</b></span><span><b style="color:var(--tc-accent-tx,#1F6FD1);font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
   </div>
   <div id="markBar" style="display:none"></div>
   <div id="conf"></div>
@@ -188,7 +188,7 @@ function dayConf() {  // things already on the calendar for someone who is off o
 }
 function dayHtml(x, day) {
   return `<div class="aev offr ${x.type}"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${x.type === 'off' ? 'OFF' : x.type === 'work' ? 'WORKING · OVERRIDES WEEKEND / HOLIDAY' : 'BLOCKED · NOT AVAILABLE TO SCHEDULE'}</span>${esc(dayWho(x))}</div>
-    <div class="meta">${day}${(x.dates || []).length > 1 ? esc(dayLbl(x.dates[0]) + ' – ' + dayLbl(x.dates[x.dates.length - 1]) + ' · ') : ''}added by ${esc(x.byName || nameOf(x.by))}${x.type === 'work' ? '' : ' · ' + (x.dtErr ? '<span style="color:#B42318">D-Tools: ' + esc(x.dtErr) + '</span>' : (x.people || []).every(n => (x.dt || {})[n]) ? 'in D-Tools time off ✓' : 'copies to D-Tools time off within the hour')}</div>${x.note ? `<div class="desc">${esc(x.note)}</div>` : ''}
+    <div class="meta">${day}${(x.dates || []).length > 1 ? esc(dayLbl(x.dates[0]) + ' – ' + dayLbl(x.dates[x.dates.length - 1]) + ' · ') : ''}added by ${esc(x.byName || nameOf(x.by))}${x.type === 'work' ? '' : ' · ' + (x.dtErr ? '<span style="color:var(--tc-bad,#B42318)">D-Tools: ' + esc(x.dtErr) + '</span>' : (x.people || []).every(n => (x.dt || {})[n]) ? 'in D-Tools time off ✓' : 'copies to D-Tools time off within the hour')}</div>${x.note ? `<div class="desc">${esc(x.note)}</div>` : ''}
     ${canDays() ? `<div style="margin-top:6px"><button class="btn" style="height:28px;font-size:12px" data-tdrm="${esc(x._id)}">Remove</button></div>` : ''}</div></div>`;
 }
 /* v11.73.0 tap-to-mark: pick Off or Blocked and who, then tap days on the calendar. Tapping a day again with the same
@@ -199,11 +199,11 @@ function markBar() {
   if (!MARK) { el.style.display = 'none'; el.innerHTML = ''; document.body.classList.remove('marking'); return; }
   document.body.classList.add('marking'); el.style.display = 'flex';
   const all = MARK.people.length === allTechs().length;
-  el.innerHTML = `<b style="color:#6B21A8">Tap days to mark:</b>
+  el.innerHTML = `<b style="color:var(--tc-purple,#6B21A8)">Tap days to mark:</b>
     <button class="mchip ${MARK.type === 'off' ? 'on' : ''}" data-mt="off">Off day</button><button class="mchip blk ${MARK.type === 'block' ? 'on' : ''}" data-mt="block">⛔ Blocked</button><button class="mchip wrk ${MARK.type === 'work' ? 'on' : ''}" data-mt="work" title="Turn a weekend or holiday back into a work day">✓ Working</button>
-    <span style="color:#6B7280">for</span><button class="mchip ${all ? 'on' : ''}" data-mp="*">Everyone</button>${allTechs().map(n => `<button class="mchip ${MARK.people.includes(n) ? 'on' : ''}" data-mp="${n}">${capN(n)}</button>`).join('')}
-    <span style="flex:1"></span><a href="#" data-mrange style="color:#6B21A8;font-weight:600">Add a range…</a><button class="btn" data-mdone style="height:32px;background:#7E22CE;border-color:#7E22CE;color:#fff">Done</button>
-    <div style="flex-basis:100%;color:#6B7280;font-size:12px">${MARK.people.length ? 'Tap a day to mark ' + (all ? 'everyone' : MARK.people.map(capN).join(', ')) + (MARK.type === 'off' ? ' off' : MARK.type === 'work' ? ' working (on a weekend or holiday)' : ' blocked') + '; tap it again to undo. To take a day off the calendar, tap it again with the same choice, or use Remove in the day list.' : 'Pick who first.'}</div>`;
+    <span style="color:var(--tc-muted2,#6B7280)">for</span><button class="mchip ${all ? 'on' : ''}" data-mp="*">Everyone</button>${allTechs().map(n => `<button class="mchip ${MARK.people.includes(n) ? 'on' : ''}" data-mp="${n}">${capN(n)}</button>`).join('')}
+    <span style="flex:1"></span><a href="#" data-mrange style="color:var(--tc-purple,#6B21A8);font-weight:600">Add a range…</a><button class="btn" data-mdone style="height:32px;background:#7E22CE;border-color:#7E22CE;color:#fff">Done</button>
+    <div style="flex-basis:100%;color:var(--tc-muted2,#6B7280);font-size:12px">${MARK.people.length ? 'Tap a day to mark ' + (all ? 'everyone' : MARK.people.map(capN).join(', ')) + (MARK.type === 'off' ? ' off' : MARK.type === 'work' ? ' working (on a weekend or holiday)' : ' blocked') + '; tap it again to undo. To take a day off the calendar, tap it again with the same choice, or use Remove in the day list.' : 'Pick who first.'}</div>`;
 }
 document.getElementById('markBar').addEventListener('click', e => {
   const b = e.target.closest('[data-mt],[data-mp],[data-mdone],[data-mrange]'); if (!b || !MARK) return; e.preventDefault();
@@ -244,7 +244,7 @@ function daysForm() {
     <div class="rqrow"><div><label for="tdD1">First day</label><input type="date" id="tdD1" required value="${def}"></div><div><label for="tdD2">Last day</label><input type="date" id="tdD2" value="${def}"></div></div>
     <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="tdWk" style="width:auto;height:auto"> Weekdays only (skip Sat/Sun)</label>
     <label for="tdNote">Note (optional)</label><input id="tdNote" maxlength="200" placeholder="e.g. vacation, training, store inventory">
-    <div id="tdErr" style="color:#B42318;font-size:13px;margin-top:6px"></div>
+    <div id="tdErr" style="color:var(--tc-bad,#B42318);font-size:13px;margin-top:6px"></div>
     <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="submit" class="btn" id="tdGo" style="background:#7E22CE;border-color:#7E22CE;color:#FFFFFF">Save</button></div></form>`;
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
   const boxes = () => [...bg.querySelectorAll('#tdWho input[value]')];
@@ -362,7 +362,7 @@ function renderAgenda(byDay, holds) {
   box.innerHTML = `<h3>${esc(title)}${SEL ? ' <button class="btn" style="height:28px;font-size:11px;margin-left:6px" onclick="SEL=null;render()">Show whole month</button>' : ''}</h3>` +
     (days.flatMap(k => (holds[k] || []).map(r => ({ k, r })).concat((byDay[k] || []).map(q => ({ k, q })))).map(({ k, q, r }) => { const day = SEL ? '' : esc(new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ';
       if (r) return r._pend ? pendHtml(r._pend, day) : r._day ? dayHtml(r._day, day) : holdHtml(r, day);
-      if (q._hol) return `<div class="aev holr"><div style="flex:1;min-width:0"><div class="nm" style="color:#0F766E">${esc(q._hol)}</div><div class="meta">${day}Holiday</div></div></div>`;
+      if (q._hol) return `<div class="aev holr"><div style="flex:1;min-width:0"><div class="nm" style="color:var(--tc-teal,#0F766E)">${esc(q._hol)}</div><div class="meta">${day}Holiday</div></div></div>`;
       if (q._ev) { const e = q._ev; return `<div class="aev dt ${q._team} ${e.kind === 'event' ? 'cev' : ''}" data-ev="${esc(e.id)}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${e.kind === 'event' ? 'COMPANY EVENT · NO LABOR' : 'D-TOOLS'}</span>${esc(e.name)}</div>
         <div class="meta">${day}${esc(q._win)}${wxBadge(q, k)} · ${esc(e.people.join(', ') || 'Nobody assigned')}${e.client ? ' · ' + esc(e.client) : ''}${e.address ? ' · ' + esc(e.address) : ''}</div>${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>${teamTag(q._team)}</div>`; }
       const sc = q.schedule || {};
@@ -374,7 +374,7 @@ const PST = { requested: 'WAITING FOR APPROVAL', approved: 'GOING TO D-TOOLS (WI
 const pendTitle = x => `${PST[x.status] || x.status}: ${x.kind === 'followup' ? 'Follow-up' : x.name} · ${x.pname || x.number} · ${x.start ? t12(x.start) + '–' + t12(x.end) : ''}${(x.people || []).length ? ' · ' + x.people.join(', ') : ''}${x.desc ? ' · ' + x.desc : ''}`;
 function pendHtml(x, day) {
   return `<div class="aev pend ${x.status === 'failed' ? 'bad' : ''}"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${esc(PST[x.status] || x.status)}</span>${esc(x.kind === 'followup' ? 'Follow-up' : x.name)} · ${esc(x.pname || x.number)}</div>
-    <div class="meta">${day}${esc(x.start ? t12(x.start) + '–' + t12(x.end) : '')}${(x.people || []).length ? ' · ' + esc(x.people.join(', ')) : ''} · by ${esc(x.byName || nameOf(x.by))}</div>${x.desc ? `<div class="desc">${esc(x.desc)}</div>` : ''}${x.status === 'failed' && x.result ? `<div class="desc" style="color:#B42318">Failed at ${esc(x.result.step)}: ${esc(x.result.err)}</div>` : ''}</div></div>`;
+    <div class="meta">${day}${esc(x.start ? t12(x.start) + '–' + t12(x.end) : '')}${(x.people || []).length ? ' · ' + esc(x.people.join(', ')) : ''} · by ${esc(x.byName || nameOf(x.by))}</div>${x.desc ? `<div class="desc">${esc(x.desc)}</div>` : ''}${x.status === 'failed' && x.result ? `<div class="desc" style="color:var(--tc-bad,#B42318)">Failed at ${esc(x.result.step)}: ${esc(x.result.err)}</div>` : ''}</div></div>`;
 }
 async function loadPend() {
   if (!window.asbcDtTasks || !asbcDtTasks.canSend(ME)) { PEND = []; return; }
@@ -403,7 +403,7 @@ async function notify(body) {
     return r.status; } catch (e) { return 0; }
 }
 function flash(html, ok) {
-  const c = document.getElementById('conf'); c.insertAdjacentHTML('afterbegin', `<div class="conf" style="${ok ? 'background:#FFFBEB;border-color:#FCD34D;color:#92400E' : ''}">${html}</div>`);
+  const c = document.getElementById('conf'); c.insertAdjacentHTML('afterbegin', `<div class="conf" style="${ok ? 'background:#FFFBEB;border-color:#FCD34D;color:var(--tc-warn,#92400E)' : ''}">${html}</div>`);
 }
 function reqForm() {
   document.querySelectorAll('.icbg').forEach(x => x.remove());
@@ -413,16 +413,16 @@ function reqForm() {
   bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Request Team Scheduling"><div class="ich"><div class="ict">Request Team Scheduling</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
     <label for="rqTeam">Team</label><select id="rqTeam" required><option value="">Choose a team</option>${Object.keys(TEAMS).sort().map(t => `<option value="${t}" ${t === mine ? 'selected' : ''}>${TEAMS[t].label} (${TEAMS[t].names.map(n => n[0].toUpperCase() + n.slice(1)).join(', ')})</option>`).join('')}</select>
     <label for="rqType">Type</label><select id="rqType" required><option value="">Choose a type</option>${REQ_TYPES.map(t => `<option>${t}</option>`).join('')}</select>
-    <label>Technicians</label><div id="rqTechs" style="display:flex;gap:6px;flex-wrap:wrap"></div><div style="color:#4B5563;font-size:12px;margin-top:2px">Leave all unchecked for whoever is available on the team.</div>
+    <label>Technicians</label><div id="rqTechs" style="display:flex;gap:6px;flex-wrap:wrap"></div><div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:2px">Leave all unchecked for whoever is available on the team.</div>
     <div class="rqrow"><div><label for="rqDate">First day</label><input type="date" id="rqDate" required min="${today}" value="${def}"></div><div><label for="rqTo">Last day</label><input type="date" id="rqTo" min="${today}" value="${def}"></div></div>
     <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="rqWk" checked style="width:auto;height:auto"> Weekdays only (skip Sat/Sun)</label>
     <div class="rqrow"><div><label for="rqStart">Time</label><input type="time" id="rqStart" required step="900"></div><div><label for="rqEnd">Until (optional)</label><input type="time" id="rqEnd" step="900"></div></div>
     <label for="rqDet">Details</label><textarea id="rqDet" rows="4" maxlength="1000" required placeholder="Client or store, address, what needs doing, products, contact"></textarea>
-    <div style="color:#4B5563;font-size:12px;margin-top:8px">Sends a Teams message to Anthony and the team's scheduler (Ivan for LA, Eugene for SF). Each day shows yellow as a hold until it's scheduled.</div>
-    <div id="rqErr" style="color:#B42318;font-size:13px;margin-top:6px"></div>
-    <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="submit" class="btn" id="rqGo" style="background:#1F6FD1;border-color:#1F6FD1;color:#FFFFFF">Send request</button></div></form>`;
+    <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:8px">Sends a Teams message to Anthony and the team's scheduler (Ivan for LA, Eugene for SF). Each day shows yellow as a hold until it's scheduled.</div>
+    <div id="rqErr" style="color:var(--tc-bad,#B42318);font-size:13px;margin-top:6px"></div>
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="submit" class="btn" id="rqGo" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF)">Send request</button></div></form>`;
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
-  const fillTechs = () => { const t = bg.querySelector('#rqTeam').value; bg.querySelector('#rqTechs').innerHTML = t ? TEAMS[t].names.map(n => `<label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;margin:0;font-weight:600;color:#1F2937"><input type="checkbox" value="${n[0].toUpperCase() + n.slice(1)}" style="width:auto;height:auto"> ${n[0].toUpperCase() + n.slice(1)}</label>`).join('') : '<span style="color:#4B5563;font-size:13px">Choose a team first.</span>'; };
+  const fillTechs = () => { const t = bg.querySelector('#rqTeam').value; bg.querySelector('#rqTechs').innerHTML = t ? TEAMS[t].names.map(n => `<label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;margin:0;font-weight:600;color:var(--tc-tx,#1F2937)"><input type="checkbox" value="${n[0].toUpperCase() + n.slice(1)}" style="width:auto;height:auto"> ${n[0].toUpperCase() + n.slice(1)}</label>`).join('') : '<span style="color:var(--tc-muted,#4B5563);font-size:13px">Choose a team first.</span>'; };
   bg.querySelector('#rqTeam').onchange = fillTechs; fillTechs();
   bg.querySelector('#rqDate').onchange = e => { const to = bg.querySelector('#rqTo'); to.min = e.target.value; if (!to.value || to.value < e.target.value) to.value = e.target.value; };
   bg.querySelector('form').addEventListener('submit', async e => {
@@ -512,8 +512,8 @@ async function clientMailRow(q) {
   try { cur = (await relayPost('/clientEmail', Object.assign({ preview: true }, mailKey(q)))).when; } catch (e) {}
   const changed = last && cur && last.when !== cur;
   const v = row.querySelector('#cmV');
-  v.innerHTML = (last ? `Sent ${esc(new Date(last.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))} by ${esc(String(last.byName || last.by).split(' ')[0])} to ${esc(last.to)}${changed ? '<br><b style="color:#B42318">The schedule changed since then.</b>' : ''}` : 'Not sent yet.') +
-    `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="cmGo" style="height:32px;border-color:#1F6FD1;color:#1F6FD1">${changed ? 'Send updated appointment' : last ? 'Send again' : 'Email client appointment'}</button></div>`;
+  v.innerHTML = (last ? `Sent ${esc(new Date(last.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))} by ${esc(String(last.byName || last.by).split(' ')[0])} to ${esc(last.to)}${changed ? '<br><b style="color:var(--tc-bad,#B42318)">The schedule changed since then.</b>' : ''}` : 'Not sent yet.') +
+    `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="cmGo" style="height:32px;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)">${changed ? 'Send updated appointment' : last ? 'Send again' : 'Email client appointment'}</button></div>`;
   v.querySelector('#cmGo').onclick = () => clientMailDialog(q, changed ? 'update' : 'confirm');
   if (!q._evMail && ['admin', 'management', 'director', 'assistant'].includes(ME.access)) jobSpendRow(q, box);
 }
@@ -524,7 +524,7 @@ async function jobSpendRow(q, box) {
   box.insertBefore(row, box.lastElementChild);
   const sh = (d, n) => ymd(new Date(new Date(d + 'T12:00:00').getTime() + n * 864e5));
   try { const r = await relayPost('/ramp', { action: 'jobSpend', name: label(q), from: sh(ds[0], -60), to: sh(ds[ds.length - 1], 14) });
-    row.querySelector('.icv').innerHTML = r.count ? `<b>$${r.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> in ${r.count} charge${r.count === 1 ? '' : 's'}${r.noReceipt ? ` · <span style="color:#B42318">${r.noReceipt} without receipt</span>` : ''}<div style="font-size:12px;color:#4B5563;margin-top:2px">${r.items.slice(0, 5).map(i => esc(i.date.slice(5) + ' ' + i.merchant + ' $' + i.amount.toFixed(2))).join(' · ')}</div>` : 'No Ramp charges tagged to this project yet.';
+    row.querySelector('.icv').innerHTML = r.count ? `<b>$${r.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> in ${r.count} charge${r.count === 1 ? '' : 's'}${r.noReceipt ? ` · <span style="color:var(--tc-bad,#B42318)">${r.noReceipt} without receipt</span>` : ''}<div style="font-size:12px;color:var(--tc-muted,#4B5563);margin-top:2px">${r.items.slice(0, 5).map(i => esc(i.date.slice(5) + ' ' + i.merchant + ' $' + i.amount.toFixed(2))).join(' · ')}</div>` : 'No Ramp charges tagged to this project yet.';
   } catch (e) { row.querySelector('.icv').textContent = 'Could not load: ' + e.message; }
 }
 async function clientMailDialog(q, kind) {
@@ -533,12 +533,12 @@ async function clientMailDialog(q, kind) {
   const bg = document.createElement('div'); bg.className = 'icbg';
   bg.innerHTML = `<div class="ic rqf" style="width:min(680px,100%);max-height:92vh;overflow:auto" role="dialog" aria-label="Client appointment email"><div class="ich"><div class="ict">Email the client: ${esc(q._label || label(q))}</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
     <label for="cmTo">To (client)</label><input id="cmTo" type="email" value="${esc(pv.to)}" placeholder="client@example.com">
-    <div style="font-size:12px;color:#4B5563;margin-top:4px">CC: ${esc((pv.cc || []).map(nameOf).join(', ') || 'nobody')} · Replies go to ${esc(nameOf(pv.replyTo) || 'the sales rep')}</div>
+    <div style="font-size:12px;color:var(--tc-muted,#4B5563);margin-top:4px">CC: ${esc((pv.cc || []).map(nameOf).join(', ') || 'nobody')} · Replies go to ${esc(nameOf(pv.replyTo) || 'the sales rep')}</div>
     <label for="cmKind">Type</label><select id="cmKind"><option value="confirm" ${kind === 'confirm' ? 'selected' : ''}>Appointment confirmation</option><option value="update" ${kind === 'update' ? 'selected' : ''}>Updated appointment (schedule changed)</option></select>
     <label for="cmNote">Personal note (optional, shown above the checklist)</label><textarea id="cmNote" rows="2" maxlength="500"></textarea>
-    <label>Preview</label><div style="font-size:13px;font-weight:700;margin-bottom:4px" id="cmSub">${esc(pv.subject)}</div><iframe id="cmPv" sandbox="" style="width:100%;height:360px;border:1px solid #E3E7EE;border-radius:10px;background:#fff"></iframe>
-    <div id="cmErr" style="color:#B42318;font-size:13px;margin-top:6px"></div>
-    <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn" id="cmSend" style="background:#1F6FD1;border-color:#1F6FD1;color:#FFFFFF">Send to client</button></div></div>`;
+    <label>Preview</label><div style="font-size:13px;font-weight:700;margin-bottom:4px" id="cmSub">${esc(pv.subject)}</div><iframe id="cmPv" sandbox="" style="width:100%;height:360px;border:1px solid var(--tc-line,#E3E7EE);border-radius:10px;background:var(--tc-card,#fff)"></iframe>
+    <div id="cmErr" style="color:var(--tc-bad,#B42318);font-size:13px;margin-top:6px"></div>
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn" id="cmSend" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF)">Send to client</button></div></div>`;
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
   document.body.appendChild(bg);
   const show = p => { bg.querySelector('#cmPv').srcdoc = p.html; bg.querySelector('#cmSub').textContent = p.subject; }; show(pv);
@@ -556,8 +556,8 @@ async function clientMailDialog(q, kind) {
   };
 }
 // v9.3.0 parts readiness from D-Tools item statuses
-function partsTxt(pt) { if (!pt || !pt.total) return ''; if (pt.ready >= pt.total) return `<span style="color:#0E7A4D">All ${pt.total} items staged</span>`;
-  return `<span style="color:#B42318">${pt.total - pt.ready} of ${pt.total} not staged</span>${(pt.notReady || []).length ? '<br><span style="color:#4B5563;font-size:12px">' + esc(pt.notReady.join(', ')) + '</span>' : ''}`;
+function partsTxt(pt) { if (!pt || !pt.total) return ''; if (pt.ready >= pt.total) return `<span style="color:var(--tc-good,#0E7A4D)">All ${pt.total} items staged</span>`;
+  return `<span style="color:var(--tc-bad,#B42318)">${pt.total - pt.ready} of ${pt.total} not staged</span>${(pt.notReady || []).length ? '<br><span style="color:var(--tc-muted,#4B5563);font-size:12px">' + esc(pt.notReady.join(', ')) + '</span>' : ''}`;
 }
 function infoEv(id) {
   const e = EVENTS.find(x => x.id === id); if (!e) return;
@@ -578,19 +578,19 @@ function renderCrew() {
   const cell = (t, d) => { const l = ALLEV.filter(x => x.date === d && (x.techs || []).includes(t.e)); const uniq = []; l.forEach(x => { if (!uniq.some(u => u.name === x.name)) uniq.push(x); });
     const h = uniq.reduce((a, x) => a + hrsOf(x), 0), c = CONF.some(x => x.tech === t.e && x.date === d);
     const wk = !workday(d);
-    return `<td class="${c ? 'c' : ''}">${uniq.length ? `<span class="h">${Math.round(h * 10) / 10} h</span>` + uniq.map(x => `<span class="j">${esc(x.name)}${x.start ? ' · ' + esc(t12(x.start)) : ''}</span>`).join('') : wk ? '<span style="color:#6B7280">—</span>' : '<span style="color:#0E7A4D;font-weight:700">Free</span>'}</td>`; };
+    return `<td class="${c ? 'c' : ''}">${uniq.length ? `<span class="h">${Math.round(h * 10) / 10} h</span>` + uniq.map(x => `<span class="j">${esc(x.name)}${x.start ? ' · ' + esc(t12(x.start)) : ''}</span>`).join('') : wk ? '<span style="color:var(--tc-muted2,#6B7280)">—</span>' : '<span style="color:var(--tc-good,#0E7A4D);font-weight:700">Free</span>'}</td>`; };
   // v10.3.0 who's free: a tech is free on a weekday with no booking; a team is free when both of its techs are
   const busy = (e, d) => ALLEV.some(x => x.date === d && (x.techs || []).includes(e)) || JOBS.some(q => ((q.schedule || {}).dates || []).includes(d) && ((q.schedule || {}).techs || []).includes(e));
   const HOLS = Object.assign({}, ...[-1, 0, 1].map(k => Object.fromEntries(usHolidays(new Date().getFullYear() + k))), HOLIDAYS);  // v10.3.1 US + D-Tools holidays
   const workday = d => ![0, 6].includes(new Date(d + 'T12:00:00').getDay()) && !HOLS[d];
   const teamFree = (k, d) => { const m = techs.filter(t => ASBCTeams.ofNames([t.n]) === k); return m.length && m.every(t => !busy(t.e, d)); };
   const nextFree = k => { const d = new Date(); for (let i = 1; i <= 90; i++) { d.setDate(d.getDate() + 1); const s = ymd(d); if (workday(s) && teamFree(k, s)) return s; } return ''; };
-  const nf = ['SF', 'LA'].map(k => { const s = nextFree(k); return `<span style="margin-right:14px">${teamTag(k)} next fully free day: <b>${s ? esc(new Date(s + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) : 'none in 90 days'}</b>${s ? ` <a href="#" data-wk="${s}" style="color:#1F6FD1">show</a>` : ''}</span>`; }).join('');
+  const nf = ['SF', 'LA'].map(k => { const s = nextFree(k); return `<span style="margin-right:14px">${teamTag(k)} next fully free day: <b>${s ? esc(new Date(s + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) : 'none in 90 days'}</b>${s ? ` <a href="#" data-wk="${s}" style="color:var(--tc-accent-tx,#1F6FD1)">show</a>` : ''}</span>`; }).join('');
   const tot = t => days.reduce((a, d) => { const l = ALLEV.filter(x => x.date === d && (x.techs || []).includes(t.e)); const u = []; l.forEach(x => { if (!u.some(y => y.name === x.name)) u.push(x); }); return a + u.reduce((s, x) => s + hrsOf(x), 0); }, 0);
-  box.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><button class="btn" id="wkPrev">‹</button><b>Week of ${esc(new Date(WEEK + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</b><button class="btn" id="wkNext">›</button><span style="color:#4B5563;font-size:12px">Hours = D-Tools time window (all-day = 8 h). Red = double-booked.</span></div>
+  box.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><button class="btn" id="wkPrev">‹</button><b>Week of ${esc(new Date(WEEK + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</b><button class="btn" id="wkNext">›</button><span style="color:var(--tc-muted,#4B5563);font-size:12px">Hours = D-Tools time window (all-day = 8 h). Red = double-booked.</span></div>
     <div class="crewwrap"><table class="crew"><tr><th>Tech</th>${days.map(d => `<th>${esc(new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }))}</th>`).join('')}<th>Week</th></tr>
     ${techs.map(t => `<tr><td><b>${esc(t.n)}</b> ${teamTag(ASBCTeams.ofNames([t.n]))}</td>${days.map(d => cell(t, d)).join('')}<td class="h">${Math.round(tot(t) * 10) / 10} h</td></tr>`).join('')}
-    <tr><td><b>Free crews</b></td>${days.map(d => `<td>${workday(d) ? (['SF', 'LA'].filter(k => teamFree(k, d)).map(k => teamTag(k)).join(' ') || '<span style="color:#6B7280">none</span>') : '<span style="color:#6B7280">—</span>'}</td>`).join('')}<td></td></tr></table></div>
+    <tr><td><b>Free crews</b></td>${days.map(d => `<td>${workday(d) ? (['SF', 'LA'].filter(k => teamFree(k, d)).map(k => teamTag(k)).join(' ') || '<span style="color:var(--tc-muted2,#6B7280)">none</span>') : '<span style="color:var(--tc-muted2,#6B7280)">—</span>'}</td>`).join('')}<td></td></tr></table></div>
     <div style="margin-top:10px;font-size:13px">${nf}</div>`;
   box.querySelector('.crewwrap').insertAdjacentHTML('beforebegin', `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:13px">Who's free on <input type="date" id="freeDate" value="${WEEK}" style="height:32px"></div>`);
   document.getElementById('freeDate').onchange = e => { if (!e.target.value) return; const d = new Date(e.target.value + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); WEEK = ymd(d); renderCrew(); };
@@ -609,15 +609,15 @@ document.getElementById('syncBtn').onclick = () => {
   document.querySelectorAll('.icbg').forEach(x => x.remove());
   const bg = document.createElement('div'); bg.className = 'icbg';
   bg.innerHTML = `<div class="ic" role="dialog" aria-label="Sync from D-Tools"><div class="ich"><div class="ict">Sync from D-Tools now</div><button class="btn" data-x aria-label="Close">✕</button></div>
-    <div style="font-size:14px;line-height:1.5"><b>One time:</b> drag this button to your bookmarks bar:<div style="margin:10px 0"><a class="btn" id="bmLink" style="border-color:#1F6FD1;color:#1F6FD1">ASBC sync</a></div>
+    <div style="font-size:14px;line-height:1.5"><b>One time:</b> drag this button to your bookmarks bar:<div style="margin:10px 0"><a class="btn" id="bmLink" style="border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)">ASBC sync</a></div>
     <b>Any time after:</b><ol style="margin:6px 0 0 18px;padding:0"><li>Open D-Tools (signed in).</li><li>Click <b>ASBC sync</b> on your bookmarks bar.</li><li>The app opens in a new tab; confirm the import (and any stage changes).</li></ol>
-    <div style="color:#4B5563;font-size:12px;margin-top:8px">Reads the same calendar as the scheduled pull (last 7 days + next 60), updates installs and events, and messages techs only about real changes. Stage changes from job reports (Complete → Completed, In Progress → In Progress, follow-ups / cancelled → Delayed) are listed for you to confirm before they're made in D-Tools; nothing else is changed there.</div>
-    <div style="color:#8A5A00;font-size:12px;margin-top:6px">Made the bookmark before Nov 27? Drag this new one over it: the old one can't push stage changes.</div>
+    <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:8px">Reads the same calendar as the scheduled pull (last 7 days + next 60), updates installs and events, and messages techs only about real changes. Stage changes from job reports (Complete → Completed, In Progress → In Progress, follow-ups / cancelled → Delayed) are listed for you to confirm before they're made in D-Tools; nothing else is changed there.</div>
+    <div style="color:var(--tc-warn,#8A5A00);font-size:12px;margin-top:6px">Made the bookmark before Nov 27? Drag this new one over it: the old one can't push stage changes.</div>
     <details style="margin-top:10px;font-size:13px;line-height:1.5"><summary style="cursor:pointer;font-weight:600">On a phone or tablet (Chrome)</summary>
       <ol style="margin:6px 0 0 18px;padding:0"><li>One time: <button class="btn" id="bmCopy" type="button">Copy bookmark code</button>, bookmark any page in Chrome, edit that bookmark, name it <b>ASBC sync</b> and paste the code as its URL.</li>
       <li>Open D-Tools in Chrome (signed in), tap the address bar, type <b>ASBC sync</b> and tap the bookmark in the list.</li>
       <li>The calendar imports here. If stage changes are waiting, open this box again and tap <b>Push stage changes</b>: it opens D-Tools; run ASBC sync there once more.</li></ol>
-      <div style="color:#4B5563;font-size:12px">Use Chrome itself, not the installed ASBC Tools app (bookmarks can't run there), and be signed in to both in the same browser.</div></details>
+      <div style="color:var(--tc-muted,#4B5563);font-size:12px">Use Chrome itself, not the installed ASBC Tools app (bookmarks can't run there), and be signed in to both in the same browser.</div></details>
     <div id="stPush" style="margin-top:10px"></div>
     <div style="margin-top:12px;text-align:right"><a class="btn" href="https://d-tools.cloud/" target="_blank" rel="noopener">Open D-Tools</a></div></div></div>`;
   bg.querySelector('#bmLink').setAttribute('href', 'javascript:' + encodeURIComponent(DT_BOOKMARK));
@@ -627,7 +627,7 @@ document.getElementById('syncBtn').onclick = () => {
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
   document.body.appendChild(bg);
   Promise.all([asbcPendingStages().catch(() => []), window.asbcDtTasks ? asbcDtTasks.queue().catch(() => []) : []]).then(([P, T]) => { const el = bg.querySelector('#stPush'); if (!el || (!P.length && !T.length)) return;
-    el.innerHTML = `<button class="btn" id="stGo" style="border-color:#1F6FD1;color:#1F6FD1">Push to D-Tools (${[P.length ? P.length + ' stage change' + (P.length > 1 ? 's' : '') : '', T.length ? T.length + ' job' + (T.length > 1 ? 's' : '') : ''].filter(Boolean).join(', ')})</button><div style="color:#4B5563;font-size:12px;margin-top:4px">${P.length ? 'Stages from job reports: ' + esc(P.slice(0, 10).map(x => x.name + ' → ' + x.want).join(' · ')) : ''}${P.length && T.length ? '<br>' : ''}${T.length ? 'Jobs: ' + esc(T.map(x => x.name + ' · ' + (x.pname || x.number)).join(' · ')) : ''}</div>`;
+    el.innerHTML = `<button class="btn" id="stGo" style="border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)">Push to D-Tools (${[P.length ? P.length + ' stage change' + (P.length > 1 ? 's' : '') : '', T.length ? T.length + ' job' + (T.length > 1 ? 's' : '') : ''].filter(Boolean).join(', ')})</button><div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:4px">${P.length ? 'Stages from job reports: ' + esc(P.slice(0, 10).map(x => x.name + ' → ' + x.want).join(' · ')) : ''}${P.length && T.length ? '<br>' : ''}${T.length ? 'Jobs: ' + esc(T.map(x => x.name + ' · ' + (x.pname || x.number)).join(' · ')) : ''}</div>`;
     el.querySelector('#stGo').onclick = () => openerPush(P.slice(0, 10), el, T); }).catch(() => {});
 };
 // v11.10.0 phone mode: the app opens D-Tools itself (so the bookmark finds window.opener) and hands over the confirmed list.
@@ -693,7 +693,7 @@ document.getElementById('cal').addEventListener('click', e => {  // v11.73.0 tap
 }, true);
 document.getElementById('cal').addEventListener('click', e => { if (e.target.closest('.ev') && window.innerWidth > 700) { const c = e.target.closest('[data-q],[data-ev]'); if (c) { e.preventDefault(); c.dataset.q ? infoJob(c.dataset.q) : infoEv(c.dataset.ev); } return; } const d = e.target.closest('.day'); if (!d) return; e.preventDefault(); SEL = d.dataset.day === SEL ? null : d.dataset.day; render(); if (SEL) document.getElementById('agenda').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 firebase.auth().onAuthStateChanged(async u => {
-  if (!u || !u.emailVerified) { document.getElementById('cal').innerHTML = '<div class="empty">Sign in (and confirm your email) on the <a href="./" style="color:#1F6FD1">calculator</a> first, then reopen the Calendar.</div>'; return; }
+  if (!u || !u.emailVerified) { document.getElementById('cal').innerHTML = '<div class="empty">Sign in (and confirm your email) on the <a href="./" style="color:var(--tc-accent-tx,#1F6FD1)">calculator</a> first, then reopen the Calendar.</div>'; return; }
  try { if (!(await u.getIdTokenResult()).claims.email_verified) { await u.reload(); await u.getIdToken(true); } } catch (e) {}  // v8.28.1: refresh a sign-in token issued before the email was confirmed
   const us = await db.collection('config').doc('users').get().catch(() => null);
   USERS = (us && us.exists && us.data().users) || {};

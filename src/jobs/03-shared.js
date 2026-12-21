@@ -1,8 +1,8 @@
 // v10.9.8 client phone from D-Tools (primary contact), tap to call
-const phoneLine = q => { const c = (q.project || {}).clientContact; return c && c.phone ? `<div class="qmeta" style="font-size:14px;margin-top:4px">📞 ${c.name ? esc(c.name) + ' · ' : ''}<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}" style="color:#1F6FD1">${esc(c.phone)}</a></div>` : ''; };
+const phoneLine = q => { const c = (q.project || {}).clientContact; return c && c.phone ? `<div class="qmeta" style="font-size:14px;margin-top:4px">📞 ${c.name ? esc(c.name) + ' · ' : ''}<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(c.phone)}</a></div>` : ''; };
 // v10.9.6 where the quoted time comes from (replaces the old "Job report without a labor quote" line)
 const quoteLine = q => { const h = quotedHrs(q);
-  if (!h.est) return '<div class="qmeta" style="color:#A1440B">No labor quoted (no calculator quote or labor line on the D-Tools proposal)</div>';
+  if (!h.est) return '<div class="qmeta" style="color:var(--tc-orange,#A1440B)">No labor quoted (no calculator quote or labor line on the D-Tools proposal)</div>';
   return `<div class="qmeta">Quoted: <b>${hrs(h.est)} hrs</b>${h.prog ? ' (install ' + hrs(h.inst) + ' · programming ' + hrs(h.prog) + ')' : ''} from the ${esc(h.src)}</div>`; };
 // v8.21.0: who did each task (item lines and extra work)
 const jobTechs = () => { const ids = ((typeof Q !== 'undefined' && Q && Q.schedule) || {}).techs || []; const list = techs().filter(t => ids.includes(t.email)); return list.length ? list : techs(); };

@@ -1,3 +1,10 @@
+// v11.75.0 theme (light / black & gold), set before the page draws. ?theme=dark|light picks it (and remembers it on this device);
+// the sidebar switch (sidebar.js) shows once a device has tried it, until v12 turns it on for everyone.
+(function () { try {
+  const q = new URLSearchParams(location.search).get('theme');
+  if (q === 'dark' || q === 'light') { localStorage.setItem('asbcTheme', q); localStorage.setItem('asbcThemeTried', '1'); }
+  if (localStorage.getItem('asbcTheme') === 'dark' && !/signoff\.html$/.test(location.pathname)) document.documentElement.setAttribute('data-theme', 'dark');
+} catch (e) {} })();
 // v10.8.0 App error log (Anthony, Nov 24 2026, after Eugene reported the Jobs page not loading).
 // Records, per page view, into Firestore clientLogs (admins read it on the Users page > App problems):
 //   error  - a script error or a failed promise on the page

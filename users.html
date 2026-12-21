@@ -18,24 +18,24 @@
 <style>
 :root { --gold:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:#1F2937; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+body { margin:0; background:var(--bg); color:var(--tc-tx,#1F2937); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
 .wrap { max-width:1000px; margin:0 auto; padding:14px 14px 60px; }
 header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
 h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
-.btn { display:inline-flex; align-items:center; justify-content:center; height:38px; padding:0 12px; border-radius:9px; border:1px solid var(--line); color:#1F2937; text-decoration:none; font-size:13px; font-weight:600; background:#FFFFFF; cursor:pointer; }
+.btn { display:inline-flex; align-items:center; justify-content:center; height:38px; padding:0 12px; border-radius:9px; border:1px solid var(--line); color:var(--tc-tx,#1F2937); text-decoration:none; font-size:13px; font-weight:600; background:var(--tc-card,#FFFFFF); cursor:pointer; }
 .gold { background:var(--gold); color:#FFFFFF; border-color:var(--gold); }
 .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:12px; }
 .sect { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:700; margin:0 0 8px; }
-input, select { background:#FFFFFF; border:1px solid var(--line); color:#1F2937; border-radius:9px; height:38px; padding:0 10px; font-size:16px; width:100%; }
-table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:6px 5px; border-bottom:1px solid #E3E7EE; vertical-align:middle; font-size:13px; }
+input, select { background:var(--tc-card,#FFFFFF); border:1px solid var(--line); color:var(--tc-tx,#1F2937); border-radius:9px; height:38px; padding:0 10px; font-size:16px; width:100%; }
+table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:6px 5px; border-bottom:1px solid var(--tc-line,#E3E7EE); vertical-align:middle; font-size:13px; }
 th { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.05em; }
 .matrix td, .matrix th { text-align:center; } .matrix td:first-child, .matrix th:first-child { text-align:left; }
-.y { color:#0E7A4D; font-weight:800; } .n { color:#454a53; }
+.y { color:var(--tc-good,#0E7A4D); font-weight:800; } .n { color:#454a53; }
 .muted { color:var(--muted); font-size:12px; }
-.del { background:none; border:1px solid #F1A9A0; color:#B42318; border-radius:8px; height:34px; padding:0 10px; cursor:pointer; }
+.del { background:none; border:1px solid var(--tc-badline,#F1A9A0); color:var(--tc-bad,#B42318); border-radius:8px; height:34px; padding:0 10px; cursor:pointer; }
 .chg td { background:rgba(31,111,209,.06); }
 #bar { position:sticky; bottom:0; background:rgba(255,255,255,.97); border-top:1px solid var(--line); padding:10px 0 calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px; align-items:center; margin-top:12px; }
-@media (max-width:720px) { .ulist thead { display:none; } .ulist tr { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:10px 0; border-bottom:1px solid #E3E7EE; } .ulist td { border:0; padding:0; } .ulist td.full { grid-column:1 / -1; } }
+@media (max-width:720px) { .ulist thead { display:none; } .ulist tr { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:10px 0; border-bottom:1px solid var(--tc-line,#E3E7EE); } .ulist td { border:0; padding:0; } .ulist td.full { grid-column:1 / -1; } }
 </style>
 <script>window.ASBC_TOOLS = true;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -69,11 +69,11 @@ const shortDate = v => { try { return new Date(v).toLocaleDateString('en-US', { 
 function signCell(r) {
   if (r.isNew || !r.email) return '<span class="muted">Save first</span>';
   const a = AUTH[r.email], inv = INVITES[r.email];
-  const btn = `<button type="button" class="inv" data-inv="${esc(r.email)}" style="margin-top:4px;min-height:32px;padding:0 10px;border-radius:7px;border:1px solid #1F6FD1;background:#FFFFFF;color:#1F6FD1;font-weight:600;font-size:12px;cursor:pointer">${inv ? 'Resend Teams invite' : 'Send Teams invite'}</button>`;
+  const btn = `<button type="button" class="inv" data-inv="${esc(r.email)}" style="margin-top:4px;min-height:32px;padding:0 10px;border-radius:7px;border:1px solid var(--tc-accent,#1F6FD1);background:var(--tc-card,#FFFFFF);color:var(--tc-accent-tx,#1F6FD1);font-weight:600;font-size:12px;cursor:pointer">${inv ? 'Resend Teams invite' : 'Send Teams invite'}</button>`;
   const sent = inv ? `<div class="muted" style="font-size:11px">Invited ${esc(shortDate(inv))}</div>` : '';
-  if (a && a.verified) return `<span style="color:#0E7A4D;font-weight:700">✓ Verified</span><div class="muted" style="font-size:11px">${a.lastLogin ? 'Last sign-in ' + esc(shortDate(a.lastLogin)) : ''}</div>`;
-  if (a) return `<span style="color:#8A5A00;font-weight:700">Signed up, not verified</span>${sent}${btn}`;
-  return `<span style="color:#B42318;font-weight:700">Not signed up yet</span>${sent}${btn}`;
+  if (a && a.verified) return `<span style="color:var(--tc-good,#0E7A4D);font-weight:700">✓ Verified</span><div class="muted" style="font-size:11px">${a.lastLogin ? 'Last sign-in ' + esc(shortDate(a.lastLogin)) : ''}</div>`;
+  if (a) return `<span style="color:var(--tc-warn,#8A5A00);font-weight:700">Signed up, not verified</span>${sent}${btn}`;
+  return `<span style="color:var(--tc-bad,#B42318);font-weight:700">Not signed up yet</span>${sent}${btn}`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-inv]'); if (!b) return;
