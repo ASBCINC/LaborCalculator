@@ -128,9 +128,9 @@ def job_parts(d):
             'items': [{'name': nm(i), 'qty': q(i), 'install': i.get('installStatus') or ''} for i in prods][:40]}
 
 def other_jobs_labor():
-    """v10.9.4 jobs the D-Tools calendar created for projects Anthony is NOT the PM on (not in the pipeline):
+    """v13.1.1: also jobs made by "Schedule job" (counted asbc-schedule). v10.9.4 jobs the D-Tools calendar created for projects Anthony is NOT the PM on (not in the pipeline):
     quoted labor, rep, D-Tools id, files / proposal PDF and the product checklist, refreshed when the project changes."""
-    docs = run_query({'structuredQuery': {'from': [{'collectionId': 'quotes'}], 'where': {'fieldFilter': {'field': {'fieldPath': 'counted'}, 'op': 'EQUAL', 'value': {'stringValue': 'dtools-schedule'}}}, 'limit': 200}})
+    docs = run_query({'structuredQuery': {'from': [{'collectionId': 'quotes'}], 'where': {'fieldFilter': {'field': {'fieldPath': 'counted'}, 'op': 'IN', 'value': {'arrayValue': {'values': [{'stringValue': 'dtools-schedule'}, {'stringValue': 'asbc-schedule'}]}}}}, 'limit': 200}})
     done = 0
     for d in docs:
         f = fs.fields(d)

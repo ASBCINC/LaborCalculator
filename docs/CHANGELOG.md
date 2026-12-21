@@ -802,3 +802,7 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 
 ## v13.1.0 D-Tools scope of work on jobs (Dec 21, 2026)
 - The job shows the D-Tools scope of work; window.asbcImportScope(items) (dtools-schedule.js) saves it on every job whose D-Tools project id matches. Read-only from D-Tools: the scheduled task reads get_project through the connector.
+
+## v13.1.1 (Dec 21, 2026)
+- Jobs made by "Schedule job" (counted 'asbc-schedule') now get their D-Tools files, proposal PDF, client contact, quoted labor and parts list
+  from the official API, like the jobs the old calendar import made.
