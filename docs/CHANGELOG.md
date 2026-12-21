@@ -828,3 +828,7 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   ("ASBC job recap to SharePoint": HTTP -> SharePoint "Create file"). The submitted job report HTML now goes into the same job folder
   (was "Job Recaps/<project>"); its photos are no longer sent a second time.
 - The job shows "Open photo folder"; admins can copy earlier photos with window.asbcPhotoArchiveAll(jobs) (sets quote.photosArchivedAt).
+
+## v13.5.0 (Dec 21, 2026): "Verify job is good to go" on the D-Tools to update card
+- Every upcoming scheduled job gets a Verify item with a checklist: crew, address, client contact, labor quoted, parts staged, scope of
+  work, proposal PDF, and crew days off. "Good to go ✓" saves schedule.readyAck (the schedule he checked); a new date, time or crew asks again.

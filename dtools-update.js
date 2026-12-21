@@ -7,6 +7,8 @@
 //   - project stage changes queued by job reports                          (done = dtoolsStage.done)
 //   - techs' notes, part install statuses and serial numbers               (done = notesSent / partMarks.<id>.sent, .serialSent)
 //   - off / blocked days (PTO / Other Work time off) and removed ones      (done = techDays.dtDone; a removed one is deleted)
+//   - v13.5.0 "Verify job is good to go" for every upcoming scheduled job, with a readiness checklist
+//     (done = schedule.readyAck, the schedule he verified; a changed date, time or crew asks again)
 // Reads only until he taps Done. window.asbcDtUpdate.render(el), window.asbcDtUpdate.list() -> [{key, project, url, items[]}]
 (function () {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,6 +29,7 @@
   async function list() {
     const [qs, us, pd, td] = await Promise.all([db().collection('quotes').get(), db().collection('config').doc('users').get(), db().collection('pipeline').doc('data').get().catch(() => null),
       db().collection('techDays').get().catch(() => null)]);
+    const DAYS = td ? td.docs.map(d => d.data()) : [];
     const users = (us.data() || {}).users || {}, nameOf = e => (users[e] || {}).name || e, first = e => String(nameOf(e)).split(' ')[0];
     let P = []; try { P = Object.values(JSON.parse(pd.data().json || '{}').projects || {}); } catch (e) {}
     const t = today(), since = new Date(Date.now() - 60 * 864e5).toISOString(), groups = {};
@@ -49,6 +52,25 @@
           job: id, ack: () => s.ref.set({ schedule: { dtAck: q.jobDeleted || q.jobHidden ? JSON.stringify({ d: [], t: [], w: [] }) : sig(sc), dtAckAt: new Date().toISOString() } }, { merge: true }) });
       }
       if (q.jobDeleted) continue;
+      // 1b v13.5.0 verify an upcoming job is good to go (crew, address, client contact, labor, parts, scope, proposal, days off)
+      if (fut.length && q.status === 'scheduled' && !q.jobHidden && sc.readyAck !== sig(sc)) {
+        const pr = q.project || {}, d = q.dtoolsLabor || {}, parts = q.parts || {};
+        const hrs = (q.items || []).length ? 'labor quote' : ((Number(d.install) || 0) + (Number(d.flat) || 0) + (Number(d.prog) || 0)) > 0 ? 'D-Tools labor lines' : '';
+        const firstN = e => String(nameOf(e)).split(' ')[0].toLowerCase();
+        const offHit = DAYS.filter(x => !x.removed && ['off', 'block'].includes(x.type) && (x.dates || []).some(dd => fut.includes(dd)) && (x.all || cur.t.some(e => (x.people || []).includes(firstN(e)))));
+        const chk = [[cur.t.length > 0, cur.t.length ? 'Crew: ' + cur.t.map(nameOf).join(', ') : 'No crew assigned'],
+          [!!sc.address, sc.address ? 'Address on file' : 'No job address'],
+          [!!((pr.clientContact || {}).phone || (pr.clientContact || {}).email), (pr.clientContact || {}).phone || (pr.clientContact || {}).email ? 'Client contact on file' : 'No client phone / email'],
+          [!!hrs, hrs ? 'Labor: ' + hrs : 'No labor quoted'],
+          [!parts.total || parts.ready >= parts.total, parts.total ? (parts.ready >= parts.total ? 'All ' + parts.total + ' parts staged' : (parts.total - parts.ready) + ' of ' + parts.total + ' parts not staged') : 'No parts list'],
+          [!!pr.scopeOfWork, pr.scopeOfWork ? 'Scope of work on the job' : 'No scope of work'],
+          [!!pr.proposalPdf, pr.proposalPdf ? 'Proposal PDF linked' : 'No proposal PDF'],
+          [!offHit.length, offHit.length ? 'Crew member off / blocked that day' : 'No crew days off']];
+        const bad = chk.filter(c => !c[0]).length;
+        group(q).items.push({ id: 'rdy:' + id, kind: 'ready', text: `Verify job is good to go · ${when(sc, fut.slice(0, 3))}${fut.length > 3 ? ' +' + (fut.length - 3) + ' more days' : ''}` + (bad ? ` · ${bad} to check` : ' · all set'),
+          detail: chk.map(c => (c[0] ? '✓ ' : '✗ ') + c[1]).join('\n'), job: id, link: './jobs.html?quote=' + encodeURIComponent(id), linkText: 'Open job',
+          ack: () => s.ref.set({ schedule: { readyAck: sig(sc), readyAt: new Date().toISOString() } }, { merge: true }) });
+      }
       // 2 + 3 job report: installer task status, recap PDF
       if (j.submittedAt && j.submittedAt >= since && ['submitted', 'closed'].includes(q.status)) {
         const ds = sorted((j.log || []).map(r => r.date)), target = j.jobStatus === 'Complete' ? 'Completed' : 'In Progress';
@@ -89,7 +111,7 @@
     return out;
   }
 
-  const KIND = { schedule: ['Schedule', '#1F6FD1'], task: ['Task', '#0F766E'], recap: ['Recap', '#7C3AED'], stage: ['Stage', '#B45309'], field: ['Field', '#4B5563'], timeoff: ['Time off', '#6B7280'] };
+  const KIND = { schedule: ['Schedule', '#1F6FD1'], task: ['Task', '#0F766E'], recap: ['Recap', '#7C3AED'], stage: ['Stage', '#B45309'], field: ['Field', '#4B5563'], timeoff: ['Time off', '#6B7280'], ready: ['Verify', '#0E7A4D'] };
   async function render(el) {
     if (!el) return;
     el.innerHTML = '<div class="attn" style="border-color:var(--line)"><h2>D-Tools to update</h2><div style="color:var(--muted);font-size:14px">Checking…</div></div>';
@@ -100,11 +122,11 @@
     const item = i => `<div class="dtu-i" data-i="${esc(i.id)}" style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)">
       <span style="flex:none;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:${KIND[i.kind][1]};border-radius:6px;padding:2px 6px;margin-top:2px">${KIND[i.kind][0]}</span>
       <div style="flex:1;min-width:0;font-size:14px">${esc(i.text)}${i.detail ? `<div style="color:var(--muted);font-size:12px;margin-top:2px;white-space:pre-wrap">${esc(i.detail)}</div>` : ''}${i.link ? `<div><a href="${esc(i.link)}" style="font-size:12px;color:var(--gold)">${esc(i.linkText || 'Open')}</a></div>` : i.job ? `<div><a href="./jobs.html?quote=${encodeURIComponent(i.job)}" style="font-size:12px;color:var(--muted)">Open job</a></div>` : ''}</div>
-      <div style="flex:none;display:flex;gap:4px">${i.copy ? `<button type="button" style="${btn}" data-copy="${esc(i.id)}" title="Copy the details">Copy</button>` : ''}<button type="button" style="${btn};border-color:var(--gold);color:var(--gold);font-weight:700" data-done="${esc(i.id)}" title="Done in D-Tools">Done ✓</button></div></div>`;
+      <div style="flex:none;display:flex;gap:4px">${i.copy ? `<button type="button" style="${btn}" data-copy="${esc(i.id)}" title="Copy the details">Copy</button>` : ''}<button type="button" style="${btn};border-color:var(--gold);color:var(--gold);font-weight:700" data-done="${esc(i.id)}" title="${i.kind === 'ready' ? 'Verified: good to go' : 'Done in D-Tools'}">${i.kind === 'ready' ? 'Good to go ✓' : 'Done ✓'}</button></div></div>`;
     const grp = g => `<div class="dtu-g" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:14px">${esc(g.project)}${g.number ? ` <span style="color:var(--muted);font-weight:500;font-size:12px">${esc(g.number)}</span>` : ''}</b>
       ${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--gold);white-space:nowrap">Open in D-Tools ↗</a>` : ''}</div>${g.items.map(item).join('')}</div>`;
     el.innerHTML = `<div class="attn"${n ? '' : ' style="border-color:var(--line)"'}><h2>D-Tools to update${n ? ' (' + n + ')' : ''}</h2>
-      ${n ? `<div style="color:var(--muted);font-size:12px;margin-bottom:2px">Changes made in ASBC Tools that D-Tools should show too. Make each one in D-Tools, then tap Done.</div>${L.slice(0, 12).map(grp).join('')}${L.length > 12 ? `<details><summary style="cursor:pointer;font-size:13px;margin-top:8px">${L.length - 12} more projects</summary>${L.slice(12).map(grp).join('')}</details>` : ''}`
+      ${n ? `<div style="color:var(--muted);font-size:12px;margin-bottom:2px">Changes made in ASBC Tools that D-Tools should show too (make each one in D-Tools, then tap Done), and upcoming jobs to verify.</div>${L.slice(0, 12).map(grp).join('')}${L.length > 12 ? `<details><summary style="cursor:pointer;font-size:13px;margin-top:8px">${L.length - 12} more projects</summary>${L.slice(12).map(grp).join('')}</details>` : ''}`
         : '<div style="color:var(--muted);font-size:14px">All caught up. D-Tools matches ASBC Tools.</div>'}</div>`;
     el.onclick = async e => {
       const c = e.target.closest('[data-copy]'), d = e.target.closest('[data-done]');
