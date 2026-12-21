@@ -79,6 +79,15 @@ select { background:#FFFFFF; border:1px solid var(--line); color:#1F2937; border
 .day.hold { background:#FEF3C7; } .day.hold.out { background:#FEF9E7; }
 .pendt { display:block; font-size:10px; font-weight:800; color:#1F6FD1; margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }  /* v11.68.0 jobs waiting to go into D-Tools */
 .aev.pend { border-left-color:#1F6FD1; background:#EFF6FF; cursor:default; } .aev.pend .dtb { color:#1F6FD1; } .aev.pend.bad { border-left-color:#B42318; background:#FEF3F2; }
+.offt { display:block; font-size:10px; font-weight:800; margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#6B21A8; }  /* v11.73.0 off days */
+.offt.block { color:#B42318; }
+#markBar { position:sticky; top:0; z-index:20; background:#FAF5FF; border:2px solid #7E22CE; border-radius:12px; padding:10px 12px; margin:8px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; }
+#markBar .mchip { border:1px solid #D8B4FE; background:#fff; border-radius:999px; padding:5px 11px; font-weight:600; cursor:pointer; }
+#markBar .mchip.on { background:#7E22CE; border-color:#7E22CE; color:#fff; }
+#markBar .mchip.blk.on { background:#B42318; border-color:#B42318; }
+body.marking #cal .day { cursor:copy; } body.marking #cal { outline:2px dashed #7E22CE; outline-offset:4px; border-radius:10px; }
+.day.offall { background:repeating-linear-gradient(135deg,#FAF5FF,#FAF5FF 6px,#F3E8FF 6px,#F3E8FF 12px); }
+.aev.offr { border-left:4px solid #7E22CE; } .aev.offr.block { border-left-color:#B42318; }
 .holdt { display:block; font-size:10px; font-weight:800; color:#92400E; margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .aev.hold { border-left-color:#F59E0B; background:#FFFBEB; cursor:default; } .aev.hold .dtb { color:#92400E; }
 .rqf label { display:block; font-size:12px; font-weight:700; color:#4B5563; margin:10px 0 4px; }
@@ -105,11 +114,13 @@ select { background:#FFFFFF; border:1px solid var(--line); color:#1F2937; border
     <button class="btn" id="crewBtn" title="Who is booked or free each day">Crew / who's free</button>
     <button class="btn" id="olBtn" title="See your installs and store shifts in Outlook" onclick="window.ASBCOutlook && ASBCOutlook.open()">Add to Outlook</button>
     <button class="btn" id="reqBtn" style="border-color:#F59E0B;color:#92400E" title="Ask for an installer team on a date">Request Team Scheduling</button>
+    <button class="btn" id="daysBtn" style="display:none;border-color:#7E22CE;color:#6B21A8" title="Mark installers off, or block days so they can't be scheduled">Off / blocked days</button>
     <button class="btn" id="dtBtn" style="display:none;border-color:#1F6FD1;color:#1F6FD1" title="Create a task in a D-Tools project and put it on the D-Tools calendar">Send job to D-Tools</button>
     <button class="btn" id="syncBtn" style="display:none" title="Pull the D-Tools calendar into the app right now">Sync from D-Tools</button>
     <select id="teamF" aria-label="Filter by team"><option value="">All teams</option><option value="SF">SF Team</option><option value="LA">LA Team</option></select>
     <div class="legend"><span><i style="background:var(--sf)"></i>SF Team (Joseph, Eugene)</span><span><i style="background:var(--la)"></i>LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#FDE68A"></i>Hold request</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><b style="color:#0F766E;font-size:10px">Holiday</b></span><span><b style="color:#1F6FD1;font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
   </div>
+  <div id="markBar" style="display:none"></div>
   <div id="conf"></div>
   <div id="cal"><div class="empty">Loading…</div></div>
   <div class="agenda" id="agenda"></div>
@@ -137,6 +148,109 @@ let ME = null, USERS = {}, JOBS = [], EVENTS = [], VIEW = new Date(), SEL = null
 /* v11.42.0 Request Team Scheduling: open requests (teamRequests, status 'hold') mark their date yellow until the team is scheduled.
    The request goes by Teams to the admin and the team's scheduler (LA Team: Ivan, SF Team: Eugene). */
 let REQS = [], PEND = [];  // v11.68.0 PEND: Send-job-to-D-Tools entries not yet back from the D-Tools calendar
+/* v11.73.0 Off days and blocked days (techDays): installers who are off, or working but not to be scheduled. Added and removed
+   only by Anthony (admin) and the install teams. Shown on the calendar ("Off: All" when everyone, else the names); the
+   Send-job-to-D-Tools form and team requests refuse those people on those days, and the red banner flags anything already
+   scheduled on one. Doc: {type 'off'|'block', dates[], to (last date), people[] (first names, lower case), all, note, by, byName, at} */
+let DAYS = [];
+const capN = n => n ? n[0].toUpperCase() + n.slice(1) : '';
+const allTechs = () => [...TEAMS.SF.names, ...TEAMS.LA.names];
+const dayWho = x => x.all ? 'All' : (x.people || []).map(capN).join(', ');
+const canDays = () => !!ME && (ME.access === 'admin' || ME.role === 'tech');
+const dayOn = (x, teamF) => !teamF || x.all || (x.people || []).some(n => TEAMS[teamF].names.includes(n));
+const fn1 = p => String(p || '').trim().split(/[\s@.]+/)[0].toLowerCase();
+function dayHits(names, dates) {
+  const out = []; names = [...new Set(names.map(fn1).filter(Boolean))];
+  DAYS.forEach(x => (x.dates || []).filter(d => dates.includes(d)).forEach(d => (x.all ? names : names.filter(n => (x.people || []).includes(n))).forEach(n => out.push({ n, d, type: x.type, note: x.note || '' }))));
+  return out;
+}
+window.asbcDayConflicts = (people, dates) => dayHits(people || [], dates || []).map(h => `${capN(h.n)} is ${h.type === 'off' ? 'off' : 'blocked (not to be scheduled)'} on ${dayLbl(h.d)}`);
+function dayConf() {  // things already on the calendar for someone who is off or blocked that day
+  const today = ymd(new Date()), out = [];
+  ALLEV.filter(e => e.date >= today).forEach(e => dayHits(e.people || [], [e.date]).forEach(h => out.push(`${capN(h.n)} ${h.type === 'off' ? 'is off' : 'is blocked'} ${dayLbl(h.d)} but is on ${e.name}`)));
+  JOBS.forEach(q => ((q.schedule || {}).dates || []).filter(d => d >= today).forEach(d => dayHits(((q.schedule || {}).techs || []).map(nameOf), [d]).forEach(h => out.push(`${capN(h.n)} ${h.type === 'off' ? 'is off' : 'is blocked'} ${dayLbl(h.d)} but is on ${label(q)}`))));
+  return [...new Set(out)].slice(0, 12);
+}
+function dayHtml(x, day) {
+  return `<div class="aev offr ${x.type}"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${x.type === 'off' ? 'OFF' : 'BLOCKED · NOT AVAILABLE TO SCHEDULE'}</span>${esc(dayWho(x))}</div>
+    <div class="meta">${day}${(x.dates || []).length > 1 ? esc(dayLbl(x.dates[0]) + ' – ' + dayLbl(x.dates[x.dates.length - 1]) + ' · ') : ''}added by ${esc(x.byName || nameOf(x.by))}</div>${x.note ? `<div class="desc">${esc(x.note)}</div>` : ''}
+    ${canDays() ? `<div style="margin-top:6px"><button class="btn" style="height:28px;font-size:12px" data-tdrm="${esc(x._id)}">Remove</button></div>` : ''}</div></div>`;
+}
+/* v11.73.0 tap-to-mark: pick Off or Blocked and who, then tap days on the calendar. Tapping a day again with the same
+   choice takes those people back off it. "Add a range…" opens the form for longer stretches (vacations). */
+let MARK = null;
+function markBar() {
+  const el = document.getElementById('markBar');
+  if (!MARK) { el.style.display = 'none'; el.innerHTML = ''; document.body.classList.remove('marking'); return; }
+  document.body.classList.add('marking'); el.style.display = 'flex';
+  const all = MARK.people.length === allTechs().length;
+  el.innerHTML = `<b style="color:#6B21A8">Tap days to mark:</b>
+    <button class="mchip ${MARK.type === 'off' ? 'on' : ''}" data-mt="off">Off day</button><button class="mchip blk ${MARK.type === 'block' ? 'on' : ''}" data-mt="block">⛔ Blocked</button>
+    <span style="color:#6B7280">for</span><button class="mchip ${all ? 'on' : ''}" data-mp="*">Everyone</button>${allTechs().map(n => `<button class="mchip ${MARK.people.includes(n) ? 'on' : ''}" data-mp="${n}">${capN(n)}</button>`).join('')}
+    <span style="flex:1"></span><a href="#" data-mrange style="color:#6B21A8;font-weight:600">Add a range…</a><button class="btn" data-mdone style="height:32px;background:#7E22CE;border-color:#7E22CE;color:#fff">Done</button>
+    <div style="flex-basis:100%;color:#6B7280;font-size:12px">${MARK.people.length ? 'Tap a day to mark ' + (all ? 'everyone' : MARK.people.map(capN).join(', ')) + (MARK.type === 'off' ? ' off' : ' blocked') + '; tap it again to undo.' : 'Pick who first.'}</div>`;
+}
+document.getElementById('markBar').addEventListener('click', e => {
+  const b = e.target.closest('[data-mt],[data-mp],[data-mdone],[data-mrange]'); if (!b || !MARK) return; e.preventDefault();
+  if (b.dataset.mt) MARK.type = b.dataset.mt;
+  else if (b.dataset.mp === '*') MARK.people = MARK.people.length === allTechs().length ? [] : allTechs();
+  else if (b.dataset.mp) MARK.people = MARK.people.includes(b.dataset.mp) ? MARK.people.filter(n => n !== b.dataset.mp) : MARK.people.concat(b.dataset.mp);
+  else if ('mdone' in b.dataset) MARK = null;
+  else if ('mrange' in b.dataset) { MARK = null; markBar(); return daysForm(); }
+  markBar();
+});
+async function markDay(k) {
+  if (!MARK || !MARK.people.length) return flash('Pick who to mark first (Everyone or names).');
+  const sel = MARK.people.slice(), mine = DAYS.find(x => x.type === MARK.type && (x.dates || []).length === 1 && x.dates[0] === k);
+  try {
+    if (mine) {  // add the picked people to that day's entry, or take them off if they're all on it already
+      const on = sel.every(n => (mine.people || []).includes(n)), people = on ? (mine.people || []).filter(n => !sel.includes(n)) : [...new Set((mine.people || []).concat(sel))];
+      if (!people.length) { await db.collection('techDays').doc(mine._id).delete(); DAYS = DAYS.filter(x => x !== mine); }
+      else { const all = allTechs().every(n => people.includes(n)); await db.collection('techDays').doc(mine._id).update({ people, all, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() }); Object.assign(mine, { people, all, byName: ME.name || ME.email }); }
+    } else {
+      const d = { type: MARK.type, dates: [k], to: k, people: sel, all: sel.length === allTechs().length, note: '', by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
+      const ref = await db.collection('techDays').add(d); DAYS.push(Object.assign({ _id: ref.id }, d));
+    }
+    SEL = k; render();
+  } catch (x) { flash('Could not save: ' + esc(x.message || x)); }
+}
+function daysForm() {
+  document.querySelectorAll('.icbg').forEach(x => x.remove());
+  const bg = document.createElement('div'); bg.className = 'icbg';
+  const today = ymd(new Date()), def = SEL && SEL >= today ? SEL : today, mine = fn1(ME.email);
+  bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Off or blocked days"><div class="ich"><div class="ict">Off / blocked days</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
+    <label>Type</label><div style="display:flex;gap:6px;flex-wrap:wrap">
+      <label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-weight:600"><input type="radio" name="tdType" value="off" checked style="width:auto;height:auto"> Off day</label>
+      <label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-weight:600"><input type="radio" name="tdType" value="block" style="width:auto;height:auto"> Blocked (working, don't schedule)</label></div>
+    <label>Who</label><div id="tdWho" style="display:flex;gap:6px;flex-wrap:wrap">
+      <label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-weight:700"><input type="checkbox" id="tdAll" style="width:auto;height:auto"> Everyone</label>
+      ${allTechs().map(n => `<label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px"><input type="checkbox" value="${n}" ${n === mine ? 'checked' : ''} style="width:auto;height:auto"> ${capN(n)}</label>`).join('')}</div>
+    <div class="rqrow"><div><label for="tdD1">First day</label><input type="date" id="tdD1" required value="${def}"></div><div><label for="tdD2">Last day</label><input type="date" id="tdD2" value="${def}"></div></div>
+    <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="tdWk" style="width:auto;height:auto"> Weekdays only (skip Sat/Sun)</label>
+    <label for="tdNote">Note (optional)</label><input id="tdNote" maxlength="200" placeholder="e.g. vacation, training, store inventory">
+    <div id="tdErr" style="color:#B42318;font-size:13px;margin-top:6px"></div>
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="submit" class="btn" id="tdGo" style="background:#7E22CE;border-color:#7E22CE;color:#FFFFFF">Save</button></div></form>`;
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
+  const boxes = () => [...bg.querySelectorAll('#tdWho input[value]')];
+  bg.querySelector('#tdAll').onchange = e => boxes().forEach(b => { b.checked = e.target.checked; });
+  bg.querySelector('#tdWho').addEventListener('change', e => { if (e.target.value) bg.querySelector('#tdAll').checked = boxes().every(b => b.checked); });
+  bg.querySelector('#tdD1').onchange = e => { const to = bg.querySelector('#tdD2'); to.min = e.target.value; if (!to.value || to.value < e.target.value) to.value = e.target.value; };
+  bg.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault(); const err = bg.querySelector('#tdErr'), go = bg.querySelector('#tdGo');
+    const a = bg.querySelector('#tdD1').value, z = bg.querySelector('#tdD2').value || a, wk = bg.querySelector('#tdWk').checked, dates = [];
+    if (z < a) { err.textContent = 'The last day must be on or after the first day.'; return; }
+    for (let x = a; x <= z && dates.length < 62; x = ymd(new Date(new Date(x + 'T12:00:00').getTime() + 864e5))) { const w = new Date(x + 'T12:00:00').getDay(); if (!wk || (w > 0 && w < 6)) dates.push(x); }
+    const people = boxes().filter(b => b.checked).map(b => b.value), all = people.length === allTechs().length;
+    if (!people.length) { err.textContent = 'Pick who (or Everyone).'; return; }
+    if (!dates.length) { err.textContent = 'No days in that range.'; return; }
+    const d = { type: bg.querySelector('input[name=tdType]:checked').value, dates, to: dates[dates.length - 1], people, all, note: bg.querySelector('#tdNote').value.trim().slice(0, 200), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
+    go.disabled = true; err.textContent = '';
+    try { const ref = await db.collection('techDays').add(d); DAYS.push(Object.assign({ _id: ref.id }, d)); bg.remove(); VIEW = new Date(dates[0] + 'T12:00:00'); VIEW.setDate(1); SEL = dates[0]; render();
+      const busy = dayConf(); if (busy.length) flash('<b>Heads up:</b> ' + esc(busy.join(' · ')) + '. Move those in D-Tools if needed.'); }
+    catch (x) { go.disabled = false; err.textContent = 'Could not save: ' + (x.message || x); }
+  });
+  document.body.appendChild(bg);
+}
 const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev';
 const REQ_TYPES = ['Install', 'Repair', 'Store Help', 'Product Move', 'Event Help'], REQ_SCHED = { LA: 'ivan', SF: 'eugene' };
 VIEW.setDate(1);
@@ -201,14 +315,16 @@ function render() {
   Object.values(byDay).forEach(l => l.sort((a, b) => String(a._sort).localeCompare(String(b._sort))));
   const holds = {}; REQS.forEach(r => { if (teamF && r.team !== teamF) return; reqDates(r).forEach(d => (holds[d] = holds[d] || []).push(r)); });
   PEND.forEach(x => (x.dates || []).forEach(d => (holds[d] = holds[d] || []).push({ _pend: x })));
+  const dmap = {}; DAYS.forEach(x => { if (!dayOn(x, teamF)) return; (x.dates || []).forEach(d => { (dmap[d] = dmap[d] || []).push(x); (holds[d] = holds[d] || []).push({ _day: x }); }); });  // v11.73.0
   const today = ymd(new Date());
   let html = '<div class="grid">' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="dow">${d}</div>`).join('');
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d), evs = byDay[k] || [];
     if (i === 35 && d.getMonth() !== m) break;
-    html += `<div class="day ${d.getMonth() !== m ? 'out' : ''} ${k === today ? 'today' : ''} ${k === SEL ? 'sel' : ''} ${holds[k] && holds[k].some(r => !r._pend) ? 'hold' : ''}" data-day="${k}"><span class="num">${d.getDate()}</span>` +
+    html += `<div class="day ${d.getMonth() !== m ? 'out' : ''} ${k === today ? 'today' : ''} ${k === SEL ? 'sel' : ''} ${holds[k] && holds[k].some(r => !r._pend && !r._day) ? 'hold' : ''} ${(dmap[k] || []).some(x => x.all && x.type === 'off') ? 'offall' : ''}" data-day="${k}"><span class="num">${d.getDate()}</span>` +
+      (dmap[k] || []).map(x => `<span class="offt ${x.type}" title="${esc((x.type === 'off' ? 'Off: ' : 'Blocked (not available to schedule): ') + dayWho(x) + (x.note ? ' · ' + x.note : ''))}">${x.type === 'off' ? 'Off' : '⛔ Blocked'}: ${esc(dayWho(x))}</span>`).join('') +
       (holds[k] || []).filter(r => r._pend).map(r => `<span class="pendt" title="${esc(pendTitle(r._pend))}">${r._pend.status === 'failed' ? '⚠' : '⏳'} ${esc(r._pend.kind === 'followup' ? 'Follow-up' : r._pend.name)} · ${esc(r._pend.pname || r._pend.number)}</span>`).join('') +
-      (holds[k] || []).filter(r => !r._pend).map(r => `<span class="holdt" title="${esc('Hold request: ' + reqWho(r) + ' · ' + r.type + ' · ' + reqSpan(r) + (r.details ? ' · ' + r.details : ''))}">(hold request) ${esc(r.techs && r.techs.length ? r.techs.join(', ') : r.team)} · ${esc(r.type)}</span>`).join('') +
+      (holds[k] || []).filter(r => !r._pend && !r._day).map(r => `<span class="holdt" title="${esc('Hold request: ' + reqWho(r) + ' · ' + r.type + ' · ' + reqSpan(r) + (r.details ? ' · ' + r.details : ''))}">(hold request) ${esc(r.techs && r.techs.length ? r.techs.join(', ') : r.team)} · ${esc(r.type)}</span>`).join('') +
       evs.filter(q => q._hol).map(q => `<span class="hol" title="${esc(q._hol)}">${esc(q._hol)}</span>`).join('') +
       evs.filter(q => !q._hol).slice(0, 4).map(q => q._ev ? `<div class="ev dt ${q._team} ${q._ev.kind === 'event' ? 'cev' : ''} ${/complete/i.test(q._ev.status) || (/installed|completed/i.test(q._ev.stage) && k < today) ? 'done' : ''}" data-ev="${esc(q._ev.id)}" style="cursor:pointer" title="${esc(q._ev.name)} · ${esc(q._win)}${q._ev.desc ? ' · ' + esc(q._ev.desc) : ''}"><b><span class="dtb">${q._ev.kind === 'event' ? 'EVT' : 'D-T'}</span>${esc(q._ev.name)}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></div>`
         : `<a class="ev ${q._team} ${['submitted', 'closed'].includes(q.status) ? 'done' : ''}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}" title="${esc(label(q))} · ${esc(q._win)}${((q.schedule || {}).notes || []).length ? ' · ' + esc(q.schedule.notes.join(' / ')) : ''}"><b>${CONF.some(c => c.date === k && [c.a, c.b].includes(label(q))) ? '<span class="warn">⚠</span>' : ''}${esc(label(q))}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></a>`).join('') +
@@ -217,6 +333,7 @@ function render() {
   document.getElementById('cal').innerHTML = html + '</div>';
   const mk = y + '-' + String(m + 1).padStart(2, '0'), cm = CONF.filter(c => c.date.startsWith(mk) || (c.date >= today && c.date <= ymd(new Date(Date.now() + 14 * 864e5))));
   document.getElementById('conf').innerHTML = cm.length ? `<div class="conf"><b>⚠ Crew double-booked:</b> ${cm.map(c => esc(c.techName.split(' ')[0] + ' ' + new Date(c.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }) + ' — ' + c.a + ' + ' + c.b)).join(' · ')}</div>` : '';
+  { const dc = dayConf(); if (dc.length) document.getElementById('conf').insertAdjacentHTML('beforeend', `<div class="conf"><b>⚠ Scheduled on an off / blocked day:</b> ${esc(dc.join(' · '))}</div>`); }  // v11.73.0
   if (CREW) renderCrew();
   renderAgenda(byDay, holds);
 }
@@ -228,7 +345,7 @@ function renderAgenda(byDay, holds) {
   const title = SEL ? new Date(SEL + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : 'This month';
   box.innerHTML = `<h3>${esc(title)}${SEL ? ' <button class="btn" style="height:28px;font-size:11px;margin-left:6px" onclick="SEL=null;render()">Show whole month</button>' : ''}</h3>` +
     (days.flatMap(k => (holds[k] || []).map(r => ({ k, r })).concat((byDay[k] || []).map(q => ({ k, q })))).map(({ k, q, r }) => { const day = SEL ? '' : esc(new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ';
-      if (r) return r._pend ? pendHtml(r._pend, day) : holdHtml(r, day);
+      if (r) return r._pend ? pendHtml(r._pend, day) : r._day ? dayHtml(r._day, day) : holdHtml(r, day);
       if (q._hol) return `<div class="aev holr"><div style="flex:1;min-width:0"><div class="nm" style="color:#0F766E">${esc(q._hol)}</div><div class="meta">${day}Holiday</div></div></div>`;
       if (q._ev) { const e = q._ev; return `<div class="aev dt ${q._team} ${e.kind === 'event' ? 'cev' : ''}" data-ev="${esc(e.id)}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${e.kind === 'event' ? 'COMPANY EVENT · NO LABOR' : 'D-TOOLS'}</span>${esc(e.name)}</div>
         <div class="meta">${day}${esc(q._win)}${wxBadge(q, k)} · ${esc(e.people.join(', ') || 'Nobody assigned')}${e.client ? ' · ' + esc(e.client) : ''}${e.address ? ' · ' + esc(e.address) : ''}</div>${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>${teamTag(q._team)}</div>`; }
@@ -303,6 +420,9 @@ function reqForm() {
     if (!TEAMS[d.team] || !REQ_TYPES.includes(d.type) || !/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !d.start || !d.details) { err.textContent = 'Fill in team, type, date, time and details.'; return; }
     if (d.date < today) { err.textContent = 'Pick today or a later date.'; return; }
     if (d.end && d.end <= d.start) { err.textContent = 'The end time must be after the start time.'; return; }
+    { const who = d.techs.length ? d.techs : TEAMS[d.team].names, hit = dayHits(who, d.dates);  // v11.73.0 off / blocked days
+      const bad = d.techs.length ? hit : hit.filter(h => d.dates.includes(h.d) && who.every(n => hit.some(y => y.d === h.d && y.n === n)));
+      if (bad.length) { err.textContent = [...new Set(bad.map(h => capN(h.n) + ' is ' + (h.type === 'off' ? 'off' : 'blocked') + ' on ' + dayLbl(h.d)))].slice(0, 4).join(' · ') + '. Pick other days or people.'; return; } }
     go.disabled = true; go.textContent = 'Sending…'; err.textContent = '';
     try {
       const ref = await db.collection('teamRequests').add(Object.assign({ at: firebase.firestore.FieldValue.serverTimestamp() }, d));
@@ -315,6 +435,11 @@ function reqForm() {
   document.body.appendChild(bg); bg.querySelector(mine ? '#rqType' : '#rqTeam').focus();
 }
 document.getElementById('reqBtn').onclick = () => { if (ME) reqForm(); };
+document.getElementById('agenda').addEventListener('click', async e => {  // v11.73.0 remove an off / blocked day
+  const b = e.target.closest('[data-tdrm]'); if (!b || !canDays()) return; e.preventDefault(); e.stopPropagation();
+  if (!confirm('Remove this off / blocked day?')) return; b.disabled = true;
+  try { await db.collection('techDays').doc(b.dataset.tdrm).delete(); DAYS = DAYS.filter(x => x._id !== b.dataset.tdrm); render(); } catch (x) { b.disabled = false; flash('Could not remove: ' + esc(x.message || x)); }
+}, true);
 document.getElementById('agenda').addEventListener('click', async e => {
   const b = e.target.closest('[data-rq]'); if (!b) return; e.preventDefault(); b.disabled = true;
   try { await db.collection('teamRequests').doc(b.dataset.rq).update({ status: b.dataset.st, closedBy: ME.email, closedAt: firebase.firestore.FieldValue.serverTimestamp() });
@@ -546,6 +671,9 @@ document.getElementById('prev').onclick = () => { VIEW.setMonth(VIEW.getMonth() 
 document.getElementById('next').onclick = () => { VIEW.setMonth(VIEW.getMonth() + 1); SEL = null; render(); };
 document.getElementById('today').onclick = () => { VIEW = new Date(); VIEW.setDate(1); SEL = ymd(new Date()); render(); };
 document.getElementById('teamF').onchange = render;
+document.getElementById('cal').addEventListener('click', e => {  // v11.73.0 tap-to-mark off / blocked days
+  if (!MARK) return; const d = e.target.closest('.day'); if (!d || !d.dataset.day) return; e.preventDefault(); e.stopPropagation(); markDay(d.dataset.day);
+}, true);
 document.getElementById('cal').addEventListener('click', e => { if (e.target.closest('.ev') && window.innerWidth > 700) { const c = e.target.closest('[data-q],[data-ev]'); if (c) { e.preventDefault(); c.dataset.q ? infoJob(c.dataset.q) : infoEv(c.dataset.ev); } return; } const d = e.target.closest('.day'); if (!d) return; e.preventDefault(); SEL = d.dataset.day === SEL ? null : d.dataset.day; render(); if (SEL) document.getElementById('agenda').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 firebase.auth().onAuthStateChanged(async u => {
   if (!u || !u.emailVerified) { document.getElementById('cal').innerHTML = '<div class="empty">Sign in (and confirm your email) on the <a href="./" style="color:#1F6FD1">calculator</a> first, then reopen the Calendar.</div>'; return; }
@@ -564,6 +692,7 @@ firebase.auth().onAuthStateChanged(async u => {
   const evP = db.collection('config').doc('dtoolsEvents').get().catch(() => null);
   const pdP = ['admin', 'management', 'director', 'assistant'].includes(ME.access) ? db.collection('pipeline').doc('data').get().catch(() => null) : Promise.resolve(null);
   const rqP = db.collection('teamRequests').where('status', '==', 'hold').get().catch(() => null);
+  const tdP = db.collection('techDays').where('to', '>=', ymd(new Date(Date.now() - 62 * 864e5))).get().catch(() => null);  // v11.73.0
   const docs = (await qP).docs;
   JOBS = docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.jobDeleted && !q.isTemplate && ((q.schedule || {}).dates || []).length);
   // v8.32.0: D-Tools calendar events that are not a calculator job (other PMs' installs, finished projects), refreshed hourly by the D-Tools pull
@@ -574,6 +703,8 @@ firebase.auth().onAuthStateChanged(async u => {
   try { CONF = window.asbcConflicts ? asbcConflicts(ALLEV.filter(e => e.date >= ymd(new Date())), USERS) : []; } catch (e) { CONF = []; }  // v9.3.0
   if (['admin', 'management', 'director', 'assistant'].includes(ME.access)) try { const pd = await pdP; if (!pd) throw 0; PIPE = pd.exists ? (JSON.parse(pd.data().json || '{}').projects || {}) : {}; Object.values(PIPE).forEach(p => { if (p.url) PURL[pfold(p.name)] = p.url; }); } catch (e) {}  // v10.3.0
   try { REQS = (await rqP).docs.map(d => ({ _id: d.id, ...d.data() })); } catch (e) { REQS = []; }  /* v11.42.0 */
+  try { DAYS = (await tdP).docs.map(d => ({ _id: d.id, ...d.data() })); } catch (e) { DAYS = []; }  /* v11.73.0 */
+  if (canDays()) { const b = document.getElementById('daysBtn'); b.style.display = ''; b.onclick = () => { MARK = MARK ? null : { type: 'off', people: ME.role === 'tech' ? [fn1(ME.email)].filter(n => allTechs().includes(n)) : [] }; markBar(); if (MARK) document.getElementById('markBar').scrollIntoView({ block: 'nearest' }); }; }
   await loadPend();  // v11.68.0
   { const qd = new URLSearchParams(location.search).get('date'); if (/^\d{4}-\d{2}-\d{2}$/.test(qd || '')) { VIEW = new Date(qd + 'T12:00:00'); VIEW.setDate(1); SEL = qd; } }
   if (window.asbcDtTasks && asbcDtTasks.canSend(ME)) { const b = document.getElementById('dtBtn'); b.style.display = ''; b.onclick = () => asbcDtTasks.form(ME, USERS, SEL); asbcDtTasks.badge(ME); }  // v11.65.0

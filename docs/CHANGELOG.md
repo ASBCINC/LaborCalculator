@@ -743,3 +743,8 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 
 ## v11.72.1 (Dec 21, 2026): recap PDFs actually reach D-Tools
 - The 14 recap PDFs parked Dec 20 never uploaded: the relay turned each PDF into base64 text on the way out, which runs out of Worker CPU time on PDFs with photos, and the push skipped them without a word. Now the PDF travels as raw bytes both ways (/recap put with Content-Type application/pdf; get returns the bytes), the push logs each recap it fetches (or why not), and a PDF that expired from the relay is cleared so the 24/7 PC builds it again.
+
+## v11.73.0 (Dec 21, 2026): off days and blocked days on the Install Calendar
+- New "Off / blocked days" button (admins and install teams only; rules: techDays create/update/delete = admin or role tech) turns on tap-to-mark: a bar to pick Off day or Blocked and Everyone / individual installers, then tap days on the calendar (tap again to undo; one entry per day and type, people added/removed). "Add a range…" opens a form for longer stretches with a note. Off day = installer not working; Blocked = working but not to be scheduled.
+- Calendar: purple "Off: All" / "Off: Ivan, Mina" and red "⛔ Blocked: Joseph" lines in the day box (striped day when everyone is off), agenda rows with Remove; team filter respected.
+- Enforced: Send job to D-Tools refuses off/blocked people on those days; Request Team Scheduling refuses named techs who are off/blocked, or a whole team when everyone on it is; a red banner lists anything already on the D-Tools calendar (or a calculator job) for someone who is off/blocked that day.
