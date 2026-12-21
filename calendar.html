@@ -87,7 +87,9 @@ select { background:var(--tc-card,#FFFFFF); border:1px solid var(--line); color:
 #markBar .mchip.on { background:#7E22CE; border-color:#7E22CE; color:#fff; }
 #markBar .mchip.blk.on { background:#B42318; border-color:#B42318; }
 body.marking #cal .day { cursor:copy; } body.marking #cal { outline:2px dashed #7E22CE; outline-offset:4px; border-radius:10px; }
-.day.offall { background:repeating-linear-gradient(135deg,#FAF5FF,#FAF5FF 6px,#F3E8FF 6px,#F3E8FF 12px); }
+.day.offall { background:#EEF0F3; } .day.offall .num { color:#8B8F98; }  /* v11.75.1 days off: plain grey, no stripes */
+html[data-theme="dark"] .day.offall { background:#0E0F11; } html[data-theme="dark"] .day.offall .num { color:#6B6F78; }
+html[data-theme="dark"] .day.offall .offt:not(.block):not(.work) { color:#8B8F98; }
 .aev.offr { border-left:4px solid #7E22CE; } .aev.offr.block { border-left-color:#B42318; }
 .holdt { display:block; font-size:10px; font-weight:800; color:var(--tc-warn,#92400E); margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .aev.hold { border-left-color:#F59E0B; background:#FFFBEB; cursor:default; } .aev.hold .dtb { color:var(--tc-warn,#92400E); }

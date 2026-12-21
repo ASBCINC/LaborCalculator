@@ -760,3 +760,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 - scripts/build_theme_vars.py (run once): 635 fixed light colors in pages, CSS and UI scripts became var(--tc-*, <same color>), so the light look is unchanged. Print blocks, signoff.html and the built files were left alone.
 - tools.css: html[data-theme="dark"] block (black #0A0A0B, cards #141519, gold #C7A66A, white text, brightened status colors, black text on gold buttons, black sidebar with a gold active item; prints stay white). Also sets the pages' own --gold/--bg/--card/--line/--muted.
 - diag.js sets the theme before the page draws: ?theme=dark or ?theme=light chooses it and remembers it on that device. sidebar.js shows a "☾ Black & gold / ☀ Light mode" switch only on devices that used ?theme= once (window.ASBC_THEME_SWITCH turns it on for everyone in v12). Nobody else sees any change.
+
+## v11.75.1 (Dec 21, 2026)
+- Install Calendar: days off for everyone (weekends, holidays, Off: All) are plain grey instead of purple stripes, darker grey in black & gold with the "Off" label toned down.
