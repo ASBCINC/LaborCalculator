@@ -838,3 +838,7 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   order status and brand (up to 200). New jobs_parts() copies it onto every open job of Anthony's projects each run (the retired calendar
   import used to do this); jobs on other PMs' projects get it through other_jobs_labor as before.
 - The job's Parts card uses it first (grouped by room, order status shown), so techs see parts without creating a D-Tools task.
+
+## v13.7.0 (Dec 21, 2026): ASBC logo
+- New ASBC wordmark (white "asbc" on black, traced to a vector from the logo Anthony sent): sidebar (wordmark + "Tools"), browser tab icon
+  (tools-favicon.svg), app icons (icon-192/512, maskable, apple-touch, tools-* copies) and the client sign-off page logo (asbc-logo.png).
