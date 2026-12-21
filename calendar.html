@@ -396,9 +396,9 @@ async function loadPend() {
 window.asbcPendReload = async () => { await loadPend(); render(); };
 function holdHtml(r, day) {
   const can = canClear(r), when = r.start ? t12(r.start) + (r.end ? '–' + t12(r.end) : '') : 'Time TBD';
-  return `<div class="aev hold"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">HOLD REQUEST</span>${esc(r.type)} · ${esc(reqWho(r))}</div>
+  return `<div class="aev hold"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">HOLD REQUEST</span>${esc(r.type)} · ${esc(reqWho(r))}${r.project ? ' · ' + esc((r.project.number ? r.project.number + ' ' : '') + r.project.name) : ''}</div>
     <div class="meta">${day}${esc(when)}${reqDates(r).length > 1 ? ' · ' + esc(reqSpan(r)) : ''} · requested by ${esc(r.byName || nameOf(r.by))}</div>${r.details ? `<div class="desc">${esc(r.details)}</div>` : ''}
-    ${can ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" style="height:30px" data-rq="${esc(r._id)}" data-st="scheduled">Scheduled, clear hold</button><button class="btn" style="height:30px" data-rq="${esc(r._id)}" data-st="cancelled">Cancel request</button></div>` : ''}</div>${teamTag(r.team)}</div>`;
+    ${can ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${window.asbcDtTasks && asbcDtTasks.canApprove(ME) ? `<button class="btn" style="height:30px;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" data-rqsched="${esc(r._id)}">Schedule it</button>` : ''}<button class="btn" style="height:30px" data-rq="${esc(r._id)}" data-st="scheduled">Scheduled, clear hold</button><button class="btn" style="height:30px" data-rq="${esc(r._id)}" data-st="cancelled">Cancel request</button></div>` : ''}</div>${teamTag(r.team)}</div>`;
 }
 /* v11.48.0 multi-day requests (r.dates) and specific technicians (r.techs = first names) */
 const reqDates = r => (r.dates && r.dates.length ? r.dates : [r.date]).slice().sort();
@@ -421,6 +421,7 @@ function reqForm() {
   bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Request Team Scheduling"><div class="ich"><div class="ict">Request Team Scheduling</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
     <label for="rqTeam">Team</label><select id="rqTeam" required><option value="">Choose a team</option>${Object.keys(TEAMS).sort().map(t => `<option value="${t}" ${t === mine ? 'selected' : ''}>${TEAMS[t].label} (${TEAMS[t].names.map(n => n[0].toUpperCase() + n.slice(1)).join(', ')})</option>`).join('')}</select>
     <label for="rqType">Type</label><select id="rqType" required><option value="">Choose a type</option>${REQ_TYPES.map(t => `<option>${t}</option>`).join('')}</select>
+    <label for="rqProj">Project or opportunity (optional)</label><input id="rqProj" list="rqProjL" placeholder="Loading projects and opportunities…" autocomplete="off"><datalist id="rqProjL"></datalist>
     <label>Technicians</label><div id="rqTechs" style="display:flex;gap:6px;flex-wrap:wrap"></div><div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:2px">Leave all unchecked for whoever is available on the team.</div>
     <div class="rqrow"><div><label for="rqDate">First day</label><input type="date" id="rqDate" required min="${today}" value="${def}"></div><div><label for="rqTo">Last day</label><input type="date" id="rqTo" min="${today}" value="${def}"></div></div>
     <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="rqWk" checked style="width:auto;height:auto"> Weekdays only (skip Sat/Sun)</label>
@@ -432,13 +433,24 @@ function reqForm() {
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
   const fillTechs = () => { const t = bg.querySelector('#rqTeam').value; bg.querySelector('#rqTechs').innerHTML = t ? TEAMS[t].names.map(n => `<label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;margin:0;font-weight:600;color:var(--tc-tx,#1F2937)"><input type="checkbox" value="${n[0].toUpperCase() + n.slice(1)}" style="width:auto;height:auto"> ${n[0].toUpperCase() + n.slice(1)}</label>`).join('') : '<span style="color:var(--tc-muted,#4B5563);font-size:13px">Choose a team first.</span>'; };
   bg.querySelector('#rqTeam').onchange = fillTechs; fillTechs();
+  // v13.9.0 pick the D-Tools project (won, in delivery) or open opportunity the request is for
+  let OPPS = []; const optOf = o => (o.number ? o.number + ' — ' : '') + o.name;
+  db.collection('opportunities').get().then(s => { OPPS = s.docs.map(x => ({ opp: x.id, ...x.data() })).filter(o => o.name && !/lost|on hold/i.test(o.stage || '') && !/lost/i.test(o.stageGroup || ''))
+      .map(o => Object.assign(o, { kind: o.stageGroup === 'In Progress' ? 'project' : 'opportunity' })).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'project' ? -1 : 1) || String(a.name).localeCompare(String(b.name)));
+    const el = bg.querySelector('#rqProjL'); if (el) el.innerHTML = OPPS.map(o => `<option value="${esc(optOf(o))}">${esc((o.kind === 'project' ? 'Project' : 'Opportunity') + ' · ' + (o.stage || '') + (o.clientName ? ' · ' + o.clientName : ''))}</option>`).join('');
+    const i = bg.querySelector('#rqProj'); if (i) i.placeholder = OPPS.length ? 'Type a number, name or client' : 'Could not load the list (type it in)'; }).catch(() => {});
+  bg.querySelector('#rqProj').onchange = e => { const o = OPPS.find(x => optOf(x) === e.target.value.trim()); const det = bg.querySelector('#rqDet');
+    if (o && !det.value.trim()) det.value = (o.clientName ? o.clientName + ' · ' : '') + o.name + '\n'; };
   bg.querySelector('#rqDate').onchange = e => { const to = bg.querySelector('#rqTo'); to.min = e.target.value; if (!to.value || to.value < e.target.value) to.value = e.target.value; };
   bg.querySelector('form').addEventListener('submit', async e => {
     e.preventDefault(); const v = id => bg.querySelector('#' + id).value.trim(), err = bg.querySelector('#rqErr'), go = bg.querySelector('#rqGo');
     const a = v('rqDate'), z = v('rqTo') || a, wk = bg.querySelector('#rqWk').checked, dates = [];
     if (/^\d{4}-\d{2}-\d{2}$/.test(a) && z >= a) for (let x = a; x <= z && dates.length < 31; x = ymd(new Date(new Date(x + 'T12:00:00').getTime() + 864e5))) { const w = new Date(x + 'T12:00:00').getDay(); if (!wk || (w > 0 && w < 6) || x === a) dates.push(x); }
     if (z < a) { err.textContent = 'The last day must be on or after the first day.'; return; }
+    const pt = v('rqProj'), po = OPPS.find(x => optOf(x) === pt);
+    const project = po ? { opp: po.opp, number: po.number || '', name: po.name, client: po.clientName || '', kind: po.kind, rep: po.owner || '' } : pt ? { name: pt.slice(0, 120), kind: 'text' } : null;
     const d = { team: v('rqTeam'), type: v('rqType'), date: dates[0] || a, dates, techs: [...bg.querySelectorAll('#rqTechs input:checked')].map(x => x.value), start: v('rqStart'), end: v('rqEnd'), details: v('rqDet'), by: ME.email, byName: ME.name || ME.email, status: 'hold' };
+    if (project) d.project = project;  // v13.9.0
     /* v11.43.0 (v13.0.0: jobs on the Install Calendar) events already on that day for the team; a NEW one there later clears the hold (scripts/daily_alerts.py) */
     d.baseline = ALLEV.filter(x => String(x.id).startsWith('q:') && d.dates.includes(x.date) && [d.team, 'BOTH'].includes(teamOfNames(x.people))).map(x => String(x.id));  // v13.0.0 jobs in ASBC Tools
     if (!TEAMS[d.team] || !REQ_TYPES.includes(d.type) || !/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !d.start || !d.details) { err.textContent = 'Fill in team, type, date, time and details.'; return; }
@@ -460,6 +472,12 @@ function reqForm() {
   document.body.appendChild(bg); bg.querySelector(mine ? '#rqType' : '#rqTeam').focus();
 }
 document.getElementById('reqBtn').onclick = () => { if (ME) reqForm(); };
+// v13.9.0 "Schedule it" on a hold: opens Schedule job filled in from the request; once it's on the calendar the hold clears itself
+document.getElementById('agenda').addEventListener('click', e => { const b = e.target.closest('[data-rqsched]'); if (!b || !window.asbcDtTasks) return; e.preventDefault(); e.stopPropagation();
+  const r = REQS.find(x => x._id === b.dataset.rqsched); if (!r) return;
+  const full = n => (Object.values(USERS).find(u => u && u.role === 'tech' && first(String(u.name || '')) === String(n).toLowerCase()) || {}).name || '';
+  asbcDtTasks.form(ME, USERS, reqDates(r)[0], { reqId: r._id, project: r.project || null, dates: reqDates(r), people: (r.techs || []).map(full).filter(Boolean), start: r.start || '', end: r.end || '', desc: r.details || '', type: r.type });
+}, true);
 document.getElementById('agenda').addEventListener('click', async e => {  // v11.73.0 remove an off / blocked day
   const b = e.target.closest('[data-tdrm]'); if (!b || !canDays()) return; e.preventDefault(); e.stopPropagation();
   if (!confirm('Remove this off / blocked day?')) return; b.disabled = true;

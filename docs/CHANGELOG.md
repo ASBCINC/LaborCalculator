@@ -850,3 +850,10 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   apply-decision.yml -> quote.staged, checked against the job's rep). No reminder is sent once a job is marked staged.
 - The Install Calendar job card and the "Verify job is good to go" check count the rep's confirmation as staged. The parts list from
   D-Tools still shows on the job.
+
+## v13.9.0 (Dec 21, 2026): Team scheduling requests pick a project or opportunity
+- Request Team Scheduling has a "Project or opportunity" picker (D-Tools projects in delivery first, then open opportunities, from the
+  opportunities collection; free text allowed). Saved on the request as project {opp, number, name, client, kind, rep}; shown on the
+  hold and on the Teams card to Anthony and the team's scheduler.
+- Anthony, Ivan and Eugene get a "Schedule it" button on a hold: it opens Schedule job filled in from the request (project, days, techs,
+  time, details). Once it's on the Install Calendar the hold clears itself and everyone involved is told.

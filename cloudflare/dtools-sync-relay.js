@@ -380,8 +380,8 @@ async function notifyTeamReq(token, b, env, json) {
   const techs = Array.isArray(r.techs) && r.techs.length ? r.techs.join(', ') : 'Anyone on the team';
   const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
     body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: clip('Team scheduling request: ' + r.type + ' · ' + TEAM_LBL[r.team], 140) },
-      { type: 'FactSet', facts: [{ title: 'Team', value: TEAM_LBL[r.team] }, { title: 'Technicians', value: clip(techs, 80) }, { title: 'Type', value: clip(r.type, 40) }, { title: 'When', value: clip(when, 400) },
-        { title: 'Requested by', value: clip((users[r.by] || {}).name || r.byName || r.by, 80) }] },
+      { type: 'FactSet', facts: [{ title: 'Team', value: TEAM_LBL[r.team] }].concat(r.project && r.project.name ? [{ title: r.project.kind === 'opportunity' ? 'Opportunity' : 'Project', value: clip((r.project.number ? r.project.number + ' — ' : '') + r.project.name + (r.project.client ? ' (' + r.project.client + ')' : ''), 140) }] : []).concat([{ title: 'Technicians', value: clip(techs, 80) }, { title: 'Type', value: clip(r.type, 40) }, { title: 'When', value: clip(when, 400) },
+        { title: 'Requested by', value: clip((users[r.by] || {}).name || r.byName || r.by, 80) }]) },
       { type: 'TextBlock', wrap: true, text: clip(r.details, 1000) },
       { type: 'TextBlock', wrap: true, isSubtle: true, text: 'The date is on hold (yellow) on the Install Calendar until it is marked scheduled.' }],
     actions: [{ type: 'Action.OpenUrl', title: 'Open install calendar', url: 'https://asbcinc.github.io/LaborCalculator/calendar.html?date=' + encodeURIComponent(r.date) }] };

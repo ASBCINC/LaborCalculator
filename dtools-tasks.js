@@ -108,7 +108,7 @@
   }
 
   // ---- the dialog: form + list ----
-  async function form(ME, USERS, SEL) {
+  async function form(ME, USERS, SEL, PRE) {  // v13.9.0 PRE: filled in from a team scheduling request {reqId, project, dates, people, start, end, desc, type}
     document.querySelectorAll('.icbg').forEach(x => x.remove());
     const bg = document.createElement('div'); bg.className = 'icbg';
     const today = ymd(new Date()), def = SEL && SEL >= today ? SEL : today, admin = ME.access === 'admin', direct = canApprove(ME);  // admins' and leads' jobs skip approval
@@ -160,6 +160,15 @@
       $('dtProjL').innerHTML = L.map(p => `<option value="${esc(optOf(p))}">${esc(p.client || '')}</option>`).join('');
       if (fu) { $('dtS').value = $('dtS').value || '10:00'; $('dtE').value = $('dtE').value || '11:00'; } };
     bg.querySelectorAll('input[name="dtKind"]').forEach(r => r.onchange = setKind);
+    if (PRE) {  // v13.9.0
+      const p = PRE.project || {}, hit = PROJ.find(x => (p.opp && x.opp === p.opp) || (p.number && x.number === p.number));
+      if (hit) $('dtProj').value = optOf(hit); else if (p.name) { bg.querySelector('input[name="dtKind"][value="followup"]').checked = true; await setKind(); $('dtProj').value = (p.number ? p.number + ' — ' : '') + p.name; }
+      const ds = (PRE.dates || []).slice().sort(); if (ds[0]) { $('dtD1').value = ds[0]; $('dtD2').value = ds[ds.length - 1]; }
+      if (/repair|service/i.test(PRE.type || '')) { $('dtPre').value = '4'; pre(); }
+      if (PRE.start) $('dtS').value = PRE.start; if (PRE.end) $('dtE').value = PRE.end; else if (PRE.start) { const [h, m] = PRE.start.split(':').map(Number); $('dtE').value = String(Math.min(h + 4, 23)).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
+      bg.querySelectorAll('#dtPeople input').forEach(c => { c.checked = (PRE.people || []).includes(c.value); });
+      $('dtDesc').value = String(PRE.desc || '').slice(0, 1000);
+    }
     bg.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault(); const err = $('dtErr'), v = id => $(id).value.trim();
       const fu = kind() === 'followup', typed = v('dtProj');
@@ -184,10 +193,13 @@
       if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }
       $('dtGo').disabled = true; err.textContent = '';
       try {
+        if (PRE && PRE.reqId) d.fromRequest = PRE.reqId;
         const ref = await COL().add(d); let msg = 'Sent for approval (Anthony, Ivan or Eugene). It shows as pending on the calendar.';
         if (!direct) notify({ kind: 'schedReq', req: ref.id });
         if (direct) { try { const r = await apply(Object.assign({ id: ref.id }, d), USERS); await ref.set({ status: 'done', result: r }, { merge: true }).catch(() => {}); changed = true;
-            await mirrorAfter(ME, r.quote); msg = 'On the Install Calendar.' + ((r.notFound || []).length ? ' Not in User Roles (added to the notes): ' + r.notFound.join(', ') + '.' : ''); }
+            await mirrorAfter(ME, r.quote);
+            if (PRE && PRE.reqId) { try { await db().collection('teamRequests').doc(PRE.reqId).update({ status: 'scheduled', closedBy: ME.email, closedAt: firebase.firestore.FieldValue.serverTimestamp() }); notify({ kind: 'teamReqDone', req: PRE.reqId }); PRE.reqId = ''; } catch (x) {} }  // v13.9.0 the hold clears itself
+            msg = 'On the Install Calendar.' + ((r.notFound || []).length ? ' Not in User Roles (added to the notes): ' + r.notFound.join(', ') + '.' : ''); }
           catch (x) { msg = 'Saved. Anthony\'s calendar adds it the next time it opens (' + (x.code || x.message || x) + ').'; } }
         bg.querySelector('form').reset(); pre(); $('dtD1').value = def; $('dtD2').value = def; $('dtGo').disabled = false; err.style.color = '#0E7A4D'; err.textContent = msg; listQ(); badge(ME); if (window.asbcPendReload) asbcPendReload();
       } catch (x) { $('dtGo').disabled = false; err.style.color = '#B42318'; err.textContent = 'Could not save: ' + (x.message || x); }
