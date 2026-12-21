@@ -767,6 +767,7 @@ async function showJob(id) {
     ${subLabel(Q) ? `<div class="qmeta">${esc(subLabel(Q))}</div>` : ''}${quoteLine(Q)}${ME.role === 'admin' && (!(Q.items || []).length || Q.laborQuote) ? `<div class="no-print" style="margin-top:4px"><button class="qbtn" id="linkQuote" type="button" style="padding:4px 10px;font-size:13px">${Q.laborQuote ? 'Change linked quote' : 'Link a calculator quote'}</button></div>` : ''}${phoneLine(Q)}<div class="qmeta">Dates: ${esc(dayWins(Q.schedule || {}) || '—')} · Techs: ${esc(((Q.schedule || {}).techs || []).map(nameOf).join(', ') || '—')}</div>${(Q.schedule || {}).address ? `<div class="qmeta">Address: <a href="https://maps.google.com/?q=${encodeURIComponent(Q.schedule.address)}" target="_blank" rel="noopener" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(Q.schedule.address)}</a></div>` : ''}${((Q.schedule || {}).notes || []).length ? `<div class="qmeta" style="white-space:pre-wrap;color:var(--tc-tx2,#374151)">D-Tools notes: ${esc(Q.schedule.notes.join('\n'))}</div>` : ''}${(Q.project || {}).proposalPdf ? `<div class="qmeta"><a href="${esc(Q.project.proposalPdf)}" target="_blank" rel="noopener" style="color:var(--tc-accent-tx,#1F6FD1)">Open proposal PDF</a></div>` : ''}${((Q.project || {}).files || []).filter(f => f.url !== (Q.project || {}).proposalPdf).map(f => `<div class="qmeta"><a href="${esc(f.url)}" target="_blank" rel="noopener" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(f.name)}</a></div>`).join('')}${Q.parts && Q.parts.total ? `<div class="qmeta" style="color:${Q.parts.ready >= Q.parts.total ? '#0E7A4D' : '#B42318'}">Parts: ${Q.parts.ready >= Q.parts.total ? 'all ' + Q.parts.total + ' staged' : (Q.parts.total - Q.parts.ready) + ' of ' + Q.parts.total + ' not staged' + ((Q.parts.notReady || []).length ? ' (' + esc(Q.parts.notReady.join(', ')) + ')' : '')}</div>` : ''}</div></div>
     ${Q.job && Q.job.reviewNote && st === 'scheduled' ? `<div class="qmeta" style="color:var(--tc-orange,#A1440B);margin-top:6px">Sent back by ${esc(nameOf(Q.job.reviewedBy))}: ${esc(Q.job.reviewNote)}</div>` : ''}</div>`;
   if (ME.role === 'admin') html += scheduleCard(st);
+  html += scopeCard(Q);
   html += '<div id="visits"></div>';
   if (['scheduled', 'submitted', 'closed'].includes(st) && ME.role !== 'rep') html += fieldCard(assigned || ME.role === 'admin' || ME.access === 'lead');  // v11.71.0 parts + D-Tools notes
   if (EDIT) html += `<div class="card no-print" style="border-color:var(--tc-warnline,#E0B860)"><div style="color:var(--tc-warn,#8A5A00);font-weight:700">Editing rev ${Q._live.revision || 1} of this report</div><div class="qmeta" style="font-size:12px">Changes save as you go but stay private until you tap Resubmit to PM.</div></div>` + logForm();
@@ -808,6 +809,26 @@ document.addEventListener('click', async e => {
     setTimeout(() => showJob(REF.id), 1200); }
   catch (err) { msg('Could not add: ' + err.message); b.disabled = false; }
 });
+// v13.1.0 D-Tools scope of work on the job (synced by the scheduled scope task via window.asbcImportScope).
+// Only basic formatting is kept; any other tag is unwrapped and every attribute removed before it is shown.
+const SCOPE_TAGS = new Set(['H2', 'H3', 'H4', 'P', 'BR', 'UL', 'OL', 'LI', 'B', 'STRONG', 'I', 'EM', 'U', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'DIV', 'SPAN']);
+function scopeClean(h) {
+  const d = new DOMParser().parseFromString(String(h || ''), 'text/html').body;
+  let again = true;
+  while (again) { again = false;
+    d.querySelectorAll('*').forEach(el => { if (again) return;
+      if (!SCOPE_TAGS.has(el.tagName)) { el.replaceWith(...el.childNodes); again = true; }
+      else [...el.attributes].forEach(a => el.removeAttribute(a.name)); });
+  }
+  return d.innerHTML;
+}
+function scopeCard(q) {
+  const pr = (q && q.project) || {};
+  if (!pr.scopeOfWork) return '';
+  const at = pr.scopeAt ? ' · from D-Tools ' + esc(new Date(pr.scopeAt).toLocaleDateString('en-US')) : '';
+  return `<div class="card"><div class="sect" style="margin-top:0">Scope of work</div><div class="qmeta">Copied from D-Tools${at}</div><div style="margin-top:6px;line-height:1.45">${scopeClean(pr.scopeOfWork)}</div></div>`;
+}
+
 function scheduleCard(st) {
   const sc = Q.schedule || {}; const dates = (sc.dates || []).concat(['']);
   return `<details class="card no-print" ${['draft', 'won'].includes(st) ? 'open' : ''}><summary>Schedule &amp; assign</summary>

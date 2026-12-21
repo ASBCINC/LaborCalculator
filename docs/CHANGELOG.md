@@ -799,3 +799,6 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - One checklist, grouped by project, of everything D-Tools should also show: installs added / moved / re-crewed / removed, installer task
   status, recap PDFs to attach, stage changes, techs' notes, part statuses and serials, and time off (PTO / Other Work) to add or remove.
   Copy button for the details, Open in D-Tools link, and Done ✓ per item.
+
+## v13.1.0 D-Tools scope of work on jobs (Dec 21, 2026)
+- The job shows the D-Tools scope of work; window.asbcImportScope(items) (dtools-schedule.js) saves it on every job whose D-Tools project id matches. Read-only from D-Tools: the scheduled task reads get_project through the connector.

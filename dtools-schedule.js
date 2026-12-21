@@ -229,6 +229,28 @@
     return { saved: clean.length, withProject: clean.filter(m => m.project).length };
   }
   window.asbcImportFeed = importFeed;
+  // v13.1.0 D-Tools scope of work -> the job. Called by the scheduled scope task on calendar.html (signed in as admin):
+  //   window.asbcImportScope([{ id: '<D-Tools project id>', scopeOfWork: '<html from get_project>' }])
+  // Every job whose project.dtoolsOpportunityId is that id gets project.scopeOfWork and project.scopeAt; written only when the text changed.
+  // Read-only from D-Tools: the scheduled task reads get_project through the official connector.
+  async function importScope(items) {
+    const u = firebase.auth().currentUser; if (!u) throw new Error('not signed in');
+    const db = firebase.firestore(), out = { updated: 0, unchanged: 0, noJob: 0 };
+    for (const it of (items || []).slice(0, 100)) {
+      const id = String((it && it.id) || ''), html = String((it && it.scopeOfWork) || '').slice(0, 60000);
+      if (!id || !html.trim()) continue;
+      const docs = (await db.collection('quotes').where('project.dtoolsOpportunityId', '==', id).get()).docs;
+      if (!docs.length) { out.noJob++; continue; }
+      for (const d of docs) {
+        const pr = d.data().project || {};
+        if (pr.scopeOfWork === html) { out.unchanged++; continue; }
+        await d.ref.set({ project: Object.assign({}, pr, { scopeOfWork: html, scopeAt: new Date().toISOString() }) }, { merge: true });
+        out.updated++;
+      }
+    }
+    return out;
+  }
+  window.asbcImportScope = importScope;
   // v9.3.0 Pre-install heads-up to the sales rep (Teams), 2 days before the first install day (Friday also covers Monday).
   // The checklist comes from what is being installed (D-Tools items) plus the standard site-readiness items.
   function checklistFor(names) {
