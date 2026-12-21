@@ -98,7 +98,9 @@ jobs:
           age_h() { [ -z "$1" ] && echo 9999 || echo $(( ( $(date -u +%s) - $(date -u -d "$1" +%s) ) / 3600 )); }
           b=$(age_h "$(last nightly-backup.yml)")
           echo "BACKUP_AGE_H=$b" >> "$GITHUB_ENV"
-          if [ "$b" -ge 26 ]; then echo "backup is ${b}h old: starting it"; gh workflow run nightly-backup.yml -R "$GITHUB_REPOSITORY"; fi
+          # v11.74.0 retry a failed backup at most once a day (it used to restart every sync run, so a bad BACKUP_TOKEN meant ~5 failure emails a day)
+          any=$(age_h "$(gh run list -R "$GITHUB_REPOSITORY" -w nightly-backup.yml -L 1 --json createdAt -q '.[0].createdAt' 2>/dev/null)")
+          if [ "$b" -ge 26 ] && [ "$any" -ge 20 ]; then echo "backup is ${b}h old: starting it"; gh workflow run nightly-backup.yml -R "$GITHUB_REPOSITORY"; elif [ "$b" -ge 26 ]; then echo "::warning::backup is ${b}h old and the last try (${any}h ago) failed: check the BACKUP_TOKEN secret"; fi
           dow=$(TZ=America/Los_Angeles date +%u); hr=$(TZ=America/Los_Angeles date +%H)
           w=$(age_h "$(last weekly-report.yml)")
           if [ "$dow" = "5" ] && [ "$hr" -ge 4 ] && [ "$w" -ge 48 ]; then echo "weekly report missing: starting it"; gh workflow run weekly-report.yml -R "$GITHUB_REPOSITORY"; fi
