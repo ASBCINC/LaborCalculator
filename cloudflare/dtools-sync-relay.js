@@ -518,7 +518,7 @@ ${note ? `<p style="background:#F3F5F8;border-radius:8px;padding:10px 12px">${es
 async function health(env) {
   const has = k => !!env[k];
   let hook = null; try { hook = env.PHOTOS ? +(await env.PHOTOS.get('hook:last') || 0) || null : null; } catch (e) {}
-  return new Response(JSON.stringify({ ok: true, settings: { TEAMS_HOOK: has('TEAMS_HOOK'), CLIENT_MAIL_HOOK: has('CLIENT_MAIL_HOOK'),
+  return new Response(JSON.stringify({ ok: true, settings: { TEAMS_HOOK: has('TEAMS_HOOK'), CLIENT_MAIL_HOOK: has('CLIENT_MAIL_HOOK'), SP_HOOK: has('SP_HOOK'), 
     APPROVAL_HOOK: has('APPROVAL_HOOK'), GITHUB_TOKEN: has('GITHUB_TOKEN'), HOOK_SECRET: has('HOOK_SECRET'), RAMP: has('RAMP_CLIENT_ID') && has('RAMP_CLIENT_SECRET'), PHOTOS: has('PHOTOS') },
     lastWebhookRun: hook ? new Date(hook).toISOString() : null }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
@@ -582,7 +582,7 @@ async function inviteProxy(env, b, json) {
 async function spSaveRecap(env, q, id, users) {
   const j = q.job || {}, p = q.project || {}, rec = j.recap || {}, nm = e => (users[e] || {}).name || e || '';
   const proj = String(p.dtoolsProjectName || q.label || p.customerName || id).replace(/[\\/:*?"<>|#%]+/g, '-').slice(0, 80);
-  const day = String(j.submittedAt || new Date().toISOString()).slice(0, 10), folder = 'Job Recaps/' + proj;
+  const day = String(j.submittedAt || new Date().toISOString()).slice(0, 10), folder = 'Install Photos/' + photoFolder(q, id);  // v13.4.0 (was Job Recaps/<project>)
   const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#4B5563;vertical-align:top">${esch(k)}</td><td style="padding:4px 0">${esch(v)}</td></tr>` : '';
   const sec = (k, v) => String(v || '').trim() ? `<h3 style="margin:14px 0 4px">${esch(k)}</h3><p style="white-space:pre-wrap;margin:0">${esch(v)}</p>` : '';
   const pics = ((j.photos || {}).list || []).filter(x => x && PHOTO_KEY.test(String(x.k || '')));
@@ -592,12 +592,12 @@ ${row('Technicians', ((q.schedule || {}).techs || []).map(nm).join(', '))}${row(
 ${row('Time on site', (Math.round((j.log || []).reduce((a, r) => a + (Number(r.hours) || 0), 0) * 100) / 100) + ' hrs')}</table>
 ${sec('Work completed', rec.work)}${sec('Problems', rec.issues)}${sec('Open items / return visit', rec.followups)}${sec('Client feedback', rec.client)}
 ${(j.extras || []).filter(x => x && x.desc).map(x => `<p style="color:#B42318"><b>Possible change order:</b> ${esch(x.desc)}${x.hours ? ' (' + x.hours + ' hrs)' : ''}</p>`).join('')}
-${pics.length ? `<h3>Photos (${pics.length})</h3><p>Saved in this folder as "${day} photo N.jpg".</p>` : ''}
+${pics.length ? `<h3>Photos (${pics.length})</h3><p>Saved in the dated folders here, as each photo was taken.</p>` : ''}
 <p style="margin-top:20px"><a href="https://asbcinc.github.io/LaborCalculator/jobs.html?quote=${encodeURIComponent(id)}">Open in ASBC Tools</a></p></body></html>`;
   const b64 = bytes => { let s = ''; const a = new Uint8Array(bytes); for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
   const put = async (name, content) => (await fetch(env.SP_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, name, content }) })).status;
   const out = { report: await put(day + ' job report' + (Number(j.revision) > 1 ? ' rev ' + j.revision : '') + '.html', b64(new TextEncoder().encode(html))), photos: 0 };
-  for (let i = 0; i < pics.length && i < 30; i++) { const buf = env.PHOTOS ? await env.PHOTOS.get(pics[i].k, 'arrayBuffer') : null; if (buf && (await put(day + ' photo ' + (i + 1) + '.jpg', b64(buf))) < 300) out.photos++; }
+  // v13.4.0 photos are copied to this folder as they're taken (photoArchive), so they're not sent again here
   return out;
 }
 function jwtEmail(token) { try { const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return String(p.email || '').toLowerCase(); } catch (e) { return ''; } }
@@ -777,6 +777,26 @@ async function rampRoute(request, env) {
 // month taken) counts only months still inside the keep window, so expired photos drop out; at 80% of the 1 GB free plan
 // Anthony gets a Teams message (at most once a week).
 const PHOTO_KEEP_DAYS = 548, PHOTO_LIMIT = 1e9;
+// v13.4.0 every photo is also copied to the ASBC Projects team, channel "Install Photos" (SharePoint), one folder per job and a
+// subfolder per day: Install Photos/<project number> <project name>/<YYYY-MM-DD>/<time>_<first name>_<id>.jpg. The copy goes through the
+// existing Power Automate flow "ASBC job recap to SharePoint" (secret SP_HOOK: HTTP {folder, name, content base64} -> SharePoint "Create file"
+// in sites/ASBCProjects, /Shared Documents/<folder>). The job report HTML goes into the same job folder when the report is submitted.
+// The app builds the same folder name for its "Open photo folder" link (src/jobs/02-photos-pdf.js photoFolder).
+function photoFolder(q, id) {
+  const p = (q && q.project) || {};
+  const n = [p.dtoolsOppNumber || '', p.dtoolsProjectName || (q && q.label) || p.customerName || ''].filter(Boolean).join(' ');
+  return (n.replace(/["*:<>?\/\\|#%~&{}]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80)) || String(id);
+}
+async function photoArchive(env, q, id, k, b64, at, by, users) {
+  if (!env.SP_HOOK) return 'no hook';
+  const pt = new Date(at || Date.now()), d = pt.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  const t = pt.toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles', hour12: false }).replace(/:/g, '-');
+  const who = String(((users || {})[by] || {}).name || String(by || '').split('@')[0] || 'tech').split(' ')[0].replace(/[^\w-]/g, '');
+  const name = d + '_' + t + '_' + who + '_' + String(k).split('/').pop().slice(0, 8) + '.jpg';
+  try { const r = await fetch(env.SP_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folder: 'Install Photos/' + photoFolder(q, id) + '/' + d, name, content: b64 }) });
+    return r.status; } catch (e) { return 'error: ' + e.message; }
+}
 async function photoUsage(env, month, delta, users) {
   const u = (await env.PHOTOS.get('usage', 'json')) || { months: {} };
   u.months[month] = Math.max(0, (u.months[month] || 0) + delta);
@@ -838,7 +858,7 @@ async function photoRoute(request, env) {
   if (b.action === 'put') {
     const id = String(b.quote || ''); if (!/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad job id' }, 400);
     let ok = false;
-    try { await getDoc('quotes/' + encodeURIComponent(id), token); ok = true; }
+    let qd = null; try { qd = await getDoc('quotes/' + encodeURIComponent(id), token); ok = true; }
     catch (e) { const t = Number((/^job-(\d{13})$/.exec(id) || [])[1]); ok = t > 0 && Math.abs(Date.now() - t) < 7 * 864e5; }  // new job report not saved yet
     if (!ok) return json({ error: 'you cannot add photos to that job' }, 403);
     const m = /^data:image\/jpeg;base64,(.+)$/.exec(String(b.image || '')); if (!m) return json({ error: 'not a photo' }, 400);
@@ -847,7 +867,16 @@ async function photoRoute(request, env) {
     await env.PHOTOS.put(k, bytes, { expirationTtl: PHOTO_KEEP_DAYS * 86400, metadata: { by: caller, at, size: bytes.length } });
     console.log('photo put', k, caller, bytes.length);
     try { await photoUsage(env, at.slice(0, 7), bytes.length, users); } catch (e) { console.log('photo usage', e.message); }
-    return json({ ok: true, k, url: new URL(request.url).origin + '/photo/' + k });
+    const arch = await photoArchive(env, qd, id, k, m[1], at, caller, users); console.log('photo archive', k, arch);  // v13.4.0
+    return json({ ok: true, k, url: new URL(request.url).origin + '/photo/' + k, archived: arch });
+  }
+  if (b.action === 'archive') {  // v13.4.0 copy an earlier photo to the Install Photos channel (admin; the app sends the photo it already shows)
+    if (!admin) return json({ error: 'admin only' }, 403);
+    const k = String(b.k || ''), id = k.split('/')[0]; if (!PHOTO_KEY.test(k)) return json({ error: 'bad photo id' }, 400);
+    const m = /^data:image\/jpeg;base64,(.+)$/.exec(String(b.image || '')); if (!m) return json({ error: 'not a photo' }, 400);
+    let qd = null; try { qd = await getDoc('quotes/' + encodeURIComponent(id), token); } catch (e) {}
+    const st = await photoArchive(env, qd, id, k, m[1], b.at, b.by, users);
+    return json({ ok: st === 202 || st === 200, status: st });
   }
   if (b.action === 'del') {
     const k = String(b.k || ''); if (!PHOTO_KEY.test(k)) return json({ error: 'bad photo id' }, 400);

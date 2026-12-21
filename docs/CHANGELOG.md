@@ -820,3 +820,11 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   the requester hears back when it's approved (on the calendar) or declined (with an optional reason). Relay kinds schedReq / schedReqDone.
 - Approvers get a Review button on pending requests in the day list. Requesters see only their own requests and can withdraw one.
 - Rules: anyone approved reads and creates requests (status requested); leads approve / decline (status, result, decidedBy, reply only).
+
+## v13.4.0 (Dec 21, 2026): Job photos copied to Teams
+- Every photo a tech takes is also copied to the ASBC Projects team, channel "Install Photos" (SharePoint: sites/ASBCProjects/
+  Shared Documents/Install Photos), one folder per job ("<project number> <project name>") and a subfolder per day. Kept permanently;
+  the app still shows its own copy for 18 months. Relay: photoArchive() posts {folder, name, content} to the existing SP_HOOK flow
+  ("ASBC job recap to SharePoint": HTTP -> SharePoint "Create file"). The submitted job report HTML now goes into the same job folder
+  (was "Job Recaps/<project>"); its photos are no longer sent a second time.
+- The job shows "Open photo folder"; admins can copy earlier photos with window.asbcPhotoArchiveAll(jobs) (sets quote.photosArchivedAt).

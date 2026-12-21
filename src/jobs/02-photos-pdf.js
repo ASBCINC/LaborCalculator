@@ -12,11 +12,11 @@ function photoBox(q) {
   PHOTOS = (ph.list || []).slice();
   PHOTO_JOB = (typeof Q !== 'undefined' && q && q === Q && REF) ? REF.id : ((q && q.id) || '');
   return `<div class="no-print" style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><div class="sect" style="margin-top:0">Install photos <span id="phCount" class="qmeta">${PHOTOS.length ? '(' + PHOTOS.length + ')' : ''}</span></div>
-    <div class="qmeta">Tap Take photo to open the camera, or Upload photos to pick several from the phone. Each photo saves right away; tap ✕ to remove one. Photos are kept for 18 months.</div>
+    <div class="qmeta">Tap Take photo to open the camera, or Upload photos to pick several from the phone. Each photo saves right away; tap ✕ to remove one. Photos are kept for 18 months in the app, and a copy goes to the job's folder in Teams (ASBC Projects › Install Photos).</div>
     ${ph.uploaded && !ph.list ? '<div class="qmeta">Earlier photos for this job were sent with the Microsoft Forms link (saved in Anthony\'s OneDrive).</div>' : ''}
     <div id="phGrid" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${photoThumbs(PHOTOS, true)}</div>
     <div class="qactions"><label class="qbtn gold" style="display:inline-flex;align-items:center;cursor:pointer">Take photo<input type="file" class="phIn" id="phCam" accept="image/*" capture="environment" hidden></label><label class="qbtn" style="display:inline-flex;align-items:center;cursor:pointer">Upload photos<input type="file" class="phIn" id="phLib" accept="image/*" multiple hidden></label></div>
-    <div id="phMsg" class="qmeta"></div></div>`;
+    <div id="phMsg" class="qmeta"></div>${photoFolderLink(q)}</div>`;
 }
 function photosObj() {
   const was = ((typeof Q !== 'undefined' && Q && Q.job) || {}).photos || {};
@@ -25,6 +25,35 @@ function photosObj() {
 }
 function photosVal() { return document.getElementById('phGrid') ? photosObj() : undefined; }
 function drawPhotos() { const g = document.getElementById('phGrid'); if (g) g.innerHTML = photoThumbs(PHOTOS, true); const c = document.getElementById('phCount'); if (c) c.textContent = PHOTOS.length ? '(' + PHOTOS.length + ')' : ''; }
+// v13.4.0 each photo is also copied (by the relay) to the ASBC Projects team, channel "Install Photos": one folder per job, a subfolder
+// per day, kept permanently in SharePoint. Folder name = the relay's photoFolder() (cloudflare/dtools-sync-relay.js); keep them the same.
+const PHOTO_SITE = 'https://asbisplc.sharepoint.com/sites/ASBCProjects/Shared%20Documents/Install%20Photos/';
+function photoFolder(q) {
+  const p = (q && q.project) || {}, n = [p.dtoolsOppNumber || '', p.dtoolsProjectName || (q && q.label) || p.customerName || ''].filter(Boolean).join(' ');
+  return (n.replace(/["*:<>?\/\\|#%~&{}]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80)) || String((q && (q.id || q._id)) || PHOTO_JOB || '');
+}
+function photoFolderLink(q) {
+  const ph = ((q && q.job) || {}).photos || {}; if (!(ph.list || []).length) return '';
+  return `<div class="qmeta" style="margin-top:6px"><a href="${PHOTO_SITE + encodeURIComponent(photoFolder(q))}" target="_blank" rel="noopener" style="color:var(--tc-accent-tx,#1F6FD1)">Open photo folder (Teams › ASBC Projects › Install Photos)</a></div>`;
+}
+// Admin: copy earlier photos (taken before v13.4.0) to the Install Photos channel. Skips jobs already copied (quote.photosArchivedAt).
+// await window.asbcPhotoArchiveAll(jobs = 20) -> [{quote, name, sent, failed}]
+window.asbcPhotoArchiveAll = async function (jobs) {
+  const db = firebase.firestore(), out = [];
+  const docs = (await db.collection('quotes').get()).docs.filter(d => { const q = d.data(); return !q.isTemplate && !q.photosArchivedAt && (((q.job || {}).photos || {}).list || []).length; });
+  for (const d of docs.slice(0, jobs || 20)) {
+    const q = d.data(), list = q.job.photos.list.filter(photoLive), r = { quote: d.id, name: photoFolder(Object.assign({ id: d.id }, q)), sent: 0, failed: 0 };
+    for (const p of list) {
+      try { const blob = await (await fetch(PHOTO_URL + '/' + p.k)).blob();
+        const image = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).replace(/^data:[^;]*;/, 'data:image/jpeg;')); fr.onerror = no; fr.readAsDataURL(blob); });
+        const o = await photoCall({ action: 'archive', k: p.k, at: p.at, by: p.by, image }); o.ok ? r.sent++ : r.failed++; }
+      catch (e) { r.failed++; }
+    }
+    if (!r.failed) await d.ref.set({ photosArchivedAt: new Date().toISOString() }, { merge: true });
+    out.push(r);
+  }
+  return out;
+};
 async function photoCall(body) {
   const token = await firebase.auth().currentUser.getIdToken();
   const r = await fetch(PHOTO_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
@@ -56,7 +85,7 @@ document.addEventListener('click', async e => {
   catch (err) { msg('Could not remove: ' + err.message); }
 }, true);
 const photoReport = q => { const ph = (q.job || {}).photos; if (!ph || !ph.uploaded) return '';
-  if ((ph.list || []).length) { const live = ph.list.filter(photoLive).length; return `<div class="card"><div class="sect" style="margin-top:0">Install photos (${live})</div>${live < ph.list.length ? `<div class="qmeta">${ph.list.length - live} photo(s) older than 18 months have expired.</div>` : ''}<div style="display:flex;flex-wrap:wrap;gap:6px">${photoThumbs(ph.list, false)}</div><div class="qmeta" style="margin-top:6px">Tap a photo to open it full size. Photos are kept for 18 months after they're taken; save any you need longer.</div></div>`; }
+  if ((ph.list || []).length) { const live = ph.list.filter(photoLive).length; return `<div class="card"><div class="sect" style="margin-top:0">Install photos (${live})</div>${live < ph.list.length ? `<div class="qmeta">${ph.list.length - live} photo(s) older than 18 months have expired.</div>` : ''}<div style="display:flex;flex-wrap:wrap;gap:6px">${photoThumbs(ph.list, false)}</div><div class="qmeta" style="margin-top:6px">Tap a photo to open it full size. Copies are kept permanently in Teams (ASBC Projects › Install Photos); the app shows them for 18 months.</div>${photoFolderLink(q)}</div>`; }
   return `<div class="card"><div class="sect" style="margin-top:0">Install photos</div><div>Uploaded by ${esc(nameOf(ph.by))} · ${esc(new Date(ph.at).toLocaleString('en-US'))}</div><div class="qmeta">Saved in Anthony's OneDrive (ASBC Job Photos form), under job: ${esc(label(q))}</div></div>`; };
 // v11.4.0 IP / VLAN plan saved on the job by tool-ip.html (quote.ipPlan); shown on the recap and in the PDF.
 const ipDevs = q => (((q && q.ipPlan) || {}).devices || []).filter(d => d && (d.name || d.ip));
