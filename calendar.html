@@ -384,7 +384,7 @@ const PST = { requested: 'WAITING FOR APPROVAL', approved: 'APPROVED · ADDING',
 const pendTitle = x => `${PST[x.status] || x.status}: ${x.kind === 'followup' ? 'Follow-up' : x.name} · ${x.pname || x.number} · ${x.start ? t12(x.start) + '–' + t12(x.end) : ''}${(x.people || []).length ? ' · ' + x.people.join(', ') : ''}${x.desc ? ' · ' + x.desc : ''}`;
 function pendHtml(x, day) {
   return `<div class="aev pend ${x.status === 'failed' ? 'bad' : ''}"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${esc(PST[x.status] || x.status)}</span>${esc(x.kind === 'followup' ? 'Follow-up' : x.name)} · ${esc(x.pname || x.number)}</div>
-    <div class="meta">${day}${esc(x.start ? t12(x.start) + '–' + t12(x.end) : '')}${(x.people || []).length ? ' · ' + esc(x.people.join(', ')) : ''} · by ${esc(x.byName || nameOf(x.by))}</div>${x.desc ? `<div class="desc">${esc(x.desc)}</div>` : ''}${x.status === 'failed' && x.result ? `<div class="desc" style="color:var(--tc-bad,#B42318)">Failed at ${esc(x.result.step)}: ${esc(x.result.err)}</div>` : ''}</div></div>`;
+    <div class="meta">${day}${esc(x.start ? t12(x.start) + '–' + t12(x.end) : '')}${(x.people || []).length ? ' · ' + esc(x.people.join(', ')) : ''} · by ${esc(x.byName || nameOf(x.by))}</div>${x.desc ? `<div class="desc">${esc(x.desc)}</div>` : ''}${x.status === 'failed' && x.result ? `<div class="desc" style="color:var(--tc-bad,#B42318)">${esc(x.result.err || 'Could not schedule')}</div>` : ''}${ME && (ME.access === 'admin' || ME.access === 'lead') ? `<div style="margin-top:6px"><button type="button" class="btn" data-review style="height:28px;font-size:12px">Review</button></div>` : ''}</div></div>`;  // v13.3.0 approve / decline in Schedule job
 }
 async function loadPend() {
   if (!window.asbcDtTasks || !asbcDtTasks.canSend(ME)) { PEND = []; return; }
@@ -610,6 +610,7 @@ document.getElementById('crewBtn').onclick = () => { CREW = !CREW; document.getE
 document.getElementById('crewBtn').textContent = "Crew / who's free";
 document.getElementById('prev').onclick = () => { VIEW.setMonth(VIEW.getMonth() - 1); SEL = null; render(); };
 document.getElementById('next').onclick = () => { VIEW.setMonth(VIEW.getMonth() + 1); SEL = null; render(); };
+document.getElementById('agenda').addEventListener('click', e => { if (e.target.closest('[data-review]') && window.asbcDtTasks) asbcDtTasks.form(ME, USERS, SEL); });  // v13.3.0
 document.getElementById('today').onclick = () => { VIEW = new Date(); VIEW.setDate(1); SEL = ymd(new Date()); render(); };
 document.getElementById('teamF').onchange = render;
 document.getElementById('cal').addEventListener('click', e => {  // v11.73.0 tap-to-mark off / blocked days

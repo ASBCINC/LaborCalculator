@@ -322,6 +322,47 @@ async function notifyShift(token, b, env, json, sa) {
 // v11.42.0 Install Calendar "Request Team Scheduling": a new hold request goes to the admin(s) and the team's scheduler
 // (LA Team: Ivan, SF Team: Eugene). Built from the Firestore doc read with the CALLER's token; only its author can send it, once.
 const TEAM_SCHED = { LA: 'ivan', SF: 'eugene' }, TEAM_LBL = { LA: 'LA Team', SF: 'SF Team' };
+// v13.3.0 "Schedule job" requests (Firestore dtoolsTasks, status requested): anyone can ask; Anthony, Ivan or Eugene approves on the calendar.
+// schedReq -> Teams card to the admin(s) plus the scheduler of each team in the request (Ivan for LA techs, Eugene for SF; both if neither).
+// schedReqDone -> the requester, once it was approved (on the calendar) or declined. Once each per request (KV).
+const SR_TEAM = { ivan: 'LA', mina: 'LA', joseph: 'SF', eugene: 'SF' };
+function srCard(title, facts, text, date) {
+  return { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
+    body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: clip(title, 140) }, { type: 'FactSet', facts }].concat(text ? [{ type: 'TextBlock', wrap: true, text: clip(text, 800) }] : []),
+    actions: [{ type: 'Action.OpenUrl', title: 'Open install calendar', url: 'https://asbcinc.github.io/LaborCalculator/calendar.html' + (date ? '?date=' + encodeURIComponent(date) : '') }] };
+}
+function srFacts(r, users) {
+  const ds = (Array.isArray(r.dates) ? r.dates : []).slice().sort();
+  const when = (ds.length > 1 ? dayTxt(ds[0]) + ' – ' + dayTxt(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : dayTxt(ds[0] || '')) + (r.start ? ' · ' + t12(r.start) + (r.end ? '–' + t12(r.end) : '') : '');
+  return [{ title: 'Project', value: clip((r.number ? r.number + ' — ' : '') + (r.pname || ''), 120) }, { title: 'Visit', value: clip(r.kind === 'followup' ? 'Follow-up' : r.name || 'Job', 80) },
+    { title: 'When', value: clip(when, 200) }, { title: 'Technicians', value: clip((r.people || []).join(', ') || 'Not picked', 120) }, { title: 'Requested by', value: clip((users[r.by] || {}).name || r.byName || r.by, 80) }];
+}
+async function notifySchedReq(token, b, env, json, done) {
+  const id = String(b.req || '');
+  if (!token || !/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad request' }, 400);
+  let users = {}, r;
+  try { users = (await getDoc('config/users', token)).users || {}; r = await getDoc('dtoolsTasks/' + id, token); } catch (e) { return json({ error: 'cannot read request: ' + e.message }, 403); }
+  const caller = jwtEmail(token), work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
+  const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
+  if (!done) {
+    if (r.by !== caller || r.status !== 'requested') return json({ error: 'nothing to send for this request' }, 400);
+    if (env.PHOTOS) { const k = 'sr:' + id; if (await env.PHOTOS.get(k)) return json({ ok: true, sent: {}, note: 'already sent' }); await env.PHOTOS.put(k, '1', { expirationTtl: 60 * 60 * 24 * 120 }); }
+    let teams = [...new Set((r.people || []).map(n => SR_TEAM[String(n || '').trim().split(/\s+/)[0].toLowerCase()]).filter(Boolean))]; if (!teams.length) teams = ['LA', 'SF'];
+    const sched = Object.keys(users).filter(e => teams.some(t => String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase() === TEAM_SCHED[t])).map(e => e.toLowerCase());
+    const to = [...new Set(admins.concat(sched))].filter(e => work(e) && e !== caller);
+    const card = srCard('Schedule request: ' + (r.pname || r.number || 'job'), srFacts(r, users), (r.desc ? r.desc + '\n\n' : '') + 'It shows as pending on the Install Calendar. Approve or decline it there (Schedule job).', (r.dates || [])[0]);
+    const sent = {}; for (const t of to.slice(0, 10)) sent[t] = await postTeams(env, t, card);
+    console.log('notify schedReq', id, JSON.stringify(sent)); return json({ ok: true, sent });
+  }
+  if (!['done', 'declined'].includes(r.status) || !r.decidedBy || r.decidedBy !== caller) return json({ error: 'nothing to send for this request' }, 400);
+  if (env.PHOTOS) { const k = 'srd:' + id; if (await env.PHOTOS.get(k)) return json({ ok: true, sent: {}, note: 'already sent' }); await env.PHOTOS.put(k, '1', { expirationTtl: 60 * 60 * 24 * 120 }); }
+  const to = [String(r.by || '').toLowerCase()].filter(e => work(e) && e !== caller);
+  if (!to.length) return json({ ok: true, sent: {}, note: 'no recipients' });
+  const ok = r.status === 'done', who = (users[caller] || {}).name || caller;
+  const card = srCard((ok ? 'Approved: ' : 'Declined: ') + (r.pname || r.number || 'job'), srFacts(r, users), ok ? who + ' approved it. It is on the Install Calendar.' : who + ' declined it.' + (r.reply ? ' ' + r.reply : ''), (r.dates || [])[0]);
+  const sent = {}; for (const t of to) sent[t] = await postTeams(env, t, card);
+  console.log('notify schedReqDone', id, JSON.stringify(sent)); return json({ ok: true, sent });
+}
 async function notifyTeamReq(token, b, env, json) {
   const id = String(b.req || '');
   if (!token || !/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad request' }, 400);
@@ -565,7 +606,8 @@ async function notifyTechs(request, env) {
   if (!env.TEAMS_HOOK) return json({ error: 'TEAMS_HOOK not set' }, 500);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const kind = ['nudge', 'prep', 'weather', 'opp', 'admin', 'shift', 'shiftWeek', 'teamReq', 'teamReqDone', 'rampTag', 'invite'].includes(b.kind) ? b.kind : 'schedule';
+  const kind = ['nudge', 'prep', 'weather', 'opp', 'admin', 'shift', 'shiftWeek', 'teamReq', 'teamReqDone', 'schedReq', 'schedReqDone', 'rampTag', 'invite'].includes(b.kind) ? b.kind : 'schedule';
+  if (kind === 'schedReq' || kind === 'schedReqDone') return notifySchedReq(token, b, env, json, kind === 'schedReqDone');  // v13.3.0
   if (kind === 'teamReq') return notifyTeamReq(token, b, env, json);
   if (kind === 'teamReqDone') return notifyTeamReqDone(token, b, env, json);
   if (kind === 'rampTag' || kind === 'invite') { const sa0 = await saCaller(token); if (!sa0) return json({ error: 'service account only' }, 403);

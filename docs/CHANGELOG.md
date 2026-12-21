@@ -812,3 +812,11 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   even when they schedule other techs (rules: leads may change only schedule / status / updatedAt on a job, and create jobs counted 'asbc-schedule').
 - The shared Install Calendar copy (config/dtoolsEvents) updates the moment anyone schedules: admins rebuild it, leads patch just that
   job's days (rules: leads may change only events / at). Anthony's schedule edits on a job page (Schedule & assign) update it too.
+
+## v13.3.0 (Dec 21, 2026): Anyone can request a schedule; Anthony, Ivan or Eugene approves
+- Everyone signed in gets "Schedule job". Admins' and leads' entries go straight on the calendar; everyone else's show as
+  "WAITING FOR APPROVAL" on the Install Calendar (visible to all) until Anthony, Ivan or Eugene approves or declines it.
+- Teams heads-up on a new request to Anthony plus the team's scheduler (Ivan for LA techs, Eugene for SF; both if no tech picked);
+  the requester hears back when it's approved (on the calendar) or declined (with an optional reason). Relay kinds schedReq / schedReqDone.
+- Approvers get a Review button on pending requests in the day list. Requesters see only their own requests and can withdraw one.
+- Rules: anyone approved reads and creates requests (status requested); leads approve / decline (status, result, decidedBy, reply only).

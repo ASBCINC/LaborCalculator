@@ -94,18 +94,17 @@ service cloud.firestore {
     // results (the ASBC sync bookmark runs in Anthony's D-Tools tab and the app writes back what happened).
     // v11.67.0 installer leads (Ivan, Eugene) schedule jobs too, and theirs go straight to the queue like Anthony's.
     function dtLead() { return approved() && !isOwner() && me().get('access', '') == 'lead'; }
+    // v13.3.0 Schedule job: anyone approved can ask (status requested); admins and leads (Ivan, Eugene) add directly and approve or decline
     match /dtoolsTasks/{id} {
-      allow read: if admin() || management() || director() || dtLead();
-      allow create: if (admin() || management() || director() || dtLead()) && request.resource.data.by == em()
+      allow read: if approved();
+      allow create: if approved() && request.resource.data.by == em()
         && (request.resource.data.status == 'requested' || ((admin() || dtLead()) && request.resource.data.status == 'approved'))
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && request.resource.data.dates is list && request.resource.data.dates.size() <= 31
         && request.resource.data.people is list && request.resource.data.people.size() <= 8;
       allow update, delete: if admin();
-      // v13.0.0 a lead marks their own entry done (or failed) once "Schedule job" has put it on the Install Calendar
-      allow update: if dtLead() && resource.data.by == em() && resource.data.status == 'approved'
-        && request.resource.data.status in ['done', 'failed']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result']);
+      allow update: if dtLead() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'approvedBy', 'approvedAt', 'decidedBy', 'reply']);
+      allow delete: if approved() && resource.data.by == em() && resource.data.status == 'requested';  // the requester withdraws it
     }
     // v11.47.0 log of client appointment emails (sent through the relay /clientEmail); written by the sender after it goes out
     match /clientEmails/{id} {

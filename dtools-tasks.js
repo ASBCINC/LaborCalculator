@@ -3,7 +3,8 @@
 // (v11.65.0 this was "Send job to D-Tools", written into D-Tools by a bookmark / headless push; both are retired.)
 // Entries: Firestore dtoolsTasks {kind job|followup, status requested -> approved -> done | failed | declined, number, pname, opp, client, rep,
 // name, people[] (names), dates[], start, end, desc, by, byName, at, approvedBy, result {ok, quote, err, at}}.
-// Admins' and leads' entries are approved at once; store leadership / management requests wait for Anthony's Approve.
+// Admins' and leads' entries are approved at once; everyone else's (v13.3.0: anyone signed in) wait as pending on the calendar until
+// Anthony, Ivan or Eugene approves (Teams heads-up: relay kind schedReq; the requester hears back: schedReqDone).
 // Approving puts it on the calendar: a job goes onto the project's job (its labor quote, or a job made for it, counted 'asbc-schedule');
 // a follow-up becomes its own job ("Follow-up · project") so the crew can log a report for it. Techs get the usual schedule message.
 (function () {
@@ -20,7 +21,8 @@
   const span = ds => ds.length > 1 ? day(ds[0]) + ' – ' + day(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : day(ds[0]);
   const t12 = v => { if (!v) return ''; const [h, m] = v.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
   const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const canSend = me => !!me && ['admin', 'management', 'director', 'assistant', 'lead'].includes(me.access);  // v11.67.0 leads too
+  const canSend = me => !!me && !!me.access;  // v13.3.0 anyone can ask; admins and leads add directly and approve
+  const canApprove = me => !!me && ['admin', 'lead'].includes(me.access);
   const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev';
   async function notify(body) {
     try { const t = await firebase.auth().currentUser.getIdToken();
@@ -109,7 +111,7 @@
   async function form(ME, USERS, SEL) {
     document.querySelectorAll('.icbg').forEach(x => x.remove());
     const bg = document.createElement('div'); bg.className = 'icbg';
-    const today = ymd(new Date()), def = SEL && SEL >= today ? SEL : today, admin = ME.access === 'admin', direct = admin || ME.access === 'lead';  // leads' jobs skip approval
+    const today = ymd(new Date()), def = SEL && SEL >= today ? SEL : today, admin = ME.access === 'admin', direct = canApprove(ME);  // admins' and leads' jobs skip approval
     const techs = Object.entries(USERS || {}).filter(([e, u]) => u && u.role === 'tech' && u.name).map(([e, u]) => u.name).sort();
     const chip = 'display:flex;align-items:center;gap:6px;font-weight:600;border:1px solid var(--tc-line,#E3E7EE);border-radius:8px;padding:6px 10px';
     bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Schedule job" style="max-height:92vh;overflow:auto"><div class="ich"><div class="ict">Schedule job</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
@@ -127,7 +129,7 @@
       <label for="dtDesc" id="dtDescLbl">Notes for the crew</label><textarea id="dtDesc" rows="3" maxlength="1000"></textarea>
       <div id="dtErr" style="color:var(--tc-bad,#B42318);font-size:13px;min-height:16px"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button type="submit" class="btn" id="dtGo" style="border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)">${direct ? 'Put on the calendar' : 'Send for approval'}</button></div>
-      <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:6px">${direct ? 'It goes on the Install Calendar right away and the crew gets the usual message.' + (admin ? ' It shows up on your <b>D-Tools to update</b> list on Home.' : '') : 'Anthony approves it, then it goes on the Install Calendar.'}</div>
+      <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:6px">${direct ? 'It goes on the Install Calendar right away and the crew gets the usual message.' + (admin ? ' It shows up on your <b>D-Tools to update</b> list on Home.' : '') : 'It shows as pending on the Install Calendar until Anthony, Ivan or Eugene approves it.'}</div>
       <div id="dtQ" style="margin-top:14px;border-top:1px solid var(--tc-line,#E3E7EE);padding-top:10px"></div></form>`;
     let changed = false;
     const close = () => { bg.remove(); if (changed) location.reload(); };
@@ -182,7 +184,8 @@
       if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }
       $('dtGo').disabled = true; err.textContent = '';
       try {
-        const ref = await COL().add(d); let msg = 'Sent to Anthony for approval.';
+        const ref = await COL().add(d); let msg = 'Sent for approval (Anthony, Ivan or Eugene). It shows as pending on the calendar.';
+        if (!direct) notify({ kind: 'schedReq', req: ref.id });
         if (direct) { try { const r = await apply(Object.assign({ id: ref.id }, d), USERS); await ref.set({ status: 'done', result: r }, { merge: true }).catch(() => {}); changed = true;
             await mirrorAfter(ME, r.quote); msg = 'On the Install Calendar.' + ((r.notFound || []).length ? ' Not in User Roles (added to the notes): ' + r.notFound.join(', ') + '.' : ''); }
           catch (x) { msg = 'Saved. Anthony\'s calendar adds it the next time it opens (' + (x.code || x.message || x) + ').'; } }
@@ -192,31 +195,36 @@
     async function listQ() {
       const box = $('dtQ'); if (!box) return;
       let L = []; try { L = (await COL().get()).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { box.innerHTML = ''; return; }
+      if (!direct) L = L.filter(x => x.by === ME.email);  // v13.3.0 people who can't approve see their own requests
       const open = L.filter(x => ['requested', 'approved', 'failed'].includes(x.status)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
       const recent = L.filter(x => ['done', 'declined'].includes(x.status)).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 5);
       const badgeOf = s => ({ requested: '<span style="color:var(--tc-warn,#92400E)">NEEDS APPROVAL</span>', approved: '<span style="color:var(--tc-accent-tx,#1F6FD1)">APPROVED</span>', failed: '<span style="color:var(--tc-bad,#B42318)">FAILED</span>', done: '<span style="color:var(--tc-good,#0E7A4D)">ON THE CALENDAR</span>', declined: '<span style="color:var(--tc-muted,#4B5563)">DECLINED</span>' }[s] || esc(s));
       const row = x => `<div style="border:1px solid var(--tc-line,#E3E7EE);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">
         <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.kind === 'followup' ? 'Follow-up' : x.name)} · ${esc(x.pname || x.number)}</b><span style="font-size:11px;font-weight:700">${badgeOf(x.status)}</span></div>
         <div style="color:var(--tc-muted,#4B5563)">${esc(span(x.dates || []))} · ${esc(t12(x.start))}–${esc(t12(x.end))}${(x.people || []).length ? ' · ' + esc(x.people.join(', ')) : ''} · by ${esc(x.byName || x.by)}</div>
-        ${x.result && x.result.err ? `<div style="color:var(--tc-bad,#B42318)">${esc(x.result.err)}</div>` : ''}
-        ${admin ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${x.status === 'requested' ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Approve</button><button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="declined">Decline</button>` : ''}${['approved', 'failed'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Put on calendar</button>` : ''}${['requested', 'approved', 'failed', 'declined'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="del">Remove</button>` : ''}</div>` : ''}</div>`;
+        ${x.result && x.result.err ? `<div style="color:var(--tc-bad,#B42318)">${esc(x.result.err)}</div>` : ''}${x.status === 'declined' && x.reply ? `<div style="color:var(--tc-muted,#4B5563)">Declined: ${esc(x.reply)}</div>` : ''}
+        ${!direct && x.status === 'requested' ? `<div style="margin-top:6px"><button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="del">Withdraw</button></div>` : ''}
+        ${direct ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${x.status === 'requested' ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Approve</button><button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="declined">Decline</button>` : ''}${['approved', 'failed'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Put on calendar</button>` : ''}${admin && ['requested', 'approved', 'failed', 'declined'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="del">Remove</button>` : ''}</div>` : ''}</div>`;
       box.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Waiting (${open.length})</div>${open.map(row).join('') || '<div style="color:var(--tc-muted,#4B5563);font-size:13px">Nothing waiting.</div>'}${recent.length ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">Recent (${recent.length})</summary>${recent.map(row).join('')}</details>` : ''}`;
     }
     bg.addEventListener('click', async e => { const b = e.target.closest('[data-dq]'); if (!b) return; b.disabled = true;
       try { const ref = COL().doc(b.dataset.dq);
         if (b.dataset.st === 'del') { if (!confirm('Remove this request? Jobs already on the calendar stay.')) { b.disabled = false; return; } await ref.delete(); }
         else if (b.dataset.st === 'approved') { const x = (await ref.get()).data() || {}; await ref.set({ status: 'approved', approvedBy: ME.email, approvedAt: new Date().toISOString(), result: null }, { merge: true });
-          const r = await apply(Object.assign({ id: ref.id }, x), USERS); await ref.set({ status: 'done', result: r }, { merge: true }); await mirrorSave().catch(() => {}); changed = true; }
+          const r = await apply(Object.assign({ id: ref.id }, x), USERS); await ref.set({ status: 'done', result: r, decidedBy: ME.email }, { merge: true }); await mirrorAfter(ME, r.quote); changed = true;
+          if (x.by && x.by !== ME.email) notify({ kind: 'schedReqDone', req: ref.id }); }
+        else if (b.dataset.st === 'declined') { const why = prompt('Decline this request? Optional reason for the requester:', ''); if (why === null) { b.disabled = false; return; }
+          await ref.set({ status: 'declined', decidedBy: ME.email, reply: String(why).slice(0, 300) }, { merge: true }); notify({ kind: 'schedReqDone', req: ref.id }); }
         else await ref.set({ status: b.dataset.st }, { merge: true });
         listQ(); badge(ME); if (window.asbcPendReload) asbcPendReload(); } catch (x) { b.disabled = false; alert('Could not update: ' + (x.message || x)); } });
     listQ();
   }
   async function badge(ME) {
-    const b = document.getElementById('dtBtn'); if (!b || !ME || ME.access !== 'admin') return;
+    const b = document.getElementById('dtBtn'); if (!b || !canApprove(ME)) return;
     try { const s = await COL().where('status', 'in', ['requested', 'failed']).get(); const n = s.size; b.textContent = 'Schedule job' + (n ? ` (${n} waiting)` : ''); } catch (e) {}
   }
   window.asbcMirrorEvents = mirrorEvents;
   window.asbcMirrorSave = mirrorSave;
   window.asbcMirrorPatch = mirrorPatch;
-  window.asbcDtTasks = { form, badge, canSend, apply, applyApproved };
+  window.asbcDtTasks = { form, badge, canSend, canApprove, apply, applyApproved };
 })();
