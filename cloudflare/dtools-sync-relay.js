@@ -757,7 +757,9 @@ async function recapRoute(request, env) {
   const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
   if (!env.PHOTOS) return json({ error: 'storage is not set up' }, 500);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  let b = {}; try { b = await request.json(); } catch (e) {}
+  // v11.72.1 the PDF travels as raw bytes both ways (base64 in the Worker ran out of CPU time on big PDFs with photos)
+  const raw = /^application\/pdf/.test(request.headers.get('Content-Type') || ''), qs = new URL(request.url).searchParams;
+  let b = {}; if (raw) b = { action: 'put', quote: qs.get('quote'), for: qs.get('for'), name: qs.get('name') }; else { try { b = await request.json(); } catch (e) {} }
   const id = String(b.quote || ''); if (!/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad job id' }, 400);
   const k = 'recap:' + id;
   if (b.action === 'put') {
@@ -765,8 +767,10 @@ async function recapRoute(request, env) {
     let users = {}; try { users = (await getDoc('config/users', token)).users || {}; await getDoc('quotes/' + encodeURIComponent(id), token); } catch (e) { return json({ error: 'not allowed' }, 403); }
     const caller = jwtEmail(token);
     if (!(caller === String(env.ADMIN_EMAIL || '-').toLowerCase() || (users[caller] || {}).role === 'admin' || (users[caller] || {}).access === 'admin')) return json({ error: 'admin only' }, 403);
-    const m = /^data:application\/pdf;(?:filename=[^;]*;)?base64,(.+)$/.exec(String(b.pdf || '')); if (!m) return json({ error: 'not a PDF' }, 400);
-    const bytes = Uint8Array.from(atob(m[1]), c => c.charCodeAt(0)); if (bytes.length > 24e6) return json({ error: 'PDF too big' }, 413);
+    let bytes;
+    if (raw) bytes = new Uint8Array(await request.arrayBuffer());
+    else { const m = /^data:application\/pdf;(?:filename=[^;]*;)?base64,(.+)$/.exec(String(b.pdf || '')); if (!m) return json({ error: 'not a PDF' }, 400); bytes = Uint8Array.from(atob(m[1]), c => c.charCodeAt(0)); }
+    if (bytes.length < 100 || bytes.length > 24e6) return json({ error: 'PDF missing or too big' }, 413);
     await env.PHOTOS.put(k, bytes, { expirationTtl: 14 * 86400, metadata: { for: String(b.for || '').slice(0, 40), name: String(b.name || 'Job Report.pdf').slice(0, 120), at: new Date().toISOString(), size: bytes.length } });
     console.log('recap put', id, caller, bytes.length);
     return json({ ok: true, size: bytes.length });
@@ -774,8 +778,7 @@ async function recapRoute(request, env) {
   if (!(await saCaller(token))) return json({ error: 'service account only' }, 403);
   if (b.action === 'get') {
     const v = await env.PHOTOS.getWithMetadata(k, 'arrayBuffer'); if (!v || !v.value) return json({ ok: false, error: 'no recap PDF parked for this job' }, 404);
-    const u = new Uint8Array(v.value); let bin = ''; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
-    return json({ ok: true, meta: v.metadata || {}, pdf: btoa(bin) });
+    return new Response(v.value, { status: 200, headers: { ...CORS, 'Content-Type': 'application/pdf', 'X-Recap-Name': encodeURIComponent((v.metadata || {}).name || 'Job Report.pdf'), 'X-Recap-For': encodeURIComponent((v.metadata || {}).for || '') } });
   }
   if (b.action === 'del') { await env.PHOTOS.delete(k); return json({ ok: true }); }
   return json({ error: 'bad action' }, 400);

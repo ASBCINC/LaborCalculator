@@ -260,8 +260,16 @@ async function push() {
   const q0 = JSON.parse(fs.readFileSync(Q, 'utf8')), T = Array.isArray(q0) ? q0 : (q0.T || []), P = Array.isArray(q0) ? [] : (q0.P || []), J = (Array.isArray(q0) ? [] : (q0.J || [])), F = q0.F || [], names = q0.names || {};
   if (!T.length && !P.length && !J.length && !F.length) return console.log('nothing to push');
   db();
-  for (const x of J.filter(x => x.upload)) { const o = await relay({ action: 'get', quote: x.quote });  // the parked recap PDF
-    if (o.ok) { x.pdf = o.pdf; x.pdfName = (o.meta || {}).name; } else { x.upload = false; x.noPdf = o.error || 'not parked'; } }
+  for (const x of J.filter(x => x.upload)) {  // the parked recap PDF (v11.72.1 raw bytes from the relay)
+    try { const t = (await admin.app().options.credential.getAccessToken()).access_token;
+      const r = await fetch(RELAY + '/recap', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ action: 'get', quote: x.quote }) });
+      if (r.ok && /pdf/.test(r.headers.get('content-type') || '')) { x.pdf = Buffer.from(await r.arrayBuffer()).toString('base64'); x.pdfName = decodeURIComponent(r.headers.get('x-recap-name') || '') || 'Job Report.pdf'; }
+      else { const o = await r.json().catch(() => ({})); x.upload = false; x.noPdf = o.error || ('relay ' + r.status); }
+    } catch (e) { x.upload = false; x.noPdf = e.message; }
+    console.log(`recap ${x.name}: ` + (x.pdf ? `PDF ${Math.round(x.pdf.length * 0.75 / 1024)} KB` : 'NOT fetched: ' + x.noPdf));
+  }
+  for (const x of J.filter(x => /no recap PDF parked/.test(x.noPdf || '')))  // expired or lost: the 24/7 PC builds it again tonight
+    await d.collection('quotes').doc(x.quote).update({ 'job.recapStash': admin.firestore.FieldValue.delete() }).catch(() => {});
   const d = db(), col = d.collection('dtoolsTasks'), src = tasksSource(), ssrc = bmSource('const stages=async P=>{', '}}return R};'), now = () => new Date().toISOString();
   for (const x of T) await col.doc(x.id).set({ status: 'sending', sendingAt: now() }, { merge: true });
   const back = async why => { for (const x of T) await col.doc(x.id).set({ status: 'approved', sendingAt: null }, { merge: true }); throw new Error(why); };

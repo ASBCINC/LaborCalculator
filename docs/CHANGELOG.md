@@ -740,3 +740,6 @@ D-Tools handoff panel (paste-ready labor block); Quote Log search wording.
 ## v11.72.0 (Dec 18, 2026): staging reminder to sales reps, 2 business days out
 - daily_alerts.py prep(): sends 2 BUSINESS days before an install's first day (weekends skipped: Mon install -> Thu, Tue -> Fri, Sat/Sun -> Thu); a job missed on its day still goes out until the install starts; once per first date (prepSent). Unstaged products now come from the job's own D-Tools parts list (quote.dtParts, refreshed hourly; anything not STAGED / Delivered to Site / Installed), with room names; falls back to the pipeline list.
 - Relay prep card: headline "Mark products Staged in D-Tools — install <day>: <job>" (or "Install <day>: please confirm the site is ready" when everything is staged); goes to the rep in Teams and, if they turned alerts on, their phone.
+
+## v11.72.1 (Dec 21, 2026): recap PDFs actually reach D-Tools
+- The 14 recap PDFs parked Dec 20 never uploaded: the relay turned each PDF into base64 text on the way out, which runs out of Worker CPU time on PDFs with photos, and the push skipped them without a word. Now the PDF travels as raw bytes both ways (/recap put with Content-Type application/pdf; get returns the bytes), the push logs each recap it fetches (or why not), and a PDF that expired from the relay is cleared so the 24/7 PC builds it again.

@@ -183,7 +183,7 @@ async function jobPdf(btn, asData) {  // v11.69.0 asData: return the PDF as a da
       if (col === 1) y += rowH + 8; if (bad) text(bad + ' photo(s) could not be added.', { color: '#9a4b00' }); }
     const pages = doc.getNumberOfPages(); for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#777777'); doc.text(label(Q) + ' · page ' + i + ' of ' + pages, M, H - 20); }
     const fname = String(label(Q)).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) + ' - Job Report.pdf';
-    if (asData) return { name: fname, data: doc.output('datauristring') };
+    if (asData) return { name: fname, blob: doc.output('blob') };
     doc.save(fname);
   } catch (e) { if (asData) throw e; alert('Could not build the PDF: ' + e.message); }
   if (btn) { btn.disabled = false; btn.textContent = was || 'Export PDF'; }
@@ -205,8 +205,8 @@ window.asbcRecapStashAll = async (days, limit) => {
       Q = d.data(); REF = d.ref; const j = Q.job || {};
       try {
         const pdf = await jobPdf(null, true);
-        const r = await fetch('https://yellow-cloud-830a.a-ward-612.workers.dev/recap', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-          body: JSON.stringify({ action: 'put', quote: d.id, for: j.submittedAt, name: pdf.name, pdf: pdf.data }) });
+        const r = await fetch('https://yellow-cloud-830a.a-ward-612.workers.dev/recap?' + new URLSearchParams({ quote: d.id, for: j.submittedAt, name: pdf.name }), { method: 'POST',
+          headers: { 'Content-Type': 'application/pdf', Authorization: 'Bearer ' + token }, body: pdf.blob });  // v11.72.1 raw bytes
         const o = await r.json().catch(() => ({})); if (!r.ok || !o.ok) throw new Error(o.error || ('relay ' + r.status));
         await d.ref.update({ 'job.recapStash': { for: j.submittedAt, at: new Date().toISOString(), size: o.size || 0 } });
         out.push({ quote: d.id, name: label(Q), ok: true, kb: Math.round((o.size || 0) / 1024) });
