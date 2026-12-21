@@ -105,7 +105,7 @@
       const people = [...bg.querySelectorAll('#dtPeople input:checked')].map(x => x.value).concat(v('dtOther').split(',').map(s => s.trim()).filter(Boolean)).slice(0, 8);
       { const hit = window.asbcDayConflicts ? asbcDayConflicts(people, dates) : [];  // v11.73.0 off / blocked days on the Install Calendar
         if (hit.length) { err.textContent = [...new Set(hit)].slice(0, 4).join(' · ') + '. Pick other people or days.'; return; } }
-      { const base = window.asbcBaseOff ? asbcBaseOff(dates) : [];  // v11.74.0 weekends and major holidays are off for everyone by default
+      { const base = window.asbcBaseOff ? asbcBaseOff(dates, people) : [];  // v11.74.0 weekends and major holidays are off for everyone by default
         if (base.length && !confirm('All installers are off on ' + base.join(', ') + '. Schedule anyway?')) return; }
       const d = { kind: fu ? 'followup' : 'job', status: direct ? 'approved' : 'requested', number: p.number || '', pname: p.name || '', opp: p.opp || '', client: p.clientName || '', name: fu ? 'Follow-up' : v('dtName').slice(0, 120), group: fu ? '' : v('dtGroup').slice(0, 80), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), files: !fu && $('dtFiles').checked, parts: !fu && $('dtParts').checked, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
       if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }

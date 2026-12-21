@@ -200,7 +200,8 @@ async function pendingDays(d) {
   const users = ((await d.collection('config').doc('users').get()).data() || {}).users || {};
   const full = {}; Object.values(users).filter(u => u && u.role === 'tech' && u.name).forEach(u => { full[String(u.name).trim().split(/\s+/)[0].toLowerCase()] = u.name; });
   for (const s of (await d.collection('techDays').where('to', '>=', from).get()).docs) {
-    const x = s.data(), dt = x.dt || {}, want = x.removed ? [] : (x.people || []);
+    const x = s.data(); if (x.type === 'work') { if (x.removed) await s.ref.delete(); continue; }  // working overrides stay in ASBC Tools
+    const dt = x.dt || {}, want = x.removed ? [] : (x.people || []);
     const add = want.filter(n => !dt[n]), drop = Object.keys(dt).filter(n => !want.includes(n));
     if (!add.length && !drop.length) { if (x.removed) await s.ref.delete(); continue; }
     out.push({ id: s.id, type: x.type, dates: (x.dates || []).filter(v => v >= from), note: x.note || '', byName: x.byName || '', add: add.map(n => ({ n, full: full[n] || n })), drop: drop.map(n => ({ n, cid: dt[n] })), removed: !!x.removed });

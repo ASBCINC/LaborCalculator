@@ -80,7 +80,8 @@ select { background:#FFFFFF; border:1px solid var(--line); color:#1F2937; border
 .pendt { display:block; font-size:10px; font-weight:800; color:#1F6FD1; margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }  /* v11.68.0 jobs waiting to go into D-Tools */
 .aev.pend { border-left-color:#1F6FD1; background:#EFF6FF; cursor:default; } .aev.pend .dtb { color:#1F6FD1; } .aev.pend.bad { border-left-color:#B42318; background:#FEF3F2; }
 .offt { display:block; font-size:10px; font-weight:800; margin-top:3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#6B21A8; }  /* v11.73.0 off days */
-.offt.block { color:#B42318; }
+.offt.block { color:#B42318; } .offt.work { color:#0E7A4D; } .aev.offr.work { border-left-color:#0E7A4D; }
+#markBar .mchip.wrk.on { background:#0E7A4D; border-color:#0E7A4D; }
 #markBar { position:sticky; top:0; z-index:20; background:#FAF5FF; border:2px solid #7E22CE; border-radius:12px; padding:10px 12px; margin:8px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; }
 #markBar .mchip { border:1px solid #D8B4FE; background:#fff; border-radius:999px; padding:5px 11px; font-weight:600; cursor:pointer; }
 #markBar .mchip.on { background:#7E22CE; border-color:#7E22CE; color:#fff; }
@@ -164,7 +165,7 @@ const dayOn = (x, teamF) => !teamF || x.all || (x.people || []).some(n => TEAMS[
 const fn1 = p => String(p || '').trim().split(/[\s@.]+/)[0].toLowerCase();
 function dayHits(names, dates) {
   const out = []; names = [...new Set(names.map(fn1).filter(Boolean))];
-  DAYS.forEach(x => (x.dates || []).filter(d => dates.includes(d)).forEach(d => (x.all ? names : names.filter(n => (x.people || []).includes(n))).forEach(n => out.push({ n, d, type: x.type, note: x.note || '' }))));
+  DAYS.filter(x => x.type !== 'work').forEach(x => (x.dates || []).filter(d => dates.includes(d)).forEach(d => (x.all ? names : names.filter(n => (x.people || []).includes(n))).forEach(n => out.push({ n, d, type: x.type, note: x.note || '' }))));
   return out;
 }
 window.asbcDayConflicts = (people, dates) => dayHits(people || [], dates || []).map(h => `${capN(h.n)} is ${h.type === 'off' ? 'off' : 'blocked (not to be scheduled)'} on ${dayLbl(h.d)}`);
@@ -172,18 +173,22 @@ window.asbcDayConflicts = (people, dates) => dayHits(people || [], dates || []).
 // Not stored and not copied to D-Tools; scheduling on one asks "Schedule anyway?" instead of refusing (weekend work happens).
 const HOLY = {}; const holName = k => { const y = +k.slice(0, 4); if (!HOLY[y]) HOLY[y] = Object.fromEntries(usHolidays(y)); return HOLY[y][k] || HOLIDAYS[k] || ''; };
 const baseOff = k => { const h = holName(k); if (h) return h; const w = new Date(k + 'T12:00:00').getDay(); return w === 6 ? 'Saturday' : w === 0 ? 'Sunday' : ''; };
-window.asbcBaseOff = dates => (dates || []).filter(baseOff).map(d => dayLbl(d) + (holName(d) ? ' (' + holName(d) + ')' : ''));
+// "Working" entries (type 'work') turn a weekend / holiday back into a work day for those people (or everyone)
+const worksOn = (k, people) => { const w = DAYS.filter(x => x.type === 'work' && (x.dates || []).includes(k)); if (!w.length) return false;
+  if (w.some(x => x.all)) return true; const names = [...new Set((people || []).map(fn1))]; return names.length > 0 && names.every(n => w.some(x => (x.people || []).includes(n))); };
+const offFor = (k, people) => baseOff(k) && !worksOn(k, people) ? baseOff(k) : '';
+window.asbcBaseOff = (dates, people) => (dates || []).filter(d => offFor(d, people)).map(d => dayLbl(d) + (holName(d) ? ' (' + holName(d) + ')' : ''));
 function dayConf() {  // things already on the calendar for someone who is off or blocked that day
   const today = ymd(new Date()), out = [];
   ALLEV.filter(e => e.date >= today).forEach(e => dayHits(e.people || [], [e.date]).forEach(h => out.push(`${capN(h.n)} ${h.type === 'off' ? 'is off' : 'is blocked'} ${dayLbl(h.d)} but is on ${e.name}`)));
   JOBS.forEach(q => ((q.schedule || {}).dates || []).filter(d => d >= today).forEach(d => dayHits(((q.schedule || {}).techs || []).map(nameOf), [d]).forEach(h => out.push(`${capN(h.n)} ${h.type === 'off' ? 'is off' : 'is blocked'} ${dayLbl(h.d)} but is on ${label(q)}`))));
   const soon = ymd(new Date(Date.now() + 14 * 864e5));  // v11.74.0 weekend / holiday work in the next two weeks
-  ALLEV.filter(e => e.date >= today && e.date <= soon && baseOff(e.date) && (e.people || []).some(p => allTechs().includes(fn1(p)))).forEach(e => out.push(`${e.name} is on ${dayLbl(e.date)} (${baseOff(e.date)}, everyone off)`));
+  ALLEV.filter(e => e.date >= today && e.date <= soon && offFor(e.date, (e.people || []).filter(p => allTechs().includes(fn1(p)))) && (e.people || []).some(p => allTechs().includes(fn1(p)))).forEach(e => out.push(`${e.name} is on ${dayLbl(e.date)} (${baseOff(e.date)}, everyone off)`));
   return [...new Set(out)].slice(0, 12);
 }
 function dayHtml(x, day) {
-  return `<div class="aev offr ${x.type}"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${x.type === 'off' ? 'OFF' : 'BLOCKED · NOT AVAILABLE TO SCHEDULE'}</span>${esc(dayWho(x))}</div>
-    <div class="meta">${day}${(x.dates || []).length > 1 ? esc(dayLbl(x.dates[0]) + ' – ' + dayLbl(x.dates[x.dates.length - 1]) + ' · ') : ''}added by ${esc(x.byName || nameOf(x.by))} · ${x.dtErr ? '<span style="color:#B42318">D-Tools: ' + esc(x.dtErr) + '</span>' : (x.people || []).every(n => (x.dt || {})[n]) ? 'in D-Tools time off ✓' : 'copies to D-Tools time off within the hour'}</div>${x.note ? `<div class="desc">${esc(x.note)}</div>` : ''}
+  return `<div class="aev offr ${x.type}"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${x.type === 'off' ? 'OFF' : x.type === 'work' ? 'WORKING · OVERRIDES WEEKEND / HOLIDAY' : 'BLOCKED · NOT AVAILABLE TO SCHEDULE'}</span>${esc(dayWho(x))}</div>
+    <div class="meta">${day}${(x.dates || []).length > 1 ? esc(dayLbl(x.dates[0]) + ' – ' + dayLbl(x.dates[x.dates.length - 1]) + ' · ') : ''}added by ${esc(x.byName || nameOf(x.by))}${x.type === 'work' ? '' : ' · ' + (x.dtErr ? '<span style="color:#B42318">D-Tools: ' + esc(x.dtErr) + '</span>' : (x.people || []).every(n => (x.dt || {})[n]) ? 'in D-Tools time off ✓' : 'copies to D-Tools time off within the hour')}</div>${x.note ? `<div class="desc">${esc(x.note)}</div>` : ''}
     ${canDays() ? `<div style="margin-top:6px"><button class="btn" style="height:28px;font-size:12px" data-tdrm="${esc(x._id)}">Remove</button></div>` : ''}</div></div>`;
 }
 /* v11.73.0 tap-to-mark: pick Off or Blocked and who, then tap days on the calendar. Tapping a day again with the same
@@ -195,10 +200,10 @@ function markBar() {
   document.body.classList.add('marking'); el.style.display = 'flex';
   const all = MARK.people.length === allTechs().length;
   el.innerHTML = `<b style="color:#6B21A8">Tap days to mark:</b>
-    <button class="mchip ${MARK.type === 'off' ? 'on' : ''}" data-mt="off">Off day</button><button class="mchip blk ${MARK.type === 'block' ? 'on' : ''}" data-mt="block">⛔ Blocked</button>
+    <button class="mchip ${MARK.type === 'off' ? 'on' : ''}" data-mt="off">Off day</button><button class="mchip blk ${MARK.type === 'block' ? 'on' : ''}" data-mt="block">⛔ Blocked</button><button class="mchip wrk ${MARK.type === 'work' ? 'on' : ''}" data-mt="work" title="Turn a weekend or holiday back into a work day">✓ Working</button>
     <span style="color:#6B7280">for</span><button class="mchip ${all ? 'on' : ''}" data-mp="*">Everyone</button>${allTechs().map(n => `<button class="mchip ${MARK.people.includes(n) ? 'on' : ''}" data-mp="${n}">${capN(n)}</button>`).join('')}
     <span style="flex:1"></span><a href="#" data-mrange style="color:#6B21A8;font-weight:600">Add a range…</a><button class="btn" data-mdone style="height:32px;background:#7E22CE;border-color:#7E22CE;color:#fff">Done</button>
-    <div style="flex-basis:100%;color:#6B7280;font-size:12px">${MARK.people.length ? 'Tap a day to mark ' + (all ? 'everyone' : MARK.people.map(capN).join(', ')) + (MARK.type === 'off' ? ' off' : ' blocked') + '; tap it again to undo.' : 'Pick who first.'}</div>`;
+    <div style="flex-basis:100%;color:#6B7280;font-size:12px">${MARK.people.length ? 'Tap a day to mark ' + (all ? 'everyone' : MARK.people.map(capN).join(', ')) + (MARK.type === 'off' ? ' off' : MARK.type === 'work' ? ' working (on a weekend or holiday)' : ' blocked') + '; tap it again to undo. To take a day off the calendar, tap it again with the same choice, or use Remove in the day list.' : 'Pick who first.'}</div>`;
 }
 document.getElementById('markBar').addEventListener('click', e => {
   const b = e.target.closest('[data-mt],[data-mp],[data-mdone],[data-mrange]'); if (!b || !MARK) return; e.preventDefault();
@@ -231,7 +236,8 @@ function daysForm() {
   bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Off or blocked days"><div class="ich"><div class="ict">Off / blocked days</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
     <label>Type</label><div style="display:flex;gap:6px;flex-wrap:wrap">
       <label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-weight:600"><input type="radio" name="tdType" value="off" checked style="width:auto;height:auto"> Off day</label>
-      <label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-weight:600"><input type="radio" name="tdType" value="block" style="width:auto;height:auto"> Blocked (working, don't schedule)</label></div>
+      <label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-weight:600"><input type="radio" name="tdType" value="block" style="width:auto;height:auto"> Blocked (working, don't schedule)</label>
+      <label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-weight:600"><input type="radio" name="tdType" value="work" style="width:auto;height:auto"> Working (weekend / holiday)</label></div>
     <label>Who</label><div id="tdWho" style="display:flex;gap:6px;flex-wrap:wrap">
       <label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-weight:700"><input type="checkbox" id="tdAll" style="width:auto;height:auto"> Everyone</label>
       ${allTechs().map(n => `<label style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px"><input type="checkbox" value="${n}" ${n === mine ? 'checked' : ''} style="width:auto;height:auto"> ${capN(n)}</label>`).join('')}</div>
@@ -331,8 +337,8 @@ function render() {
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d), evs = byDay[k] || [];
     if (i === 35 && d.getMonth() !== m) break;
-    html += `<div class="day ${d.getMonth() !== m ? 'out' : ''} ${k === today ? 'today' : ''} ${k === SEL ? 'sel' : ''} ${holds[k] && holds[k].some(r => !r._pend && !r._day) ? 'hold' : ''} ${(dmap[k] || []).some(x => x.all && x.type === 'off') || baseOff(k) ? 'offall' : ''}" data-day="${k}"${baseOff(k) ? ` title="${esc(baseOff(k))}: all installers off"` : ''}><span class="num">${d.getDate()}</span>` +
-      (dmap[k] || []).map(x => `<span class="offt ${x.type}" title="${esc((x.type === 'off' ? 'Off: ' : 'Blocked (not available to schedule): ') + dayWho(x) + (x.note ? ' · ' + x.note : ''))}">${x.type === 'off' ? 'Off' : '⛔ Blocked'}: ${esc(dayWho(x))}</span>`).join('') +
+    html += `<div class="day ${d.getMonth() !== m ? 'out' : ''} ${k === today ? 'today' : ''} ${k === SEL ? 'sel' : ''} ${holds[k] && holds[k].some(r => !r._pend && !r._day) ? 'hold' : ''} ${(dmap[k] || []).some(x => x.all && x.type === 'off') || offFor(k) ? 'offall' : ''}" data-day="${k}"${offFor(k) ? ` title="${esc(baseOff(k))}: all installers off"` : ''}><span class="num">${d.getDate()}</span>` +
+      (dmap[k] || []).map(x => `<span class="offt ${x.type}" title="${esc((x.type === 'off' ? 'Off: ' : x.type === 'work' ? 'Working (overrides the weekend / holiday): ' : 'Blocked (not available to schedule): ') + dayWho(x) + (x.note ? ' · ' + x.note : ''))}">${x.type === 'off' ? 'Off' : x.type === 'work' ? '✓ Working' : '⛔ Blocked'}: ${esc(dayWho(x))}</span>`).join('') +
       (holds[k] || []).filter(r => r._pend).map(r => `<span class="pendt" title="${esc(pendTitle(r._pend))}">${r._pend.status === 'failed' ? '⚠' : '⏳'} ${esc(r._pend.kind === 'followup' ? 'Follow-up' : r._pend.name)} · ${esc(r._pend.pname || r._pend.number)}</span>`).join('') +
       (holds[k] || []).filter(r => !r._pend && !r._day).map(r => `<span class="holdt" title="${esc('Hold request: ' + reqWho(r) + ' · ' + r.type + ' · ' + reqSpan(r) + (r.details ? ' · ' + r.details : ''))}">(hold request) ${esc(r.techs && r.techs.length ? r.techs.join(', ') : r.team)} · ${esc(r.type)}</span>`).join('') +
       evs.filter(q => q._hol).map(q => `<span class="hol" title="${esc(q._hol)}">${esc(q._hol)}</span>`).join('') +
@@ -433,7 +439,7 @@ function reqForm() {
     { const who = d.techs.length ? d.techs : TEAMS[d.team].names, hit = dayHits(who, d.dates);  // v11.73.0 off / blocked days
       const bad = d.techs.length ? hit : hit.filter(h => d.dates.includes(h.d) && who.every(n => hit.some(y => y.d === h.d && y.n === n)));
       if (bad.length) { err.textContent = [...new Set(bad.map(h => capN(h.n) + ' is ' + (h.type === 'off' ? 'off' : 'blocked') + ' on ' + dayLbl(h.d)))].slice(0, 4).join(' · ') + '. Pick other days or people.'; return; } }
-    { const base = window.asbcBaseOff(d.dates); if (base.length && !confirm('All installers are off on ' + base.join(', ') + '. Request it anyway?')) return; }  // v11.74.0
+    { const base = window.asbcBaseOff(d.dates, d.techs.length ? d.techs : TEAMS[d.team].names); if (base.length && !confirm('All installers are off on ' + base.join(', ') + '. Request it anyway?')) return; }  // v11.74.0
     go.disabled = true; go.textContent = 'Sending…'; err.textContent = '';
     try {
       const ref = await db.collection('teamRequests').add(Object.assign({ at: firebase.firestore.FieldValue.serverTimestamp() }, d));

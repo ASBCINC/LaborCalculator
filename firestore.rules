@@ -66,7 +66,7 @@ service cloud.firestore {
     match /techDays/{id} {
       allow read: if approved();
       allow create: if approved() && (admin() || me().get('role', 'rep') == 'tech') && request.resource.data.by == em()
-        && request.resource.data.type in ['off', 'block']
+        && request.resource.data.type in ['off', 'block', 'work']
         && request.resource.data.dates is list && request.resource.data.dates.size() > 0 && request.resource.data.dates.size() <= 62
         && request.resource.data.people is list && request.resource.data.people.size() > 0 && request.resource.data.people.size() <= 12
         && request.resource.data.to is string && request.resource.data.note is string && request.resource.data.note.size() <= 200;
