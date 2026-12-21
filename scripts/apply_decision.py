@@ -16,12 +16,22 @@ def first(n): return str(n or '').strip().split(' ')[0].lower()
 def main():
     kind, rid, dec = os.environ.get('KIND', ''), os.environ.get('ID', ''), os.environ.get('DECISION', '')
     who, reason = os.environ.get('RESPONDER', '').strip().lower(), os.environ.get('REASON', '').strip()[:300]
-    if kind not in ('shift', 'team') or not rid or dec not in ('approved', 'denied') or '@' not in who: print('bad input'); return 1
+    if kind not in ('shift', 'team', 'staged') or not rid or dec not in ('approved', 'denied') or '@' not in who: print('bad input'); return 1
     tok = da.token()
     users = (da.get('config/users') or {}).get('users') or {}
     me = users.get(who) or {}
     admin = who == OWNER or me.get('role') == 'admin' or me.get('access') == 'admin'
     now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+    if kind == 'staged':   # v13.8.0 the sales rep tapped "All products staged" on the 2-day staging reminder
+        q = da.get('quotes/' + rid)
+        if not q: print('job not found'); return 0
+        if dec != 'approved': print('not staged'); return 0
+        rep = (q.get('project') or {}).get('salesManagerName') or ''
+        if not (admin or me.get('name') == rep or me.get('access') in ('director', 'assistant', 'management')): print('not allowed:', who); return 0
+        if (q.get('staged') or {}).get('all'): print('already marked staged'); return 0
+        st = {'mapValue': {'fields': {'all': fs.typed(True), 'by': fs.typed(who), 'byName': fs.typed(me.get('name') or who), 'at': fs.typed(now), 'via': fs.typed('teams'), 'note': fs.typed(reason)}}}
+        fs.call('quotes/' + rid, 'PATCH', {'fields': {'staged': st}}, params={'updateMask.fieldPaths': ['staged']})
+        print('staged', rid, 'by', who); return 0
     if kind == 'shift':
         r = da.get('shiftRequests/' + rid)
         if not r: print('request not found'); return 0

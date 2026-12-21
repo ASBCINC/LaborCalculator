@@ -4,7 +4,7 @@ name: Apply Teams decision
 on:
   workflow_dispatch:
     inputs:
-      kind: { description: 'shift or team', required: true }
+      kind: { description: 'shift, team or staged', required: true }
       id: { description: 'request id', required: true }
       decision: { description: 'approved or denied', required: true }
       reason: { description: 'optional note', required: false, default: '' }

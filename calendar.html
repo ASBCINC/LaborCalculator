@@ -498,8 +498,25 @@ function infoJob(id) {
   const q = JOBS.find(x => x._id === id); if (!q) return; const sc = q.schedule || {}, p = q.project || {};
   infoCard({ title: label(q), client: p.dtoolsClientName || p.customerName || q.label, contact: p.clientContact, address: sc.address, when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
     crew: (sc.techs || []).map(nameOf).join(', '), team: teamOf(sc.techs), rep: p.salesManagerName, notes: (sc.notes || []).join(' · '), href: './jobs.html?quote=' + encodeURIComponent(id),
-    pdf: p.proposalPdf, files: p.files || [], parts: partsTxt(q.parts), wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
+    pdf: p.proposalPdf, files: p.files || [], parts: (q.staged || {}).all ? '<span style="color:var(--tc-good,#0E7A4D)">All products staged (marked by ' + esc((q.staged.byName || '').split(' ')[0]) + ')</span>' : partsTxt(q.parts),  /* v13.8.0 */ wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
   clientMailRow(q);  /* v11.47.0 */
+  stagedRow(q);  /* v13.8.0 */
+}
+/* v13.8.0 the job's sales rep (or store leadership / management / admin) confirms all products are staged: quote.staged */
+function stagedRow(q) {
+  const box = document.querySelector('.icbg .ic'); if (!box || !['won', 'scheduled'].includes(q.status)) return;
+  const can = ['admin', 'management', 'director', 'assistant'].includes(ME.access) || (!!ME.name && (q.project || {}).salesManagerName === ME.name);
+  const s = q.staged || {}; if (!can && !s.all) return;
+  const row = document.createElement('div'); row.className = 'icr';
+  const draw = () => { const t = q.staged || {}, when = t.at ? new Date(t.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+    row.innerHTML = `<div class="ick">Staging</div><div class="icv">${t.all ? `<b style="color:var(--tc-good,#0E7A4D)">✓ All products staged</b> · ${esc((t.byName || '').split(' ')[0])} ${esc(when)}${t.note ? ' · ' + esc(t.note) : ''}` : 'Not confirmed yet'}
+      ${can ? `<div style="margin-top:6px"><button class="btn" id="stgGo" style="height:32px${t.all ? '' : ';border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)'}">${t.all ? 'Undo' : 'Mark all products staged'}</button></div>` : ''}</div>`;
+    const b = row.querySelector('#stgGo'); if (b) b.onclick = async () => {
+      let st; if (!(q.staged || {}).all) { const note = prompt('All products staged for this install? Optional note (e.g. where they are):', ''); if (note === null) return;
+        st = { all: true, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString(), via: 'app', note: String(note).slice(0, 200) }; }
+      else { if (!confirm('Undo "all products staged"?')) return; st = { all: false, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString(), via: 'app', note: 'undone' }; }
+      b.disabled = true; try { await db.collection('quotes').doc(q._id).set({ staged: st }, { merge: true }); q.staged = st; draw(); } catch (e) { b.disabled = false; alert('Could not save: ' + (e.code || e.message)); } }; };
+  draw(); box.insertBefore(row, box.lastElementChild);
 }
 /* v11.47.0 client appointment email: preview, then send from the shared mailbox (relay /clientEmail -> Power Automate).
    Admins, management, store directors/assistants and the job's own sales rep. Each send is logged in clientEmails. */

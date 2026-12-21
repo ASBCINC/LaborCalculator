@@ -21,6 +21,7 @@ async function showJob(id) {
     ${Q.job && Q.job.reviewNote && st === 'scheduled' ? `<div class="qmeta" style="color:var(--tc-orange,#A1440B);margin-top:6px">Sent back by ${esc(nameOf(Q.job.reviewedBy))}: ${esc(Q.job.reviewNote)}</div>` : ''}</div>`;
   if (ME.role === 'admin') html += scheduleCard(st);
   html += scopeCard(Q);
+  if (['won', 'scheduled'].includes(st)) html += stagedCard(Q);  // v13.8.0
   html += '<div id="visits"></div>';
   if (['scheduled', 'submitted', 'closed'].includes(st) && ME.role !== 'rep') html += fieldCard(assigned || ME.role === 'admin' || ME.access === 'lead');  // v11.71.0 parts + D-Tools notes
   if (EDIT) html += `<div class="card no-print" style="border-color:var(--tc-warnline,#E0B860)"><div style="color:var(--tc-warn,#8A5A00);font-weight:700">Editing rev ${Q._live.revision || 1} of this report</div><div class="qmeta" style="font-size:12px">Changes save as you go but stay private until you tap Resubmit to PM.</div></div>` + logForm();
@@ -81,6 +82,25 @@ function scopeCard(q) {
   const at = pr.scopeAt ? ' · from D-Tools ' + esc(new Date(pr.scopeAt).toLocaleDateString('en-US')) : '';
   return `<div class="card"><div class="sect" style="margin-top:0">Scope of work</div><div class="qmeta">Copied from D-Tools${at}</div><div style="margin-top:6px;line-height:1.45">${scopeClean(pr.scopeOfWork)}</div></div>`;
 }
+
+// v13.8.0 the sales rep confirms all products are staged (in the app, or with the button on the 2-day Teams staging reminder).
+// quote.staged {all, by, byName, at, via: app|teams, note}. The job's rep, store leadership, management and admins can mark or undo it.
+const canStage = q => ['admin', 'management', 'director', 'assistant'].includes(ME.access) || (!!ME.name && ((q.project || {}).salesManagerName || '') === ME.name);
+function stagedCard(q) {
+  const s = q.staged || {}, pt = q.parts || {}, can = canStage(q);
+  const when = s.at ? new Date(s.at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+  return `<div class="card" id="stagedCard"><div class="sect" style="margin-top:0">Product staging</div>
+    ${s.all ? `<div style="color:var(--tc-good,#0E7A4D);font-weight:700">✓ All products staged</div><div class="qmeta">Marked by ${esc(s.byName || nameOf(s.by))} · ${esc(when)}${s.via === 'teams' ? ' (in Teams)' : ''}${s.note ? ' · ' + esc(s.note) : ''}</div>`
+      : `<div class="qmeta">${pt.total ? (pt.ready >= pt.total ? 'D-Tools shows all ' + pt.total + ' parts staged.' : (pt.total - pt.ready) + ' of ' + pt.total + ' parts not marked staged in D-Tools.') : 'No parts list from D-Tools.'} The sales rep confirms here when everything is staged for the install.</div>`}
+    ${can ? `<div class="qactions no-print">${s.all ? '<button class="qbtn" id="stagedUndo">Undo</button>' : '<button class="qbtn gold" id="stagedAll">Mark all products staged</button>'}</div>` : ''}</div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#stagedAll, #stagedUndo'); if (!b || typeof Q === 'undefined' || !Q || !REF) return;
+  if (b.id === 'stagedAll') { const note = prompt('All products staged for this install? Optional note (e.g. where they are):', ''); if (note === null) return;
+    Q.staged = { all: true, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString(), via: 'app', note: String(note).slice(0, 200) }; }
+  else { if (!confirm('Undo "all products staged"?')) return; Q.staged = { all: false, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString(), via: 'app', note: 'undone' }; }
+  b.disabled = true; await save(REF, { staged: Q.staged }); const el = document.getElementById('stagedCard'); if (el) el.outerHTML = stagedCard(Q);
+});
 
 function scheduleCard(st) {
   const sc = Q.schedule || {}; const dates = (sc.dates || []).concat(['']);

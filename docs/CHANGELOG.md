@@ -842,3 +842,11 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 ## v13.7.0 (Dec 21, 2026): ASBC logo
 - New ASBC wordmark (white "asbc" on black, traced to a vector from the logo Anthony sent): sidebar (wordmark + "Tools"), browser tab icon
   (tools-favicon.svg), app icons (icon-192/512, maskable, apple-touch, tools-* copies) and the client sign-off page logo (asbc-logo.png).
+
+## v13.8.0 (Dec 21, 2026): Sales reps confirm products are staged
+- On the Install Calendar job card (where reps work) and a new "Product staging" card on the job page: the job's sales rep (or store leadership / management / admin) taps "Mark all products
+  staged" (optional note) or Undo. Saved as quote.staged {all, by, byName, at, via, note}.
+- The 2-business-day staging reminder in Teams now has an "All products staged ✓" button (relay postApproval kind staged ->
+  apply-decision.yml -> quote.staged, checked against the job's rep). No reminder is sent once a job is marked staged.
+- The Install Calendar job card and the "Verify job is good to go" check count the rep's confirmation as staged. The parts list from
+  D-Tools still shows on the job.

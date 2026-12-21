@@ -106,6 +106,7 @@ def prep(tok, today, wd):
         sc, pr = q.get('schedule') or {}, q.get('project') or {}
         first = min([d for d in sc.get('dates') or [] if d > today] or [''])
         if not first or q.get('prepSent') == first or not pr.get('salesManagerName') or today < biz_back(first, 2): continue
+        if (q.get('staged') or {}).get('all'): continue   # v13.8.0 the rep already marked everything staged
         pp = by.get(fold(pr.get('dtoolsProjectName') or q.get('label'))) or {}
         parts = pp.get('parts') or {}
         # v13.0.0 D-Tools parts from the official API (pipeline / quote.parts); quote.dtParts was the retired push's copy

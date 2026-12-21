@@ -62,7 +62,7 @@
           [!!sc.address, sc.address ? 'Address on file' : 'No job address'],
           [!!((pr.clientContact || {}).phone || (pr.clientContact || {}).email), (pr.clientContact || {}).phone || (pr.clientContact || {}).email ? 'Client contact on file' : 'No client phone / email'],
           [!!hrs, hrs ? 'Labor: ' + hrs : 'No labor quoted'],
-          [!parts.total || parts.ready >= parts.total, parts.total ? (parts.ready >= parts.total ? 'All ' + parts.total + ' parts staged' : (parts.total - parts.ready) + ' of ' + parts.total + ' parts not staged') : 'No parts list'],
+          [(q.staged || {}).all || !parts.total || parts.ready >= parts.total, (q.staged || {}).all ? 'Rep marked all products staged (' + ((q.staged || {}).byName || '') + ')' : parts.total ? (parts.ready >= parts.total ? 'All ' + parts.total + ' parts staged' : (parts.total - parts.ready) + ' of ' + parts.total + ' parts not staged') : 'No parts list'],
           [!!pr.scopeOfWork, pr.scopeOfWork ? 'Scope of work on the job' : 'No scope of work'],
           [!!pr.proposalPdf, pr.proposalPdf ? 'Proposal PDF linked' : 'No proposal PDF'],
           [!offHit.length, offHit.length ? 'Crew member off / blocked that day' : 'No crew days off']];
