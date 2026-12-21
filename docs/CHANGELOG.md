@@ -832,3 +832,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 ## v13.5.0 (Dec 21, 2026): "Verify job is good to go" on the D-Tools to update card
 - Every upcoming scheduled job gets a Verify item with a checklist: crew, address, client contact, labor quoted, parts staged, scope of
   work, proposal PDF, and crew days off. "Good to go ✓" saves schedule.readyAck (the schedule he checked); a new date, time or crew asks again.
+
+## v13.6.0 (Dec 21, 2026): Parts list straight from the D-Tools project (no task needed)
+- sync_pipeline.py job_parts (v 2): every product line from GetProject (official API) with its D-Tools item id, room, install status,
+  order status and brand (up to 200). New jobs_parts() copies it onto every open job of Anthony's projects each run (the retired calendar
+  import used to do this); jobs on other PMs' projects get it through other_jobs_labor as before.
+- The job's Parts card uses it first (grouped by room, order status shown), so techs see parts without creating a D-Tools task.

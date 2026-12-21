@@ -1024,13 +1024,14 @@ async function geoListCheck(jobs) {
 // Techs mark parts On site / Installed and record serial numbers (typed or scanned); they can add a note to D-Tools.
 // Everything saves on the phone first (works offline). v13.0.0: nothing writes to D-Tools any more; install statuses, serial numbers
 // and notes are listed on Anthony's "D-Tools to update" card (Home) and he copies them in. The parts list is the last copy the retired
-// push saved (quote.dtParts) or, for newer jobs, the one the official D-Tools API sync writes (quote.parts.items, no rooms). Fields: partMarks {itemId: {status, serials[], by, at, sent}},
+// push saved (quote.dtParts) or, since v13.6.0, the project's own line items from the official D-Tools API (quote.parts v 2: id, room,
+// install and order status), so no D-Tools task is needed. Fields: partMarks {itemId: {status, serials[], by, at, sent}},
 // notesOut [{id, text, by, at}] (sent ones are listed in notesSent).
 const FIELD_ST = ['Delivered to Site', 'Installed'];
 const stChip = s => { const c = /install/i.test(s) ? '#1F7A4D' : /deliver|site/i.test(s) ? '#B26B00' : /stag/i.test(s) ? '#1F6FD1' : '#6B7280';
   return s ? `<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;color:#fff;background:${c}">${esc(s)}</span>` : ''; };
 function fieldCard(canEdit) {
-  const P = ((Q.dtParts || {}).items || []).length ? Q.dtParts.items : ((Q.parts || {}).items || []).map(x => Object.assign({ id: 'n:' + String(x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) }, x)), M = Q.partMarks || {}, sentN = new Set(Q.notesSent || []);
+  const P = (Q.parts || {}).v === 2 ? Q.parts.items : ((Q.dtParts || {}).items || []).length ? Q.dtParts.items : ((Q.parts || {}).items || []).map(x => Object.assign({ id: 'n:' + String(x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) }, x)), M = Q.partMarks || {}, sentN = new Set(Q.notesSent || []);
   const by = {}; P.forEach(p => (by[p.loc || 'No room set'] = by[p.loc || 'No room set'] || []).push(p));
   const when = v => { try { return new Date(v).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
   const row = p => { const m = M[p.id] || {}, st = m.status || p.install, wait = m.at && !m.sent;
@@ -1044,7 +1045,7 @@ function fieldCard(canEdit) {
   return `<div class="card" id="fieldCard"><div class="sect" style="margin-top:0">Parts${P.length ? ' (' + P.reduce((a, p) => a + (Number(p.qty) || 1), 0) + ')' : ''}</div>
     ${P.length ? Object.keys(by).sort().map(k => `<div style="margin-top:8px;font-weight:700;font-size:13px;color:var(--tc-muted,#4B5563)">${esc(k)}</div>${by[k].map(row).join('')}`).join('')
       : `<div class="qmeta">${Q.dtParts || Q.parts ? 'No products on this D-Tools project.' : 'No parts list for this job yet.'}</div>`}
-    ${Q.dtParts && Q.dtParts.at ? `<div class="qmeta" style="margin-top:6px">From D-Tools ${esc(when(Q.dtParts.at))}</div>` : ''}
+    ${(Q.parts || {}).v === 2 ? '<div class="qmeta" style="margin-top:6px">From the D-Tools project (no task needed); statuses refresh with the hourly sync.</div>' : Q.dtParts && Q.dtParts.at ? `<div class="qmeta" style="margin-top:6px">From D-Tools ${esc(when(Q.dtParts.at))}</div>` : ''}
     <div class="sect">Project notes</div>
     ${out.map(n => `<div class="qmeta" style="padding:4px 0;border-top:1px solid var(--line)"><b>${esc(nameOf(n.by))}</b> · ${esc(when(n.at))} · ⏳ Anthony adds it to D-Tools<br>${esc(n.text)}</div>`).join('')}
     ${notes.map(n => `<div style="padding:4px 0;border-top:1px solid var(--line);font-size:13px"><span class="qmeta"><b>${esc(n.by || '')}</b> · ${esc(when(n.at))}</span><br>${esc(n.text)}</div>`).join('') || (out.length ? '' : '<div class="qmeta">No notes yet.</div>')}

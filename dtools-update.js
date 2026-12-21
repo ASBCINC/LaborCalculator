@@ -85,7 +85,7 @@
         copy: `${label(q)} · stage → ${w.want}`, ack: () => s.ref.set({ dtoolsStage: { done: true, result: 'set by hand → ' + w.want, appliedAt: new Date().toISOString() } }, { merge: true }) }); }
       // 5 field updates: notes, part statuses, serials
       const sent = new Set(q.notesSent || []), notes = (q.notesOut || []).filter(n => n && n.id && !sent.has(n.id));
-      const parts = ((q.dtParts || {}).items || []).concat(((q.parts || {}).items || []).map(x => Object.assign({ id: 'n:' + String(x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) }, x)));
+      const parts = ((q.dtParts || {}).items || []).concat(((q.parts || {}).items || []).map(x => x.id ? x : Object.assign({ id: 'n:' + String(x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) }, x)));
       const pname = pid => (parts.find(p => String(p.id) === String(pid)) || {}).name || 'Item';
       const marks = Object.entries(q.partMarks || {}).filter(([, m]) => m && ((m.at && !m.sent && m.status) || ((m.serials || []).length && !m.serialSent)));
       if (notes.length || marks.length) {
