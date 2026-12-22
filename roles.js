@@ -4,17 +4,18 @@
 // A user's role is config/users[email].access. Older entries without it are read from role/allQuotes.
 (function () {
   const DEFS = {
-    admin:     { label: 'Admin',          pages: ['calendar', 'clients', 'calculator', 'recaps', 'expenses', 'quotes', 'users', 'storecal', 'design', 'knowledge', 'laborreview'], quotes: 'all',  recaps: 'all' },
-    management:{ label: 'Management',     pages: ['calendar', 'clients', 'calculator', 'recaps', 'expenses', 'quotes', 'storecal', 'design', 'knowledge'], quotes: 'all',  recaps: 'all-view' },  // v9.5.0 non-store managers: see everything read-only, no User Roles
+    admin:     { label: 'Admin',          pages: ['myday', 'calendar', 'clients', 'calculator', 'recaps', 'expenses', 'quotes', 'users', 'storecal', 'design', 'knowledge', 'laborreview'], quotes: 'all',  recaps: 'all' },
+    management:{ label: 'Management',     pages: ['myday', 'calendar', 'clients', 'calculator', 'recaps', 'expenses', 'quotes', 'storecal', 'design', 'knowledge'], quotes: 'all',  recaps: 'all-view' },  // v9.5.0 non-store managers: see everything read-only, no User Roles
     director:  { label: 'Store Director', pages: ['calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge'],                    quotes: 'all',  recaps: 'none' },
     assistant: { label: 'Assistant Store Director', pages: ['calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge'],          quotes: 'all',  recaps: 'none' },  // v11.25.0 same rights as Store Director
     manager:   { label: 'Sales Manager',  pages: ['calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge'],                                quotes: 'own',  recaps: 'none' },
-    lead:      { label: 'Team Lead',      pages: ['calendar', 'clients', 'calculator', 'recaps', 'quotes', 'storecal', 'design', 'knowledge'],                                     quotes: 'all',  recaps: 'assigned' },
-    installer: { label: 'Installer',      pages: ['calendar', 'clients', 'recaps', 'storecal', 'design', 'knowledge'],                                                             quotes: 'none', recaps: 'assigned' }
+    lead:      { label: 'Team Lead',      pages: ['myday', 'calendar', 'clients', 'calculator', 'recaps', 'quotes', 'storecal', 'design', 'knowledge'],                                     quotes: 'all',  recaps: 'assigned' },
+    installer: { label: 'Installer',      pages: ['myday', 'calendar', 'clients', 'recaps', 'storecal', 'design', 'knowledge'],                                                             quotes: 'none', recaps: 'assigned' }
   };
   const ORDER = ['admin', 'management', 'director', 'assistant', 'manager', 'lead', 'installer'];
   const PAGES = {
     calendar:    { label: 'Install Calendar',   href: './calendar.html' },
+    myday:       { label: 'My day',             href: './myday.html' },  // v14.18.0
     clients:     { label: 'Clients',            href: './clients.html' },  // v14.11.0
     calculator:  { label: 'Labor Calculator',   href: './index.html?calc=1' },
     recaps:      { label: 'Job Recaps',         href: './jobs.html' },

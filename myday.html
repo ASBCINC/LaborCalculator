@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>My day | ASBC Tools</title>
+<link rel="icon" href="./tools-favicon.svg">
+<link rel="manifest" href="./manifest.json">
+<script src="./diag.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="./roles.js"></script>
+<script src="./nav.js" defer></script>
+<script src="./notes.js"></script>
+<script src="./live.js"></script>
+<script src="./update-check.js" defer></script>
+<style>
+:root { --gold:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--tc-tx,#1F2937); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+.wrap { max-width:1100px; margin:0 auto; padding:14px 14px 60px; }
+header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
+h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
+h2 { font-size:15px; margin:0 0 10px; }
+.intro { color:var(--muted); font-size:13px; margin:0 0 14px; }
+.box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:0 12px; border-radius:9px; border:1px solid var(--tc-line2,#D5DBE4); color:var(--tc-tx,#1F2937); background:var(--tc-card,#FFFFFF); font-size:13px; font-weight:600; cursor:pointer; }
+.btn.green { background:#14945C; border-color:#14945C; color:#fff; } .btn:disabled { opacity:.5; cursor:default; }
+table { width:100%; border-collapse:collapse; font-size:13px; } th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.tbl { overflow-x:auto; } .num { white-space:nowrap; } .muted { color:var(--muted); font-size:12px; }
+.up { color:var(--tc-bad,#B42318); font-weight:700; } .down { color:var(--tc-good,#0E7A4D); font-weight:700; }
+.pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:var(--tc-sel,#E8F1FC); color:var(--tc-accent-tx,#16529C); }
+.pill.done { background:var(--tc-goodbg,#E7F7EE); color:var(--tc-good,#0E7A4D); } .pill.no { background:#F2F4F7; color:var(--tc-muted,#4B5563); }
+details summary { cursor:pointer; font-weight:600; font-size:14px; }
+</style>
+<script>window.ASBC_TOOLS = true;</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./tools.css">
+<style>
+.sub { color:var(--muted); font-size:12px; } a { color:var(--tc-accent-tx,#1F6FD1); }
+.top { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+.seg button { height:36px; padding:0 12px; border:1px solid var(--line); background:var(--card); color:inherit; font:inherit; font-weight:600; cursor:pointer; }
+.seg button:first-child { border-radius:9px 0 0 9px; } .seg button:last-child { border-radius:0 9px 9px 0; } .seg button.on { background:var(--tc-accent,#1F6FD1); color:#fff; border-color:var(--tc-accent,#1F6FD1); }
+.job { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:14px; }
+.job h2 { margin:0; font-size:18px; } .when { font-size:15px; font-weight:700; margin:2px 0 6px; }
+.row { margin-top:10px; } .row b { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); display:block; margin-bottom:3px; }
+.big { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.big .btn { min-height:44px; font-size:15px; font-weight:700; flex:1 1 140px; justify-content:center; }
+.btn.go { background:var(--tc-accent,#1F6FD1); border-color:var(--tc-accent,#1F6FD1); color:#fff; } .btn.ok { background:#14945C; border-color:#14945C; color:#fff; }
+.steps { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; } .step { font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; background:#F2F4F7; color:var(--muted); }
+.step.done { background:var(--tc-goodbg,#E7F7EE); color:var(--tc-good,#0E7A4D); }
+details summary { cursor:pointer; font-weight:700; font-size:14px; padding:4px 0; }
+.empty { padding:30px 10px; text-align:center; color:var(--muted); }
+.icbg { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:80; display:flex; align-items:flex-end; justify-content:center; }
+.ic { width:min(440px,100%); background:var(--tc-card,#FFFFFF); border-radius:16px 16px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom)); }
+.ic label { display:block; font-size:13px; font-weight:700; margin:10px 0 4px; } .ic select { width:100%; height:42px; border:1px solid var(--line); border-radius:9px; font:inherit; padding:0 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>ASBC <span>My day</span></h1><nav id="asbcNav" data-page="myday"></nav></header>
+<div class="top"><div class="seg" id="seg"><button data-d="0" class="on">Today</button><button data-d="1">Tomorrow</button></div><select id="who" style="display:none;height:36px;border:1px solid var(--line);border-radius:9px;font:inherit;padding:0 8px" aria-label="Whose day"></select><a class="btn" id="route" target="_blank" rel="noopener" style="display:none">Route all stops ↗</a></div>
+<div id="app"><div class="empty">Loading…</div></div>
+</div>
+<script>
+// v14.18.0 My day: the crew's jobs for today (or tomorrow) in order, with directions, the client contact, notes, parts and files,
+// and On my way / Arrived / Done buttons saved per day in quote.crewStatus[date] {omw, arrived, done: {at, by, byName}}; "On my way"
+// can email the client an arrival estimate (relay /clientEmail kind omw). Admins and management can look at any installer's day.
+firebase.initializeApp({ apiKey: "AIzaSyCSf560VkBf2esIH5rC-_Vcx349o7iIC-0", authDomain: "asbc-calculator.firebaseapp.com", projectId: "asbc-calculator" });
+const db = firebase.firestore();
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev';
+const ymd = d => d.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+const t12 = v => { if (!v) return ''; const [h, m] = String(v).split(':').map(Number); return ((h % 12) || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' AM' : ' PM'); };
+const hm = iso => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
+const label = q => (q.project && q.project.dtoolsProjectName) || q.label || (q.project && q.project.customerName) || 'Job';
+let ME = null, USERS = {}, ACCESS = '', WHO = '', OFF = 0, JOBS = [], UNSUB = null;
+const day = () => ymd(new Date(Date.now() + OFF * 864e5));
+const nameOf = e => (USERS[e] || {}).name || e;
+const winOf = (q, d) => { const sc = q.schedule || {}, w = (sc.times || {})[d] || sc; return { start: w.start || sc.start || '', end: w.end || sc.end || '' }; };
+const contactOf = q => Object.assign({}, (q.project || {}).clientContact || {}, (q.schedule || {}).contact || {});
+const addrOf = q => (q.schedule || {}).address || (q.project || {}).siteAddress || '';
+const maps = a => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(a);
+function card(q) {
+  const d = day(), w = winOf(q, d), sc = q.schedule || {}, c = contactOf(q), a = addrOf(q), st = ((q.crewStatus || {})[d]) || {}, mine = (sc.techs || []).includes(ME.email);
+  const crew = (sc.techs || []).filter(e => e !== WHO).map(e => nameOf(e).split(' ')[0]);
+  const items = (q.parts || {}).items || q.dtParts || [], rooms = {}; items.forEach(i => { (rooms[i.loc || 'Other'] = rooms[i.loc || 'Other'] || []).push(i); });
+  const files = [].concat((q.project || {}).proposalPdf ? [{ name: 'Proposal (PDF)', url: q.project.proposalPdf }] : [], ((q.project || {}).files || []).filter(f => f.url && f.url !== (q.project || {}).proposalPdf), (q.attachments || []).filter(x => x.url && x.kind === 'pdf'));
+  const notes = (sc.notes || []).slice(-3);
+  const step = (k, t) => `<span class="step${st[k] ? ' done' : ''}">${t}${st[k] ? ' ' + esc(hm(st[k].at)) : ''}</span>`;
+  const next = !st.omw ? ['omw', 'On my way'] : !st.arrived ? ['arrived', 'Arrived'] : !st.done ? ['done', 'Done for the day'] : null;
+  const canAct = mine || ['admin', 'lead'].includes(ACCESS) || ME.canSchedule;
+  return `<div class="job" data-q="${esc(q._id)}">
+    <h2>${esc(label(q))}</h2><div class="when">${w.start ? esc(t12(w.start) + (w.end ? ' – ' + t12(w.end) : '')) : 'Time not set'}${sc.visit ? ' · ' + esc(sc.visit) : ''}</div>
+    ${crew.length ? `<div class="sub">With ${esc(crew.join(', '))}</div>` : ''}
+    <div class="steps">${step('omw', '🚐 On the way')}${step('arrived', '📍 Arrived')}${step('done', '✅ Done')}</div>
+    ${canAct ? `<div class="big">${next ? `<button class="btn go" data-step="${next[0]}">${next[1]}</button>` : `<a class="btn ok" href="./jobs.html?quote=${encodeURIComponent(q._id)}">Write the job report</a>`}${st.omw ? '<button class="btn" data-undo="1" style="flex:0 0 auto">Undo</button>' : ''}</div>` : ''}
+    <div class="row"><b>Site</b>${a ? `<a href="${maps(a)}" target="_blank" rel="noopener">📍 ${esc(a)}</a> · <a href="${maps(a)}" target="_blank" rel="noopener">Directions</a>` : '<span class="sub">No address on this job</span>'}</div>
+    <div class="row"><b>Client</b>${esc(c.name || (q.project || {}).dtoolsClientName || '')}${c.phone ? ` · <a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">📞 ${esc(c.phone)}</a> · <a href="sms:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">Text</a>` : ''}${c.email ? ` · <a href="mailto:${esc(c.email)}">✉️ Email</a>` : ''}</div>
+    ${notes.length ? `<div class="row"><b>Booking notes</b>${notes.map(n => `<div>${esc(n)}</div>`).join('')}</div>` : ''}
+    <details class="row"><summary>Job notes (${(q.jobNotes || []).length})</summary><div class="jn">${window.asbcNotes ? asbcNotes.html(q, ME, { px: 'jn' + q._id.replace(/\W/g, ''), maxH: 300 }) : ''}</div></details>
+    ${items.length ? `<details class="row"><summary>Parts (${items.length})${(q.staged || {}).all ? ' · staged ✓' : ''}</summary>${Object.entries(rooms).map(([r, L]) => `<div style="margin-top:4px"><b style="font-size:11px">${esc(r)}</b>${L.map(i => `<div style="font-size:13px">${Number(i.qty) > 1 ? esc(i.qty) + ' × ' : ''}${esc(i.name || i.model || '')}</div>`).join('')}</div>`).join('')}</details>` : ''}
+    ${files.length ? `<details class="row"><summary>Files (${files.length})</summary>${files.map(f => `<div><a href="${esc(f.url)}" target="_blank" rel="noopener">📄 ${esc(f.name || 'File')}</a></div>`).join('')}</details>` : ''}
+    <div class="row"><a href="./jobs.html?quote=${encodeURIComponent(q._id)}">Open the job</a> · <a href="./calendar.html?job=${encodeURIComponent(q._id)}">On the calendar</a></div></div>`;
+}
+function render() {
+  const d = day(), L = JOBS.filter(q => ((q.schedule || {}).dates || []).includes(d)).sort((a, b) => String(winOf(a, d).start).localeCompare(String(winOf(b, d).start)));
+  const app = document.getElementById('app');
+  app.innerHTML = L.length ? L.map(card).join('') : `<div class="empty">No jobs ${OFF ? 'tomorrow' : 'today'}${WHO !== ME.email ? ' for ' + esc(nameOf(WHO)) : ''}.</div>`;
+  const stops = L.map(addrOf).filter(Boolean), r = document.getElementById('route');
+  if (stops.length > 1) { r.style.display = ''; r.href = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(stops[stops.length - 1]) + '&waypoints=' + encodeURIComponent(stops.slice(0, -1).join('|')); } else r.style.display = 'none';
+  L.forEach(q => { const el = app.querySelector(`[data-q="${CSS.escape(q._id)}"] .jn`); if (el && window.asbcNotes) asbcNotes.wire(el, q._id, q, ME, () => { el.innerHTML = asbcNotes.html(q, ME, { px: 'jn' + q._id.replace(/\W/g, ''), maxH: 300 }); }, 'jn' + q._id.replace(/\W/g, '')); });
+}
+async function setStep(q, k, extra) {
+  const d = day(), v = { at: new Date().toISOString(), by: ME.email, byName: ME.name || ME.email };
+  await db.collection('quotes').doc(q._id).update({ ['crewStatus.' + d + '.' + k]: v });
+  q.crewStatus = q.crewStatus || {}; q.crewStatus[d] = Object.assign({}, q.crewStatus[d] || {}, { [k]: v }); render();
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-step],[data-undo]'); if (!b) return;
+  const q = JOBS.find(x => x._id === b.closest('.job').dataset.q); if (!q) return; const d = day(), st = ((q.crewStatus || {})[d]) || {};
+  if (b.dataset.undo) { const k = st.done ? 'done' : st.arrived ? 'arrived' : 'omw'; if (!confirm('Undo "' + ({ omw: 'On my way', arrived: 'Arrived', done: 'Done' })[k] + '"?')) return;
+    await db.collection('quotes').doc(q._id).update({ ['crewStatus.' + d + '.' + k]: firebase.firestore.FieldValue.delete() }); delete q.crewStatus[d][k]; return render(); }
+  const k = b.dataset.step;
+  if (k !== 'omw') { try { await setStep(q, k); } catch (x) { alert('Could not save: ' + (x.code || x.message)); } return; }
+  const c = contactOf(q), bg = document.createElement('div'); bg.className = 'icbg';
+  bg.innerHTML = `<div class="ic"><div style="font-weight:800;font-size:17px">On my way · ${esc(label(q))}</div>
+    <label for="eta">About how long until you arrive?</label><select id="eta">${[10, 15, 20, 30, 45, 60, 90].map(m => `<option value="${m}"${m === 30 ? ' selected' : ''}>${m} minutes</option>`).join('')}</select>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="mail" ${c.email ? 'checked' : 'disabled'} style="width:auto;height:auto"> Email the client an arrival heads-up${c.email ? '' : ' (no client email on this job)'}</label>
+    <div id="err" style="color:var(--tc-bad,#B42318);font-size:13px;min-height:16px;margin-top:6px"></div>
+    <div class="big"><button class="btn" data-x>Cancel</button><button class="btn go" id="goOmw">I'm on my way</button></div></div>`;
+  document.body.appendChild(bg); bg.addEventListener('click', x => { if (x.target === bg || x.target.closest('[data-x]')) bg.remove(); });
+  bg.querySelector('#goOmw').onclick = async () => { const go = bg.querySelector('#goOmw'); go.disabled = true;
+    try { await setStep(q, 'omw');
+      if (bg.querySelector('#mail').checked) { const r = await fetch(RELAY + '/clientEmail', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await firebase.auth().currentUser.getIdToken() }, body: JSON.stringify({ quote: q._id, kind: 'omw', eta: bg.querySelector('#eta').value }) });
+        const o = await r.json().catch(() => ({})); if (!r.ok || !o.ok) { bg.querySelector('#err').textContent = 'Saved, but the email didn\'t go: ' + (o.error || r.status); go.disabled = false; go.textContent = 'Close'; go.onclick = () => bg.remove(); return; }
+        try { await db.collection('clientEmails').add({ quote: q._id, to: o.to, kind: 'omw', when: '', subject: o.subject, by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() }); } catch (x) {} }
+      bg.remove(); } catch (x) { go.disabled = false; bg.querySelector('#err').textContent = 'Could not save: ' + (x.code || x.message); } };
+});
+function watch() {
+  if (UNSUB) UNSUB(); const q = db.collection('quotes').where('schedule.techs', 'array-contains', WHO);
+  UNSUB = q.onSnapshot(s => { JOBS = s.docs.map(d => ({ _id: d.id, ...d.data() })).filter(x => !x.jobDeleted && !x.isTemplate); if (!document.querySelector('.icbg') && !(document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName))) render(); },
+    e => { document.getElementById('app').innerHTML = '<div class="empty">Could not load: ' + esc(e.message) + '</div>'; });
+}
+document.getElementById('seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; OFF = +b.dataset.d; document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b)); render(); };
+document.getElementById('who').onchange = e => { WHO = e.target.value; watch(); };
+firebase.auth().onAuthStateChanged(async u => {
+  if (!u || !u.emailVerified) { location.replace('./index.html'); return; }
+  const email = (u.email || '').toLowerCase(); const s = await db.collection('config').doc('users').get().catch(() => null); USERS = (s && s.exists && s.data().users) || {};
+  const p = USERS[email] || {}; ACCESS = ASBCRoles.accessOf(USERS[email], email); ME = { email, name: p.name || '', access: ACCESS, canSchedule: !!p.canSchedule };
+  if (!ASBCRoles.can(ACCESS, 'myday')) return ASBCRoles.deny('myday', document.getElementById('app'));
+  const crew = Object.entries(USERS).filter(([, x]) => x && x.role === 'tech' && x.name).map(([e, x]) => [e, x.name]).sort((a, b) => a[1].localeCompare(b[1]));
+  const qs = new URLSearchParams(location.search).get('who');
+  WHO = qs && USERS[qs] ? qs : (USERS[email] || {}).role === 'tech' ? email : (crew[0] || [email])[0];
+  if (['admin', 'management', 'lead'].includes(ACCESS) || ME.canSchedule) { const w = document.getElementById('who'); w.style.display = ''; w.innerHTML = crew.map(([e, n]) => `<option value="${esc(e)}"${e === WHO ? ' selected' : ''}>${esc(n)}</option>`).join(''); }
+  watch();
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+</script>
+<script src="./sidebar.js" defer></script>
+</body>
+</html>

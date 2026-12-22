@@ -405,7 +405,7 @@ function renderAgenda(byDay, holds) {
       if (q._ev) { const e = q._ev; return `<div class="aev dt ${q._team} ${e.kind === 'event' ? 'cev' : ''}" data-ev="${esc(e.id)}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${e.kind === 'event' ? 'COMPANY EVENT · NO LABOR' : e.legacy || !e.job ? 'FROM D-TOOLS (BEFORE SWITCH)' : 'INSTALL'}</span>${esc(e.name)}</div>
         <div class="meta">${day}${esc(q._win)}${wxBadge(q, k)} · ${esc(e.people.join(', ') || 'Nobody assigned')}${e.client ? ' · ' + esc(e.client) : ''}${e.address ? ' · ' + esc(e.address) : ''}</div>${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>${teamTag(q._team)}</div>`; }
       const sc = q.schedule || {};
-      return `<a class="aev ${q._team}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}"><div style="flex:1;min-width:0"><div class="nm">${esc(label(q))}${(q.jobNotes || []).length ? ` <span title="Job notes" style="font-size:12px;font-weight:600;color:var(--tc-muted,#4B5563)">📝 ${q.jobNotes.length}</span>` : ''}</div>
+      return `<a class="aev ${q._team}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}"><div style="flex:1;min-width:0"><div class="nm">${esc(label(q))}${(q.jobNotes || []).length ? ` <span title="Job notes" style="font-size:12px;font-weight:600;color:var(--tc-muted,#4B5563)">📝 ${q.jobNotes.length}</span>` : ''}${crewChip(q, k)}</div>
       <div class="meta">${day}${esc(q._win)}${wxBadge(q, k)} · ${esc((sc.techs || []).map(nameOf).join(', ') || 'No techs')}${(q.project || {}).dtoolsClientName ? ' · ' + esc(q.project.dtoolsClientName) : ''}${sc.address ? ' · ' + esc(sc.address) : ''}</div>${(sc.notes || []).length ? `<div class="desc">${esc(sc.notes.join('\n'))}</div>` : ''}</div>${teamTag(q._team)}</a>`; }).join('') || '<div class="empty" style="padding:14px 0">Nothing scheduled.</div>');
 }
 // v11.68.0 Schedule-job requests waiting for Anthony's approval (v13.0.0: approved ones become jobs on the calendar at once)
@@ -477,6 +477,12 @@ function penForm() {
     catch (x) { bg.querySelector('#pnGo').disabled = false; err.textContent = 'Could not save: ' + (x.code || x.message || x); }
   });
   document.body.appendChild(bg);
+}
+// v14.18.0 crew status for a day (My day buttons): On the way / Arrived / Done with the time
+function crewChip(q, d) {
+  const st = ((q && q.crewStatus) || {})[d]; if (!st) return '';
+  const k = st.done ? ['✅ Done', st.done] : st.arrived ? ['📍 Arrived', st.arrived] : st.omw ? ['🚐 On the way', st.omw] : null; if (!k) return '';
+  return ` <span title="Crew status" style="font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:${st.done ? 'var(--tc-goodbg,#E7F7EE);color:var(--tc-good,#0E7A4D)' : 'var(--tc-sel,#E8F1FC);color:var(--tc-accent-tx,#16529C)'}">${k[0]} ${esc(new Date(k[1].at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}</span>`;
 }
 // v14.10.0 running job notes (notes.js): add from the job card, newest first, also on the job page
 function notesRow(q) {

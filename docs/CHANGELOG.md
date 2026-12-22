@@ -1071,3 +1071,14 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 
 ## v14.17.1 (Dec 22, 2026): Month name fits on phones
 - Install Calendar on phones: the month label keeps room for "Dec 2026" (the other buttons wrap to the next line).
+
+## v14.18.0 (Dec 22, 2026): My day for the crew
+- myday.html (sidebar: My day; installers, leads, admins, management): the person's jobs for Today / Tomorrow in time order with
+  the window, crew, site (map + Directions, "Route all stops" for several jobs), client (call / text / email), booking notes, job
+  notes (add here), parts by room (staged ✓), files, links to the job and the calendar. Live (one listener on their jobs).
+- On my way / Arrived / Done for the day, saved in quote.crewStatus[date] {omw, arrived, done: {at, by, byName}} with Undo; Done
+  offers "Write the job report". On my way asks for an ETA and can email the client "on the way, about 9:40" (relay /clientEmail
+  kind omw: the assigned crew may send it; the rep(s) CC'd).
+- Install Calendar: the day list shows the crew status ("🚐 On the way 8:12", "📍 Arrived", "✅ Done").
+- Dashboard: installers and leads get a My day card with today's job count. Leads, admins and management pick whose day to see.
+- Rules: leads / schedulers may write crewStatus.

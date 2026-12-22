@@ -448,7 +448,7 @@ async function clientEmail(request, env) {
   if (request.headers.get('Origin') !== APP_ORIGIN && request.headers.get('X-ASBC-Job') !== 'reminder') return json({ error: 'not allowed' }, 403);  // v14.14.0 the daily job (service account, checked below)
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const id = String(b.quote || ''), evId = String(b.event || ''), kind = b.kind === 'update' ? 'update' : b.kind === 'reminder' ? 'reminder' : 'confirm';  // v14.14.0 reminder: the day before, sent by the daily job  // v11.53.0 thank-you/survey removed
+  const id = String(b.quote || ''), evId = String(b.event || ''), kind = b.kind === 'update' ? 'update' : b.kind === 'reminder' ? 'reminder' : b.kind === 'omw' ? 'omw' : 'confirm';  // v14.18.0 omw: the crew is on the way  // v14.14.0 reminder: the day before, sent by the daily job  // v11.53.0 thank-you/survey removed
   if (!token || !(/^[\w-]{1,100}$/.test(id) || /^[\w.:-]{1,120}$/.test(evId))) return json({ error: 'bad request' }, 400);
   let users = {};
   try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'cannot read users: ' + e.message }, 403); }
@@ -483,13 +483,14 @@ async function clientEmail(request, env) {
   const repEmail = J.repName ? byName(J.repName) : '';
   // v14.6.3 the sales rep who asked for the visit (Schedule job / team request / pencil), if not the project's rep: CC'd and named
   const ru = J.reqBy && users[J.reqBy], reqRep = ru && ['manager', 'director', 'assistant'].includes(ru.access || (ru.role === 'tech' || ru.role === 'admin' ? '' : ru.allQuotes ? 'director' : 'manager')) && J.reqBy !== repEmail ? J.reqBy : '';
-  if (!(admin || ['management', 'director', 'assistant'].includes(me.access) || (repEmail && caller === repEmail) || (reqRep && caller === reqRep))) return json({ error: 'only admins, store directors or the job\'s sales rep can email the client' }, 403);
+  const crewCaller = kind === 'omw' && J.crewEmails.includes(caller);  // v14.18.0 the assigned crew sends their own on-my-way email
+  if (!(admin || crewCaller || ['management', 'director', 'assistant'].includes(me.access) || (repEmail && caller === repEmail) || (reqRep && caller === reqRep))) return json({ error: 'only admins, store directors or the job\'s sales rep can email the client' }, 403);
   const dates = kind === 'reminder' && b.day ? J.dates.filter(d => d >= String(b.day)) : J.dates;  // v14.14.0 reminder: from tomorrow on
   if (!dates.length) return json({ error: 'this job has no scheduled dates yet' }, 409);
   const to = String(b.to || J.contact.email || '').trim().toLowerCase();
   const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
   const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
-  const cc = [...new Set([repEmail, reqRep].concat(kind === 'reminder' ? [] : admins.concat(J.crewEmails)))].filter(e => e && work(e));  // v14.14.0 reminder: only the rep(s)
+  const cc = [...new Set([repEmail, reqRep].concat(kind === 'reminder' || kind === 'omw' ? [] : admins.concat(J.crewEmails)))].filter(e => e && work(e));  // v14.14.0 reminder: only the rep(s)
   // v11.47.0 the client sees a 1-hour ARRIVAL window starting at the scheduled time, never the end time
   const plus1h = v => { const [h, m] = v.split(':').map(Number); const x = (h * 60 + m + 60) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
   const win = d => { const st = J.start(d); return st ? 'Arrival between ' + t12(st) + ' and ' + t12(plus1h(st)) : 'Arrival time to be confirmed'; };
@@ -499,9 +500,9 @@ async function clientEmail(request, env) {
   const crew = J.crewNames.map(n => String(n).split(/[\s@.]/)[0]).filter(Boolean);
   const reqLine = reqRep ? ((users[reqRep] || {}).name || reqRep) + ' (' + reqRep + ')' : '';
   const repLine = J.repName ? J.repName + (repEmail ? ' (' + repEmail + ')' : '') + (reqLine ? ' or ' + reqLine : '') : (reqLine || 'your Bang & Olufsen store');
-  const first = dates[0], subject = (kind === 'update' ? 'Updated: ' : kind === 'reminder' ? 'Reminder: see you tomorrow · ' : '') + 'Your Bang & Olufsen installation: ' + dayTxt(first) + (dates.length > 1 ? ' (+' + (dates.length - 1) + ' more day' + (dates.length > 2 ? 's' : '') + ')' : '') + ', ' + arr(first);
+  let first = dates[0], subject = (kind === 'update' ? 'Updated: ' : kind === 'reminder' ? 'Reminder: see you tomorrow · ' : '') + 'Your Bang & Olufsen installation: ' + dayTxt(first) + (dates.length > 1 ? ' (+' + (dates.length - 1) + ' more day' + (dates.length > 2 ? 's' : '') + ')' : '') + ', ' + arr(first);
   const note = String(b.note || '').trim().slice(0, 500);
-  const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1F2937;line-height:1.5;max-width:620px">
+  let html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1F2937;line-height:1.5;max-width:620px">
 <p>${esch(hi)}</p>
 <p>${kind === 'update' ? 'Your installation appointment has <b>changed</b>. Here are the new details:' : kind === 'reminder' ? 'A quick reminder: our installation team will see you <b>tomorrow</b>. Here are the details:' : 'Your Bang &amp; Olufsen installation is scheduled. Here are the details:'}</p>
 <table style="border-collapse:collapse;margin:8px 0 6px">${dates.map(d => `<tr><td style="padding:4px 14px 4px 0;font-weight:600">${esch(longDay(d))}</td><td style="padding:4px 0">${esch(win(d))}</td></tr>`).join('')}</table>
@@ -512,6 +513,14 @@ ${note ? `<p style="background:#F3F5F8;border-radius:8px;padding:10px 12px">${es
 <p>If this time doesn't work or anything changes, reply to this email or contact ${esch(repLine)}.</p>
 <p>Thank you,<br>Bang &amp; Olufsen · ASBC Installation Team</p></div>`;
   const when = dates.map(d => d + ' ' + win(d)).join('; ');
+  if (kind === 'omw') {  // v14.18.0 short "on the way" note with an arrival estimate (b.eta minutes, 5-180)
+    const eta = Math.max(5, Math.min(180, Number(b.eta) || 30)), at = new Date(Date.now() + eta * 60e3).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' });
+    const who = crew.length ? crew.join(' and ') : 'Our installation team';
+    subject = 'Your Bang & Olufsen installers are on the way (about ' + at + ')';
+    html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1F2937;line-height:1.5;max-width:620px"><p>${esch(hi)}</p>
+<p>${esch(who)} ${crew.length > 1 ? 'are' : 'is'} on the way and should arrive at about <b>${esch(at)}</b>${J.address ? ' at ' + esch(J.address) : ''}.</p>
+<p>If anything has changed, reply to this email or contact ${esch(repLine)}.</p><p>Thank you,<br>Bang &amp; Olufsen · ASBC Installation Team</p></div>`;
+  }
   if (b.preview) return json({ ok: true, to, cc, replyTo: repEmail || reqRep || admins[0] || '', subject, html, kind, when });
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) return json({ error: 'no valid client email' }, 400);
   if (!env.CLIENT_MAIL_HOOK) return json({ error: 'client email is not set up yet (CLIENT_MAIL_HOOK)' }, 503);

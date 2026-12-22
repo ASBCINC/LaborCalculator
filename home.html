@@ -141,6 +141,11 @@ async function dash(access, p, email, users, quiet) {  // v14.5.0 quiet: live re
     dash(access, p, email, users, true);
   });
   if (window.asbcWonJobs && ['admin', 'management', 'director', 'assistant', 'manager', 'lead'].includes(access)) { app.insertAdjacentHTML('afterbegin', '<div id="wonJobs"></div>'); asbcWonJobs.render(document.getElementById('wonJobs'), { access, name: (p && p.name) || '', store: (p && p.store) || '', users }); }  // v14.0.0
+  if (['installer', 'lead'].includes(access)) try {  // v14.18.0 crew: today's jobs at the top, opening My day
+    const t = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+    const n = (await firebase.firestore().collection('quotes').where('schedule.techs', 'array-contains', email).get()).docs.filter(d => !d.data().jobDeleted && (((d.data().schedule || {}).dates) || []).includes(t)).length;
+    app.insertAdjacentHTML('afterbegin', `<a href="./myday.html" class="attn" style="display:block;text-decoration:none;border-color:var(--tc-accent,#1F6FD1)"><h2>My day</h2><div style="font-size:15px;color:var(--tc-tx,#1F2937)">${n ? n + ' job' + (n > 1 ? 's' : '') + ' today: directions, client, notes, parts and On my way / Arrived / Done →' : 'No jobs today. See tomorrow →'}</div></a>`);
+  } catch (e) {}
   if (email === ASBCRoles.OWNER && window.asbcDtUpdate) { app.insertAdjacentHTML('afterbegin', '<div id="dtUpd"></div>'); asbcDtUpdate.render(document.getElementById('dtUpd')); }  // v13.0.0 D-Tools to update (under the inbox)
   if (email === ASBCRoles.OWNER && window.asbcInbox) { app.insertAdjacentHTML('afterbegin', '<div id="inbox"></div>'); asbcInbox.render(document.getElementById('inbox')); }  // v11.36.0
   // v14.5.0 live updates: jobs booked or changed, won deals, inbox items, time off -> the dashboard refreshes itself in a couple of seconds
