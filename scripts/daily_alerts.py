@@ -222,6 +222,31 @@ def weather(tok, today):
         if st == 200: setf('quotes/' + qid, {'wxSent': tmr})
         print('  weather alert', name, why, st)
 
+def client_reminders(tok, today):
+    """v14.14.0 the afternoon before a visit, the client gets a reminder email from the shared mailbox (relay /clientEmail kind
+    'reminder', the job's contact email, the rep(s) CC'd). Once per visit start (the first day of each run of days), never for a job
+    with schedule.noReminder, and only for jobs that have a client email. Logged in clientEmails; quote.clientReminder = that day."""
+    tmr = (datetime.fromisoformat(today) + timedelta(days=1)).date().isoformat()
+    day_before = (datetime.fromisoformat(tmr) - timedelta(days=1)).date().isoformat()
+    url = RELAY.rsplit('/', 1)[0] + '/clientEmail'
+    for qid, q in scheduled():
+        sc = q.get('schedule') or {}; ds = sc.get('dates') or []
+        if tmr not in ds or day_before in ds or sc.get('noReminder') or q.get('clientReminder') == tmr or (q.get('job') or {}).get('submittedAt'): continue
+        c = dict((q.get('project') or {}).get('clientContact') or {}); c.update(sc.get('contact') or {})
+        name = (q.get('project') or {}).get('dtoolsProjectName') or q.get('label')
+        if not c.get('email'): print('  no client email, no reminder:', name); continue
+        req = urllib.request.Request(url, method='POST', data=json.dumps({'quote': qid, 'kind': 'reminder', 'day': tmr}).encode(),
+            headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok, 'User-Agent': 'asbc-daily-alerts', 'X-ASBC-Job': 'reminder'})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r: o = json.loads(r.read().decode() or '{}')
+        except urllib.error.HTTPError as e: print('  reminder failed', name, e.code, e.read().decode('utf-8', 'replace')[:160]); continue
+        except Exception as e: print('  reminder error', name, e); continue
+        setf('quotes/' + qid, {'clientReminder': tmr})
+        try: fs.call('clientEmails', 'POST', {'fields': {k: fs.typed(v) for k, v in {'quote': qid, 'to': o.get('to', ''), 'kind': 'reminder', 'when': o.get('when', ''),
+            'subject': o.get('subject', ''), 'by': 'daily-job', 'byName': 'Automatic reminder', 'at': datetime.now(timezone.utc).isoformat()}.items()}})
+        except Exception as e: print('  reminder log', e)
+        print('  client reminder sent', name)
+
 def main():
     if not os.environ.get('FIREBASE_SA'): print('FIREBASE_SA not set: skipped'); return
     now = datetime.now(timezone.utc); lt = now.astimezone(PT); today, wd, hr = lt.date().isoformat(), lt.weekday(), lt.hour
@@ -234,6 +259,10 @@ def main():
     if only in ('', 'geo'):
         try: print('job site locations'); geocode_jobs(today)
         except Exception as e: print('::warning::geocode failed:', e)
+    if only == 'remind' or (not only and 14 <= hr < 20):   # v14.14.0 client reminder, the afternoon before (weekends too)
+        try: print('client reminders'); client_reminders(tok, today)
+        except Exception as e: print('::warning::client reminders failed:', e)
+    if only == 'remind': return
     if only == 'weather' or (not only and 17 <= hr < 21):   # every evening (weekend installs too)
         try: print('install weather check'); weather(tok, today)
         except Exception as e: print('::warning::weather failed:', e)

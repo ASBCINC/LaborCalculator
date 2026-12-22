@@ -1035,3 +1035,12 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Schedule job form, calendar legend, pending entries, job cards, D-Tools to update, Teams request cards, the calendar backup CSV
   and the Clients page say "Warranty repair" (internal kind stays 'followup'; jobs booked earlier keep their old label).
 - Clients page: two buttons, "+ Schedule job" and "+ Schedule warranty repair" (the separate repair / service button is gone).
+
+## v14.14.0 (Dec 22, 2026): Client reminder the day before; email to job
+- Client reminder: the afternoon before each visit (2-8 PM PT, weekends too), scripts/daily_alerts.py client_reminders() sends the
+  job's client contact a "Reminder: see you tomorrow" email from the shared mailbox (relay /clientEmail kind reminder, service account
+  only, rep(s) CC'd, no admins or crew). Once per visit start; skipped without a client email or with schedule.noReminder (job card
+  checkbox "Email the client a reminder the afternoon before"). Logged in clientEmails; quote.clientReminder = the day.
+- Email to job: forward an email to Anthony with "#job" in the subject; Power Automate "ASBC email to job" posts it to the relay
+  /mailjob (X-Mail-Secret = Cloudflare secret MAIL_SECRET) -> mail-to-job.yml -> scripts/mail_to_job.mjs saves it as a job note (matched
+  by D-Tools number, client email, project or client name) or, when unclear, a Needs action item. Only ASBC / ASBIS senders.

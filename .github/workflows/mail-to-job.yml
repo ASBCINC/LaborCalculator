@@ -1,0 +1,35 @@
+name: Email to job
+
+# v14.14.0 started by the relay (/mailjob) for each email forwarded with "#job" in the subject (Power Automate flow
+# "ASBC email to job"). Saves it as a job note, or puts it in the Needs action inbox when the job isn't clear.
+on:
+  workflow_dispatch:
+    inputs:
+      mail_json:
+        description: 'The email {id, from, fromName, subject, body, received}'
+        type: string
+        default: '{}'
+      dry:
+        description: 'Dry run: print, write nothing'
+        type: boolean
+        default: false
+
+concurrency:
+  group: mail-to-job
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Save the email on its job
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          MAIL_JSON: ${{ inputs.mail_json }}
+        run: |
+          npm install --no-save --silent firebase-admin@12 > /dev/null 2>&1
+          node scripts/mail_to_job.mjs ${{ inputs.dry && '--dry' || '' }}

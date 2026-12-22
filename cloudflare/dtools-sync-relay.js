@@ -445,14 +445,16 @@ function prepList(names) {
 }
 async function clientEmail(request, env) {
   const json = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
-  if (request.headers.get('Origin') !== APP_ORIGIN) return json({ error: 'not allowed' }, 403);
+  if (request.headers.get('Origin') !== APP_ORIGIN && request.headers.get('X-ASBC-Job') !== 'reminder') return json({ error: 'not allowed' }, 403);  // v14.14.0 the daily job (service account, checked below)
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const id = String(b.quote || ''), evId = String(b.event || ''), kind = b.kind === 'update' ? 'update' : 'confirm';  // v11.53.0 thank-you/survey removed
+  const id = String(b.quote || ''), evId = String(b.event || ''), kind = b.kind === 'update' ? 'update' : b.kind === 'reminder' ? 'reminder' : 'confirm';  // v14.14.0 reminder: the day before, sent by the daily job  // v11.53.0 thank-you/survey removed
   if (!token || !(/^[\w-]{1,100}$/.test(id) || /^[\w.:-]{1,120}$/.test(evId))) return json({ error: 'bad request' }, 400);
   let users = {};
   try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'cannot read users: ' + e.message }, 403); }
-  const caller = jwtEmail(token), me = users[caller] || {}, fold = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const sa = kind === 'reminder' && id ? await saCaller(token) : '';  // v14.14.0 only the service account sends reminders
+  if (kind === 'reminder' && !sa) return json({ error: 'reminders are sent by the daily job' }, 403);
+  const caller = sa || jwtEmail(token), me = users[caller] || {}, fold = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   const byName = n => (Object.keys(users).find(e => fold((users[e] || {}).name) === fold(n)) || '').toLowerCase();
   const byFirst = n => { const f = String(n || '').trim().split(/\s+/)[0].toLowerCase(); return (Object.keys(users).find(e => String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase() === f) || '').toLowerCase(); };
   // J = one shape for both sources: dates, start per date, address, crew names/emails, client, contact, rep, product names
@@ -477,17 +479,17 @@ async function clientEmail(request, env) {
       address: e0.address || pp.address || '', crewNames: people, crewEmails: people.map(byFirst).filter(Boolean), client: e0.client || pp.client || '',
       contact: pp.clientContact || {}, repName: pp.rep || '', parts: ((pp.parts || {}).names) || [] };
   }
-  const admin = caller === String(env.ADMIN_EMAIL || '-').toLowerCase() || me.role === 'admin' || me.access === 'admin';
+  const admin = !!sa || caller === String(env.ADMIN_EMAIL || '-').toLowerCase() || me.role === 'admin' || me.access === 'admin';
   const repEmail = J.repName ? byName(J.repName) : '';
   // v14.6.3 the sales rep who asked for the visit (Schedule job / team request / pencil), if not the project's rep: CC'd and named
   const ru = J.reqBy && users[J.reqBy], reqRep = ru && ['manager', 'director', 'assistant'].includes(ru.access || (ru.role === 'tech' || ru.role === 'admin' ? '' : ru.allQuotes ? 'director' : 'manager')) && J.reqBy !== repEmail ? J.reqBy : '';
   if (!(admin || ['management', 'director', 'assistant'].includes(me.access) || (repEmail && caller === repEmail) || (reqRep && caller === reqRep))) return json({ error: 'only admins, store directors or the job\'s sales rep can email the client' }, 403);
-  const dates = J.dates;
+  const dates = kind === 'reminder' && b.day ? J.dates.filter(d => d >= String(b.day)) : J.dates;  // v14.14.0 reminder: from tomorrow on
   if (!dates.length) return json({ error: 'this job has no scheduled dates yet' }, 409);
   const to = String(b.to || J.contact.email || '').trim().toLowerCase();
   const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
   const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
-  const cc = [...new Set([repEmail, reqRep].concat(admins, J.crewEmails))].filter(e => e && work(e));
+  const cc = [...new Set([repEmail, reqRep].concat(kind === 'reminder' ? [] : admins.concat(J.crewEmails)))].filter(e => e && work(e));  // v14.14.0 reminder: only the rep(s)
   // v11.47.0 the client sees a 1-hour ARRIVAL window starting at the scheduled time, never the end time
   const plus1h = v => { const [h, m] = v.split(':').map(Number); const x = (h * 60 + m + 60) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
   const win = d => { const st = J.start(d); return st ? 'Arrival between ' + t12(st) + ' and ' + t12(plus1h(st)) : 'Arrival time to be confirmed'; };
@@ -497,11 +499,11 @@ async function clientEmail(request, env) {
   const crew = J.crewNames.map(n => String(n).split(/[\s@.]/)[0]).filter(Boolean);
   const reqLine = reqRep ? ((users[reqRep] || {}).name || reqRep) + ' (' + reqRep + ')' : '';
   const repLine = J.repName ? J.repName + (repEmail ? ' (' + repEmail + ')' : '') + (reqLine ? ' or ' + reqLine : '') : (reqLine || 'your Bang & Olufsen store');
-  const first = dates[0], subject = (kind === 'update' ? 'Updated: ' : '') + 'Your Bang & Olufsen installation: ' + dayTxt(first) + (dates.length > 1 ? ' (+' + (dates.length - 1) + ' more day' + (dates.length > 2 ? 's' : '') + ')' : '') + ', ' + arr(first);
+  const first = dates[0], subject = (kind === 'update' ? 'Updated: ' : kind === 'reminder' ? 'Reminder: see you tomorrow · ' : '') + 'Your Bang & Olufsen installation: ' + dayTxt(first) + (dates.length > 1 ? ' (+' + (dates.length - 1) + ' more day' + (dates.length > 2 ? 's' : '') + ')' : '') + ', ' + arr(first);
   const note = String(b.note || '').trim().slice(0, 500);
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1F2937;line-height:1.5;max-width:620px">
 <p>${esch(hi)}</p>
-<p>${kind === 'update' ? 'Your installation appointment has <b>changed</b>. Here are the new details:' : 'Your Bang &amp; Olufsen installation is scheduled. Here are the details:'}</p>
+<p>${kind === 'update' ? 'Your installation appointment has <b>changed</b>. Here are the new details:' : kind === 'reminder' ? 'A quick reminder: our installation team will see you <b>tomorrow</b>. Here are the details:' : 'Your Bang &amp; Olufsen installation is scheduled. Here are the details:'}</p>
 <table style="border-collapse:collapse;margin:8px 0 6px">${dates.map(d => `<tr><td style="padding:4px 14px 4px 0;font-weight:600">${esch(longDay(d))}</td><td style="padding:4px 0">${esch(win(d))}</td></tr>`).join('')}</table>
 <p style="margin:0 0 12px;font-size:13px;color:#4B5563">Our installers will arrive within the one-hour window shown for each day.</p>
 ${J.address ? `<p style="margin:0 0 6px"><b>Address:</b> ${esch(J.address)}</p>` : ''}${crew.length ? `<p style="margin:0 0 6px"><b>Installation team:</b> ${esch(crew.join(', '))}</p>` : ''}${J.repName || reqRep ? `<p style="margin:0 0 6px"><b>Your sales consultant:</b> ${esch([J.repName, reqRep ? (users[reqRep] || {}).name || reqRep : ''].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</p>` : ''}
@@ -523,7 +525,7 @@ ${note ? `<p style="background:#F3F5F8;border-radius:8px;padding:10px 12px">${es
 async function health(env) {
   const has = k => !!env[k];
   let hook = null; try { hook = env.PHOTOS ? +(await env.PHOTOS.get('hook:last') || 0) || null : null; } catch (e) {}
-  return new Response(JSON.stringify({ ok: true, settings: { TEAMS_HOOK: has('TEAMS_HOOK'), CLIENT_MAIL_HOOK: has('CLIENT_MAIL_HOOK'), SP_HOOK: has('SP_HOOK'), 
+  return new Response(JSON.stringify({ ok: true, settings: { TEAMS_HOOK: has('TEAMS_HOOK'), CLIENT_MAIL_HOOK: has('CLIENT_MAIL_HOOK'), SP_HOOK: has('SP_HOOK'), MAIL_SECRET: has('MAIL_SECRET'), 
     APPROVAL_HOOK: has('APPROVAL_HOOK'), GITHUB_TOKEN: has('GITHUB_TOKEN'), HOOK_SECRET: has('HOOK_SECRET'), RAMP: has('RAMP_CLIENT_ID') && has('RAMP_CLIENT_SECRET'), PHOTOS: has('PHOTOS') },
     lastWebhookRun: hook ? new Date(hook).toISOString() : null }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
@@ -942,7 +944,7 @@ async function icsGet(path) {
 
 // v11.50.1 the B-OSF showroom booking page and its POST /booking endpoint were retired (page no longer used).
 
-const ALLOWED_WORKFLOWS = ['dashboard-inbox.yml', 'pw-run.yml', 'lr-data.yml', 'apply-decision.yml', 'ramp-tag.yml'];
+const ALLOWED_WORKFLOWS = ['dashboard-inbox.yml', 'pw-run.yml', 'lr-data.yml', 'apply-decision.yml', 'ramp-tag.yml', 'mail-to-job.yml'];
 function workflowUrl(wf) {
   return 'https://api.github.com/repos/ASBCINC/LaborCalculator/actions/workflows/' + wf + '/dispatches';
 }
@@ -1009,6 +1011,17 @@ export default {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return recapRoute(request, env);
       return new Response('Not found', { status: 404 });
+    }
+    if (path === '/mailjob' && request.method === 'POST') {  // v14.14.0 Power Automate "ASBC email to job" -> mail-to-job.yml
+      const json = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { 'Content-Type': 'application/json' } });
+      if (!env.MAIL_SECRET || request.headers.get('X-Mail-Secret') !== env.MAIL_SECRET) return json({ error: 'not allowed' }, 403);
+      let b = {}; try { b = await request.json(); } catch (e) { return json({ error: 'bad request' }, 400); }
+      const strip = h => String(h || '').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
+      const mail = { id: String(b.id || '').slice(-120), from: String(b.from || '').slice(0, 120), fromName: String(b.fromName || '').slice(0, 80), subject: String(b.subject || '').slice(0, 200),
+        body: strip(b.body).slice(0, 6000), received: String(b.received || b.receivedDateTime || '').slice(0, 40) };  // the flow sends the whole trigger body (triggerBody())
+      if (!/@(asbc\.us|asbis\.com)$/i.test(mail.from)) return json({ ok: true, note: 'ignored: not from a work address' });
+      const st = await dispatchGuarded(env, 'mail-to-job.yml', { mail_json: JSON.stringify(mail) });
+      return json({ ok: st === 204, status: st });
     }
     if (path === '/docfile') {  // v14.4.0 backup upload of a PDF (proposal, drawings) to the job's SharePoint folder: Install Photos/<job>/Documents
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
