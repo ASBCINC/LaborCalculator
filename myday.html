@@ -45,14 +45,14 @@ details summary { cursor:pointer; font-weight:600; font-size:14px; }
 .sub { color:var(--muted); font-size:12px; } a { color:var(--tc-accent-tx,#1F6FD1); }
 .top { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
 .seg button { height:36px; padding:0 12px; border:1px solid var(--line); background:var(--card); color:inherit; font:inherit; font-weight:600; cursor:pointer; }
-.seg button:first-child { border-radius:9px 0 0 9px; } .seg button:last-child { border-radius:0 9px 9px 0; } .seg button.on { background:var(--tc-accent,#1F6FD1); color:#fff; border-color:var(--tc-accent,#1F6FD1); }
+.seg button:first-child { border-radius:9px 0 0 9px; } .seg button:last-child { border-radius:0 9px 9px 0; } .seg button.on { background:var(--tc-accent,#1F6FD1); color:var(--tc-on-accent,#fff); border-color:var(--tc-accent,#1F6FD1); }
 .job { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:14px; }
 .job h2 { margin:0; font-size:18px; } .when { font-size:15px; font-weight:700; margin:2px 0 6px; }
 .row { margin-top:10px; } .row b { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); display:block; margin-bottom:3px; }
 .big { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
 .big .btn { min-height:44px; font-size:15px; font-weight:700; flex:1 1 140px; justify-content:center; }
-.btn.go { background:var(--tc-accent,#1F6FD1); border-color:var(--tc-accent,#1F6FD1); color:#fff; } .btn.ok { background:#14945C; border-color:#14945C; color:#fff; }
-.steps { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; } .step { font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; background:#F2F4F7; color:var(--muted); }
+.btn.go { background:var(--tc-accent,#1F6FD1); border-color:var(--tc-accent,#1F6FD1); color:var(--tc-on-accent,#fff); } .btn.ok { background:#14945C; border-color:#14945C; color:#fff; }
+.steps { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; } .step { font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; background:var(--tc-soft,#F2F4F7); color:var(--muted); border:1px solid var(--line); }
 .step.done { background:var(--tc-goodbg,#E7F7EE); color:var(--tc-good,#0E7A4D); }
 details summary { cursor:pointer; font-weight:700; font-size:14px; padding:4px 0; }
 .empty { padding:30px 10px; text-align:center; color:var(--muted); }
@@ -157,7 +157,8 @@ firebase.auth().onAuthStateChanged(async u => {
   if (!ASBCRoles.can(ACCESS, 'myday')) return ASBCRoles.deny('myday', document.getElementById('app'));
   const crew = Object.entries(USERS).filter(([, x]) => x && x.role === 'tech' && x.name).map(([e, x]) => [e, x.name]).sort((a, b) => a[1].localeCompare(b[1]));
   const qs = new URLSearchParams(location.search).get('who');
-  WHO = qs && USERS[qs] ? qs : (USERS[email] || {}).role === 'tech' ? email : (crew[0] || [email])[0];
+  const qw = qs && (USERS[qs] ? qs : (Object.entries(USERS).find(([e, x]) => x && x.name && x.name.toLowerCase().split(' ')[0] === qs.toLowerCase()) || [])[0]);  // ?who=email or first name
+  WHO = qw ? qw : (USERS[email] || {}).role === 'tech' ? email : (crew[0] || [email])[0];
   if (['admin', 'management', 'lead'].includes(ACCESS) || ME.canSchedule) { const w = document.getElementById('who'); w.style.display = ''; w.innerHTML = crew.map(([e, n]) => `<option value="${esc(e)}"${e === WHO ? ' selected' : ''}>${esc(n)}</option>`).join(''); }
   watch();
 });

@@ -55,6 +55,7 @@ td { padding:7px 6px; border-bottom:1px solid var(--tc-line,#E3E7EE); vertical-a
 .ch { display:flex; justify-content:space-between; gap:8px; padding:8px; border:1px solid var(--line); border-radius:9px; margin-top:6px; cursor:pointer; font-size:13px; }
 .ch:hover, .ch.on { border-color:var(--gold); }
 @media (max-width:860px) { .grid { grid-template-columns:1fr; } .list { max-height:none; } .kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+@media (max-width:700px) { table { display:block; overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; } }  /* v14.20.0 wide tables scroll sideways instead of widening the page */
 </style>
 <script>window.ASBC_TOOLS = true;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">

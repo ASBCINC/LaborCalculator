@@ -108,7 +108,10 @@ input, select, textarea { font-size:16px; }
   .item { grid-template-columns:1fr; } .item .stp { max-width:220px; }
   .row2 { grid-template-columns:1fr; }
   .actbar { margin:12px 0; padding:8px; }
+  /* v14.20.0 job cards stack on phones (the date / crew column pushed the page wider than the screen) */
+  .qtop { flex-direction:column; align-items:stretch; gap:6px; } .qnums { text-align:left; white-space:normal; } .qnums .qmeta { white-space:normal; }
 }
+html, body { overflow-x:clip; }  /* v14.20.0 no sideways scrolling on phones (clip keeps sticky headers working) */
 @media print {
   body { background:#fff; color:#000; } .wrap { max-width:none; padding:0; }
   .no-print, header .btn { display:none !important; } .print-only { display:block; }

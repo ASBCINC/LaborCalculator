@@ -1090,3 +1090,10 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   (job, Clients page or D-Tools record), site address, all products staged. Ticked by the rep: products ordered, drawings / scope
   agreed, site checked, client knows what to expect (handoff/{opportunity id}). Schedule asks before booking an incomplete handoff.
 - Rules: handoff readable and writable by office roles, reps, leads and schedulers.
+
+## v14.20.0 (Dec 22, 2026): Polish round
+- Phones: the Jobs list cards stack (the date / crew / Delete column pushed the page wider than the screen and cut off the logo);
+  Quote Log and Project Expenses tables scroll sideways inside their box; no sideways page scrolling on the Jobs page.
+- Black & gold mode: My day status chips and buttons, Clients page tags, the capacity grid and the handoff pills use the theme
+  colours instead of fixed light ones.
+- My day: ?who= also takes a first name (myday.html?who=joseph).
