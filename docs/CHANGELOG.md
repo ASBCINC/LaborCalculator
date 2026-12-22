@@ -914,3 +914,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   schedule.address when the job has no address yet (never overwrites one typed in). Done by sync_pipeline.py for Anthony's projects
   (jobs_parts) and other PMs' jobs (other_jobs_labor), and by refresh_contacts.py for jobs in the next 3 weeks. Used by the job card,
   directions, weather, Outlook invites and the "Verify job is good to go" check.
+
+## v14.3.2 (Dec 21, 2026): Files and proposal PDF on every scheduled job
+- Jobs with their own labor quote never got the D-Tools files / proposal link (only placeholder jobs did, and the retired calendar import
+  used to copy them). Now jobs_parts() copies files, proposalPdf and the D-Tools project name from Anthony's projects onto every open job,
+  and refresh_contacts.py adds files + proposal PDF (official API GetProject) for every job in the next 3 weeks.

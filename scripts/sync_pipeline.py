@@ -153,7 +153,12 @@ def jobs_parts(projects):
                                'notReady': [x.get('name', '') + (' ×' + str(x['qty']) if (x.get('qty') or 0) > 1 else '') if isinstance(x, dict) else str(x) for x in (p.get('notReady') or [])][:10]}
         fields, mask, addr = {}, [], r.get('siteAddress') or ''
         if p.get('v') == 2 and json.dumps(new, sort_keys=True) != json.dumps(f.get('parts'), sort_keys=True): fields['parts'] = to_fs(new); mask.append('parts')
-        if addr and pr.get('siteAddress') != addr: fields['project'] = to_fs({'siteAddress': addr}); mask.append('project.siteAddress')
+        proj = {}
+        if addr and pr.get('siteAddress') != addr: proj['siteAddress'] = addr
+        if r.get('files') is not None and json.dumps(r.get('files'), sort_keys=True) != json.dumps(pr.get('files'), sort_keys=True): proj['files'] = r.get('files') or []   # v14.3.2 files + proposal on every open job
+        if r.get('proposalPdf') and r.get('proposalPdf') != pr.get('proposalPdf'): proj['proposalPdf'] = r['proposalPdf']
+        if r.get('name') and not pr.get('dtoolsProjectName'): proj['dtoolsProjectName'] = r['name']
+        if proj: fields['project'] = to_fs(proj); mask += ['project.' + k for k in proj]
         if addr and not (f.get('schedule') or {}).get('address'): fields['schedule'] = to_fs({'address': addr}); mask.append('schedule.address')   # v14.3.1 only when empty
         if not mask: continue
         fs.call('quotes/' + fs.doc_id(d), method='PATCH', body={'fields': fields}, params={'updateMask.fieldPaths': mask}); done += 1

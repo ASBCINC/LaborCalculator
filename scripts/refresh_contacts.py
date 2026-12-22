@@ -3,7 +3,7 @@ Runs on the D-Tools webhook's quick "calendar" run, so a client email or phone f
 email and the installers within minutes. At most 15 jobs per run."""
 import fs
 from datetime import date, timedelta
-from sync_pipeline import api, client_contact, site_address, to_fs
+from sync_pipeline import api, client_contact, site_address, file_list, to_fs
 
 def main():
     today = date.today(); last = (today + timedelta(days=21)).isoformat(); n = 0
@@ -16,6 +16,13 @@ def main():
         hit = next((p for p in (res.get('projects') or []) if p.get('name') == name or (number and p.get('number') == number)), None)
         if not hit: continue
         det = api('Projects/GetProject', {'id': hit['id']}); c = client_contact(det); addr = site_address(det)
+        files = file_list(det); pdfs = [x for x in files if str(x.get('name') or '').lower().endswith('.pdf')]   # v14.3.2 files + proposal PDF for every job in the next 3 weeks
+        pj = {}
+        if files and files != (pr.get('files') or []): pj['files'] = files
+        if pdfs and pdfs[0]['url'] != pr.get('proposalPdf'): pj['proposalPdf'] = pdfs[0]['url']
+        if pj:
+            fs.call('quotes/' + fs.doc_id(d), method='PATCH', body={'fields': {'project': to_fs(pj)}}, params={'updateMask.fieldPaths': ['project.' + k for k in pj]})
+            print('  updated files / proposal:', name)
         if addr and not sc.get('address'):   # v14.3.1 the D-Tools site address, only when the job has none
             fs.call('quotes/' + fs.doc_id(d), method='PATCH', body={'fields': {'schedule': to_fs({'address': addr}), 'project': to_fs({'siteAddress': addr})}}, params={'updateMask.fieldPaths': ['schedule.address', 'project.siteAddress']})
             print('  added address:', name)
