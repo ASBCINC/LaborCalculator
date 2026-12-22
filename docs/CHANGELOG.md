@@ -1097,3 +1097,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Black & gold mode: My day status chips and buttons, Clients page tags, the capacity grid and the handoff pills use the theme
   colours instead of fixed light ones.
 - My day: ?who= also takes a first name (myday.html?who=joseph).
+
+## v14.21.0 (Dec 22, 2026): Client contacts: changed-only every run
+- scripts/sync_clients.py: the first run does a full pull right away (not waiting for 8 PM); after that each hourly sync asks
+  D-Tools only for clients changed since the last run (fromModifiedDate, usually one call), with a full pull nightly as a safety
+  net. Address lookups (25 a run) continue until every known client has one. All through the official API.

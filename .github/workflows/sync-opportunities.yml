@@ -71,7 +71,7 @@ jobs:
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
-      - name: Client contacts for the Clients page (v14.15.0, once a day after 8 PM PT)
+      - name: Client contacts for the Clients page (v14.21.0: changed-only each run, full pull nightly)
         id: clients
         if: env.CAL_ONLY != 'true'
         continue-on-error: true

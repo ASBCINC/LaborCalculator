@@ -1,5 +1,6 @@
 """v14.15.0 Client contacts for the Clients page, read-only from D-Tools (official API, X-API-Key).
-Once a day (first run after 8 PM Pacific, or `python3 scripts/sync_clients.py now`): pages through Clients/GetClients and
+v14.21.0: a FULL pull the first time and then once a night (after 8 PM Pacific, or `python3 scripts/sync_clients.py now`); every
+other hourly run asks D-Tools only for clients changed since the last run (fromModifiedDate), usually one call. Pages through Clients/GetClients and
 keeps clients/{D-Tools client id} for the clients ASBC Tools knows (a job or a synced opportunity), so not every D-Tools
 customer is copied: name, number, contact person, phone, email, owner. The billing / home address comes from Clients/GetClient for
 at most 25 clients a day that don't have one yet. A doc is written only when something changed. D-Tools stays the customer record."""
@@ -36,7 +37,8 @@ def main():
     force = (sys.argv[1:] or [''])[0] == 'now'
     da.token()
     meta = da.get('config/clientsSync') or {}
-    if not force and (lt.hour < 20 or meta.get('day') == today): print('client contacts: not due'); return
+    full = force or not meta.get('day') or (lt.hour >= 20 and meta.get('day') != today)
+    since = meta.get('at') if not full else None
     known = set()
     for d in fs.list_docs('opportunities'): known.add(fold(fs.fields(d).get('clientName')))
     for d in fs.list_docs('quotes'):
@@ -45,7 +47,9 @@ def main():
     have = {fs.doc_id(d): fs.fields(d) for d in fs.list_docs('clients')}
     seen, wrote, page = {}, 0, 1
     while page <= 60:
-        try: res = api('Clients/GetClients', {'page': page, 'pageSize': 50, 'includeInactive': 'false'})
+        params = {'page': page, 'pageSize': 50, 'includeInactive': 'false'}
+        if since: params['fromModifiedDate'] = since[:19]   # changed-only run
+        try: res = api('Clients/GetClients', params)
         except urllib.error.HTTPError as e: print('::warning::GetClients failed', e.code, e.read().decode('utf-8', 'replace')[:200]); break
         L = res.get('clients') or []
         for c in L:
@@ -66,8 +70,10 @@ def main():
         if any(rec.get(k) != old.get(k) for k in rec):
             rec['at'] = now.isoformat()
             fs.call('clients/' + cid, 'PATCH', {'fields': {k: to_fs(v) for k, v in rec.items()}}); wrote += 1
-    da.setf('config/clientsSync', {'day': today, 'at': now.isoformat(), 'matched': len(seen), 'wrote': wrote, 'pages': page})
-    print(f'::notice::client contacts: {len(seen)} known clients matched in D-Tools ({page} pages), {wrote} updated, {lookups} address lookups')
+    upd = {'at': now.isoformat(), 'lastRun': 'full' if full else 'changed', 'wrote': wrote}
+    if full: upd.update({'day': today, 'matched': len(seen), 'pages': page})
+    da.setf('config/clientsSync', upd)
+    print(f'::notice::client contacts ({"full" if full else "changed since " + since[:16]}): {len(seen)} known clients matched ({page} pages), {wrote} updated, {lookups} address lookups')
 
 if __name__ == '__main__':
     main()
