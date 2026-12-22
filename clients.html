@@ -91,7 +91,7 @@ const label = q => (q.project && q.project.dtoolsProjectName) || q.label || (q.p
 const clientOf = q => { const p = q.project || {}; return String(p.dtoolsClientName || p.customerName || '').trim(); };
 const contactOf = q => Object.assign({}, (q.project || {}).clientContact || {}, (q.schedule || {}).contact || {});
 const addrOf = q => (q.schedule || {}).address || (q.project || {}).siteAddress || '';
-let ME = null, USERS = {}, ACCESS = '', CLIENTS = [], CUR = null;
+let ME = null, USERS = {}, ACCESS = '', CLIENTS = [], CUR = null, DT = {};  // DT: D-Tools client contacts by folded name
 const kindOf = q => (q.schedule || {}).kind === 'followup' ? 'Warranty repair' : ((q.schedule || {}).visit || 'Install');
 function build(quotes, opps) {
   const m = new Map(), get = name => { const k = fold(name); if (!k) return null; if (!m.has(k)) m.set(k, { key: k, name, jobs: [], opps: [], reps: new Set() }); return m.get(k); };
@@ -101,20 +101,23 @@ function build(quotes, opps) {
     return Object.assign(c, { last: ds.filter(d => d <= today).pop() || '', next: ds.find(d => d > today) || '', reps: [...c.reps] }); });
   return L.sort((a, b) => (b.next ? 1 : 0) - (a.next ? 1 : 0) || String(b.last).localeCompare(String(a.last)) || a.name.localeCompare(b.name));
 }
+const hasContact = c => c.jobs.some(q => { const x = contactOf(q); return x.phone || x.email; }) || !!(DT[fold(c.name)] && (DT[fold(c.name)].phone || DT[fold(c.name)].email));
 function list() {
   document.getElementById('back').style.display = 'none';
   const app = document.getElementById('app');
   app.innerHTML = `<div class="box"><input class="srch" id="q" placeholder="Search clients, projects, addresses…" autocomplete="off"><div id="cls"></div></div>`;
   const draw = () => { const t = fold(document.getElementById('q').value);
     const L = CLIENTS.filter(c => !t || fold([c.name, c.jobs.map(label).join(' '), c.opps.map(o => o.name + ' ' + (o.number || '')).join(' '), c.jobs.map(addrOf).join(' ')].join(' ')).includes(t));
-    document.getElementById('cls').innerHTML = L.length ? L.slice(0, 300).map(c => `<a class="cl" href="?c=${encodeURIComponent(c.key)}"><div><b>${esc(c.name)}</b><div class="sub">${c.jobs.length} visit record${c.jobs.length === 1 ? '' : 's'} · ${c.opps.length} D-Tools opportunit${c.opps.length === 1 ? 'y' : 'ies'}${c.reps.length ? ' · ' + esc(c.reps.join(', ')) : ''}</div></div>
+    document.getElementById('cls').innerHTML = L.length ? L.slice(0, 300).map(c => `<a class="cl" href="?c=${encodeURIComponent(c.key)}"><div><b>${esc(c.name)}</b><div class="sub">${c.jobs.length} visit record${c.jobs.length === 1 ? '' : 's'} · ${c.opps.length} D-Tools opportunit${c.opps.length === 1 ? 'y' : 'ies'}${c.reps.length ? ' · ' + esc(c.reps.join(', ')) : ''}${hasContact(c) ? '' : ' · <span style="color:var(--tc-bad,#B42318)">no contact</span>'}</div></div>
       <div class="sub" style="text-align:right;white-space:nowrap">${c.next ? '<span class="tag up">Next ' + esc(dayTxt(c.next).replace(/, \d{4}$/, '')) + '</span>' : ''}${c.last ? '<div>Last visit ' + esc(dayTxt(c.last)) + '</div>' : ''}</div></a>`).join('') : '<div class="sub">No clients match.</div>'; };
   document.getElementById('q').oninput = draw; draw();
 }
 function detail(c) {
   document.getElementById('back').style.display = '';
   const jobs = c.jobs.slice().sort((a, b) => String(((b.schedule || {}).dates || []).slice().sort().pop() || (b.job || {}).submittedAt || '').localeCompare(String(((a.schedule || {}).dates || []).slice().sort().pop() || (a.job || {}).submittedAt || '')));
-  const ct = jobs.map(contactOf).find(x => x.phone || x.email) || {}, addrs = [...new Set(jobs.map(addrOf).filter(Boolean))];
+  const dt = DT[fold(c.name)] || null;  // v14.15.0 the D-Tools client record fills in what the jobs don't have
+  const ct = jobs.map(contactOf).find(x => x.phone || x.email) || (dt && (dt.phone || dt.email) ? { name: dt.contactName || '', phone: dt.phone || '', email: dt.email || '', fromDt: true } : {});
+  const addrs = [...new Set(jobs.map(addrOf).concat(dt && dt.address ? [dt.address] : []).filter(Boolean))];
   const nameOf = e => ((USERS[e] || {}).name || e || '').split(' ')[0];
   const visits = jobs.map(q => { const sc = q.schedule || {}, ds = (sc.dates || []).slice().sort(), j = q.job || {};
     const st = j.submittedAt ? '<span class="tag ok">Report ' + esc(j.jobStatus || 'submitted') + '</span>' : ds.some(d => d > today) ? '<span class="tag up">Upcoming</span>' : ds.length ? '<span class="tag">Scheduled</span>' : '';
@@ -136,7 +139,7 @@ function detail(c) {
   <div class="grid2">
     <div class="box"><h2>Contact &amp; site</h2>${ct.name ? '<div>' + esc(ct.name) + '</div>' : ''}${ct.phone ? `<div>📞 <a href="tel:${esc(String(ct.phone).replace(/[^\d+]/g, ''))}">${esc(ct.phone)}</a></div>` : ''}${ct.email ? `<div>✉️ <a href="mailto:${esc(ct.email)}">${esc(ct.email)}</a></div>` : ''}
       ${addrs.map(a => `<div>📍 <a href="https://maps.google.com/?q=${encodeURIComponent(a)}" target="_blank" rel="noopener">${esc(a)}</a></div>`).join('') || (ct.phone || ct.email ? '' : '<div class="sub">No contact or address saved yet.</div>')}
-      <div class="sub" style="margin-top:6px">Edit them on a job (Rep, site &amp; contact). The customer account itself is in D-Tools.</div></div>
+      <div class="sub" style="margin-top:6px">${ct.fromDt ? 'From the D-Tools client record (updated nightly). ' : ''}Edit them on a job (Rep, site &amp; contact), or in D-Tools for the customer account.</div></div>
     <div class="box"><h2>D-Tools projects &amp; opportunities (${c.opps.length})</h2>${c.opps.length ? c.opps.sort((a, b) => String(b.modifiedDate || b.createdDate || '').localeCompare(String(a.modifiedDate || a.createdDate || ''))).map(o => `<div class="vis"><b>${esc(o.name)}</b>${o.number ? ' <span class="sub">' + esc(o.number) + '</span>' : ''}<div class="sub">${esc([o.stage, o.owner].filter(Boolean).join(' · '))}</div></div>`).join('') : '<div class="sub">None in the synced list (only open and recent deals are synced).</div>'}</div>
   </div>
   <div class="box"><h2>Visits (${jobs.length})</h2>${visits || '<div class="sub">No visits yet.</div>'}</div>
@@ -171,6 +174,7 @@ firebase.auth().onAuthStateChanged(async u => {
   const crewOnly = ACCESS === 'installer' && !p.canSchedule;  // v14.13.0 installers: the clients of the jobs they're on
   try { quotes = (await (crewOnly ? db.collection('quotes').where('schedule.techs', 'array-contains', email) : db.collection('quotes')).get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
   try { opps = (await db.collection('opportunities').get()).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) {}
+  try { (await db.collection('clients').get()).docs.forEach(d => { const x = d.data(); if (x.key) DT[x.key] = x; }); } catch (e) {}  // v14.15.0 D-Tools contacts
   if (ACCESS === 'manager') { const me = fold(ME.name); quotes = quotes.filter(q => fold((q.project || {}).salesManagerName) === me); opps = opps.filter(o => fold(o.owner) === me); }  // reps: their own clients
   if (crewOnly) { const mine = new Set(quotes.map(q => fold(clientOf(q)))); opps = opps.filter(o => mine.has(fold(o.clientName))); }
   CLIENTS = build(quotes, opps);

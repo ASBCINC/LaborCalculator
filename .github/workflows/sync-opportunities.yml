@@ -71,6 +71,14 @@ jobs:
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
+      - name: Client contacts for the Clients page (v14.15.0, once a day after 8 PM PT)
+        id: clients
+        if: env.CAL_ONLY != 'true'
+        continue-on-error: true
+        run: python3 scripts/sync_clients.py
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
       - name: Outlook invites for installers (v11.52.0)
         id: invites
         continue-on-error: true

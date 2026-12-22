@@ -1044,3 +1044,10 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Email to job: forward an email to Anthony with "#job" in the subject; Power Automate "ASBC email to job" posts it to the relay
   /mailjob (X-Mail-Secret = Cloudflare secret MAIL_SECRET) -> mail-to-job.yml -> scripts/mail_to_job.mjs saves it as a job note (matched
   by D-Tools number, client email, project or client name) or, when unclear, a Needs action item. Only ASBC / ASBIS senders.
+
+## v14.15.0 (Dec 22, 2026): D-Tools client contacts on the Clients page
+- scripts/sync_clients.py (hourly sync workflow, runs once a day after 8 PM PT): reads D-Tools clients through the official API
+  (Clients/GetClients, 50 a page) and keeps clients/{id} {name, number, contactName, phone, email, owner, address} only for clients
+  ASBC Tools knows (a job or a synced opportunity). Address from Clients/GetClient, 25 lookups a day. Writes only changes.
+- Clients page: uses the D-Tools contact and address when the jobs have none ("From the D-Tools client record"); the list marks
+  clients with "no contact". Rules: clients readable by office roles, leads and schedulers; written only by the service account.
