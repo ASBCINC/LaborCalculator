@@ -943,3 +943,12 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Dashboard Needs attention: removed "possible labor quote match(es) to confirm", "unscheduled visit(s) to add to the D-Tools calendar"
   and "install(s) removed from the D-Tools calendar" (all set only by the retired D-Tools calendar pull on the PC).
 - Jobs page Needs attention: removed the two D-Tools calendar rows.
+
+## v14.6.0 (Dec 21, 2026): Site address and client contact on requests
+- Schedule job (job and follow-up) and Request Team Scheduling: new "Site address & client contact" section (address, contact
+  name, phone, email; optional; opens by itself for follow-ups and team requests). Filled in from what the project's jobs already
+  have (D-Tools contact / site address, or an earlier request) when a project is picked; editable.
+- Saved on the request (site) and on the job as schedule.address and schedule.contact {name, phone, email}. "Schedule it" on a hold
+  carries them over. The hold on the calendar and the Teams request card show them.
+- Job card, job page and the "Verify job is good to go" checklist use the request's contact whenever D-Tools has no phone/email;
+  the calendar job card also shows the client email.

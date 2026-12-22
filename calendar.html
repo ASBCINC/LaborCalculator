@@ -493,7 +493,7 @@ function planRow(q) {
 function holdHtml(r, day) {
   const can = canClear(r) || canEditSched(), when = r.start ? t12(r.start) + (r.end ? '–' + t12(r.end) : '') : 'Time TBD';
   return `<div class="aev hold"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">HOLD REQUEST</span>${esc(r.type)} · ${esc(reqWho(r))}${r.project ? ' · ' + esc((r.project.number ? r.project.number + ' ' : '') + r.project.name) : ''}</div>
-    <div class="meta">${day}${esc(when)}${reqDates(r).length > 1 ? ' · ' + esc(reqSpan(r)) : ''} · requested by ${esc(r.byName || nameOf(r.by))}</div>${r.details ? `<div class="desc">${esc(r.details)}</div>` : ''}
+    <div class="meta">${day}${esc(when)}${reqDates(r).length > 1 ? ' · ' + esc(reqSpan(r)) : ''} · requested by ${esc(r.byName || nameOf(r.by))}</div>${r.details ? `<div class="desc">${esc(r.details)}</div>` : ''}${r.site ? `<div class="desc">${r.site.address ? '📍 ' + esc(r.site.address) + ' ' : ''}${r.site.name || r.site.phone || r.site.email ? '📞 ' + esc([r.site.name, r.site.phone, r.site.email].filter(Boolean).join(' · ')) : ''}</div>` : ''}
     ${can ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${canEditSched() ? `<button class="btn" style="height:30px;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" data-rqsched="${esc(r._id)}">Schedule it</button>` : ''}<button class="btn" style="height:30px" data-rq="${esc(r._id)}" data-st="scheduled">Scheduled, clear hold</button><button class="btn" style="height:30px" data-rq="${esc(r._id)}" data-st="cancelled">Cancel request</button></div>` : ''}</div>${teamTag(r.team)}</div>`;
 }
 /* v11.48.0 multi-day requests (r.dates) and specific technicians (r.techs = first names) */
@@ -522,7 +522,8 @@ function reqForm() {
     <div class="rqrow"><div><label for="rqDate">First day</label><input type="date" id="rqDate" required min="${today}" value="${def}"></div><div><label for="rqTo">Last day</label><input type="date" id="rqTo" min="${today}" value="${def}"></div></div>
     <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="rqWk" checked style="width:auto;height:auto"> Weekdays only (skip Sat/Sun)</label>
     <div class="rqrow"><div><label for="rqStart">Time</label><input type="time" id="rqStart" required step="900"></div><div><label for="rqEnd">Until (optional)</label><input type="time" id="rqEnd" step="900"></div></div>
-    <label for="rqDet">Details</label><textarea id="rqDet" rows="4" maxlength="1000" required placeholder="Client or store, address, what needs doing, products, contact"></textarea>
+    <label for="rqDet">Details</label><textarea id="rqDet" rows="4" maxlength="1000" required placeholder="What needs doing, products, access notes"></textarea>
+    ${window.asbcSite ? asbcSite.html('rq', true) : ''}
     <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:8px">Sends a Teams message to Anthony and the team's scheduler (Ivan for LA, Eugene for SF). Each day shows yellow as a hold until it's scheduled.</div>
     <div id="rqErr" style="color:var(--tc-bad,#B42318);font-size:13px;margin-top:6px"></div>
     <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="submit" class="btn" id="rqGo" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF)">Send request</button></div></form>`;
@@ -536,7 +537,8 @@ function reqForm() {
     const el = bg.querySelector('#rqProjL'); if (el) el.innerHTML = OPPS.map(o => `<option value="${esc(optOf(o))}">${esc((o.kind === 'project' ? 'Project' : 'Opportunity') + ' · ' + (o.stage || '') + (o.clientName ? ' · ' + o.clientName : ''))}</option>`).join('');
     const i = bg.querySelector('#rqProj'); if (i) i.placeholder = OPPS.length ? 'Type a number, name or client' : 'Could not load the list (type it in)'; }).catch(() => {});
   bg.querySelector('#rqProj').onchange = e => { const o = OPPS.find(x => optOf(x) === e.target.value.trim()); const det = bg.querySelector('#rqDet');
-    if (o && !det.value.trim()) det.value = (o.clientName ? o.clientName + ' · ' : '') + o.name + '\n'; };
+    if (o && !det.value.trim()) det.value = (o.clientName ? o.clientName + ' · ' : '') + o.name + '\n';
+    if (o && window.asbcSite) asbcSite.lookup({ opp: o.opp, number: o.number, name: o.name }).then(s => s && asbcSite.fill(bg, 'rq', s, false)); };  // v14.6.0
   bg.querySelector('#rqDate').onchange = e => { const to = bg.querySelector('#rqTo'); to.min = e.target.value; if (!to.value || to.value < e.target.value) to.value = e.target.value; };
   bg.querySelector('form').addEventListener('submit', async e => {
     e.preventDefault(); const v = id => bg.querySelector('#' + id).value.trim(), err = bg.querySelector('#rqErr'), go = bg.querySelector('#rqGo');
@@ -547,6 +549,7 @@ function reqForm() {
     const project = po ? { opp: po.opp, number: po.number || '', name: po.name, client: po.clientName || '', kind: po.kind, rep: po.owner || '' } : pt ? { name: pt.slice(0, 120), kind: 'text' } : null;
     const d = { team: v('rqTeam'), type: v('rqType'), date: dates[0] || a, dates, techs: [...bg.querySelectorAll('#rqTechs input:checked')].map(x => x.value), start: v('rqStart'), end: v('rqEnd'), details: v('rqDet'), by: ME.email, byName: ME.name || ME.email, status: 'hold' };
     if (project) d.project = project;  // v13.9.0
+    if (window.asbcSite) { const site = asbcSite.read(bg, 'rq'); if (site && site.error) { err.textContent = site.error; return; } if (site) d.site = site; }  // v14.6.0
     /* v11.43.0 (v13.0.0: jobs on the Install Calendar) events already on that day for the team; a NEW one there later clears the hold (scripts/daily_alerts.py) */
     d.baseline = ALLEV.filter(x => String(x.id).startsWith('q:') && d.dates.includes(x.date) && [d.team, 'BOTH'].includes(teamOfNames(x.people))).map(x => String(x.id));  // v13.0.0 jobs in ASBC Tools
     if (!TEAMS[d.team] || !REQ_TYPES.includes(d.type) || !/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !d.start || !d.details) { err.textContent = 'Fill in team, type, date, time and details.'; return; }
@@ -583,7 +586,7 @@ document.getElementById('agenda').addEventListener('click', async e => {  // v14
 document.getElementById('agenda').addEventListener('click', e => { const b = e.target.closest('[data-rqsched]'); if (!b || !window.asbcDtTasks) return; e.preventDefault(); e.stopPropagation();
   const r = REQS.find(x => x._id === b.dataset.rqsched); if (!r) return;
   const full = n => (Object.values(USERS).find(u => u && u.role === 'tech' && first(String(u.name || '')) === String(n).toLowerCase()) || {}).name || '';
-  asbcDtTasks.form(ME, USERS, reqDates(r)[0], { reqId: r._id, project: r.project || null, dates: reqDates(r), people: (r.techs || []).map(full).filter(Boolean), start: r.start || '', end: r.end || '', desc: r.details || '', type: r.type });
+  asbcDtTasks.form(ME, USERS, reqDates(r)[0], { reqId: r._id, project: r.project || null, dates: reqDates(r), people: (r.techs || []).map(full).filter(Boolean), start: r.start || '', end: r.end || '', desc: r.details || '', type: r.type, site: r.site || null });
 }, true);
 document.getElementById('agenda').addEventListener('click', async e => {  // v11.73.0 remove an off / blocked day
   const b = e.target.closest('[data-tdrm]'); if (!b || !canDays()) return; e.preventDefault(); e.stopPropagation();
@@ -605,6 +608,7 @@ function infoCard({ title, client, contact, address, when, crew, team, rep, note
   bg.innerHTML = `<div class="ic" role="dialog" aria-label="${esc(title)}"><div class="ich"><div><div class="ict">${esc(title)}</div>${team ? teamTag(team) : ''}</div><button class="btn" data-x aria-label="Close">✕</button></div>
     ${row('Customer', esc(client || '—'))}
     ${contact && contact.phone ? row('Client phone', `${contact.name ? esc(contact.name) + ' · ' : ''}<a href="tel:${esc(String(contact.phone).replace(/[^\d+]/g, ''))}">${esc(contact.phone)}</a>`) : ''}
+    ${contact && contact.email ? row('Client email', `${!contact.phone && contact.name ? esc(contact.name) + ' · ' : ''}<a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a>`) : ''}
     ${row('Address', address ? `<a href="https://maps.google.com/?q=${encodeURIComponent(address)}" target="_blank" rel="noopener">${esc(address)}</a>` : '—')}
     ${row('Appointment', when.map(w => esc(w)).join('<br>') || '—')}
     ${(wx || []).length ? row('Weather', wx.map(w => esc(w)).join('<br>')) : ''}
@@ -729,7 +733,7 @@ function schedHistory(q) {
 }
 function infoJob(id) {
   const q = JOBS.find(x => x._id === id); if (!q) return; const sc = q.schedule || {}, p = q.project || {};
-  infoCard({ title: label(q), client: p.dtoolsClientName || p.customerName || q.label, contact: p.clientContact, address: sc.address, when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
+  infoCard({ title: label(q), client: p.dtoolsClientName || p.customerName || q.label, contact: (p.clientContact && (p.clientContact.phone || p.clientContact.email)) ? p.clientContact : (sc.contact || p.clientContact), address: sc.address || p.siteAddress,  /* v14.6.0 contact entered on the request when D-Tools has none */ when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
     crew: (sc.techs || []).map(nameOf).join(', '), team: teamOf(sc.techs), rep: p.salesManagerName, notes: (sc.notes || []).join(' · '), href: './jobs.html?quote=' + encodeURIComponent(id),
     pdf: window.asbcAttach ? asbcAttach.proposal(q) : p.proposalPdf, files: p.files || [],  /* v14.4.0 uploaded proposal when D-Tools has none */ parts: (q.staged || {}).all ? '<span style="color:var(--tc-good,#0E7A4D)">All products staged (marked by ' + esc((q.staged.byName || '').split(' ')[0]) + ')</span>' : partsTxt(q.parts),  /* v13.8.0 */ wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
   clientMailRow(q);  /* v11.47.0 */

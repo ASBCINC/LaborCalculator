@@ -60,7 +60,7 @@
         const offHit = DAYS.filter(x => !x.removed && ['off', 'block'].includes(x.type) && (x.dates || []).some(dd => fut.includes(dd)) && (x.all || cur.t.some(e => (x.people || []).includes(firstN(e)))));
         const chk = [[cur.t.length > 0, cur.t.length ? 'Crew: ' + cur.t.map(nameOf).join(', ') : 'No crew assigned'],
           [!!sc.address, sc.address ? 'Address on file' : 'No job address'],
-          [!!((pr.clientContact || {}).phone || (pr.clientContact || {}).email), (pr.clientContact || {}).phone || (pr.clientContact || {}).email ? 'Client contact on file' : 'No client phone / email'],
+          [!!((pr.clientContact || {}).phone || (pr.clientContact || {}).email || (sc.contact || {}).phone || (sc.contact || {}).email), (pr.clientContact || {}).phone || (pr.clientContact || {}).email || (sc.contact || {}).phone || (sc.contact || {}).email ? 'Client contact on file' : 'No client phone / email'],  // v14.6.0 + request contact
           [!!hrs, hrs ? 'Labor: ' + hrs : 'No labor quoted'],
           [(q.staged || {}).all || !parts.total || parts.ready >= parts.total, (q.staged || {}).all ? 'Rep marked all products staged (' + ((q.staged || {}).byName || '') + ')' : parts.total ? (parts.ready >= parts.total ? 'All ' + parts.total + ' parts staged' : (parts.total - parts.ready) + ' of ' + parts.total + ' parts not staged') : 'No parts list'],
           [!!pr.scopeOfWork, pr.scopeOfWork ? 'Scope of work on the job' : 'No scope of work'],

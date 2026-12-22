@@ -130,6 +130,9 @@
   }
 
   // ---- put an approved entry on the calendar ----
+  // v14.6.0 the request's site address / client contact onto the job's schedule (only the parts that were filled in)
+  function siteSet(site) { if (!site) return {}; const o = {}; if (site.address) o.address = site.address;
+    const c = {}; ['name', 'phone', 'email'].forEach(k => { if (site[k]) c[k] = site[k]; }); if (Object.keys(c).length) o.contact = c; return o; }
   async function apply(x, USERS) {
     const users = USERS || ((await db().collection('config').doc('users').get()).data() || {}).users || {};
     const byName = {}; Object.entries(users).forEach(([e, u]) => { if (u && u.name) byName[fold(u.name)] = e; });
@@ -150,14 +153,14 @@
       const nd = [...new Set((sc.dates || []).concat(dates))].sort();
       await ref.set({ status: 'scheduled', schedule: { dates: nd, techs: [...new Set((sc.techs || []).concat(techs))], start: sc.start || x.start || '', end: sc.end || x.end || '',
         times: Object.assign({}, sc.times || {}, times), notes: note ? (sc.notes || []).concat(dates.length > 1 ? note : day(dates[0]) + ': ' + note).slice(-12) : (sc.notes || []),
-        native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '', visit: x.name || '', kind: sc.kind || (fu ? 'followup' : 'job'),
+        native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '', visit: x.name || '', kind: sc.kind || (fu ? 'followup' : 'job'), ...siteSet(x.site),
         history: (sc.history || []).concat({ at: now, by: me, byName: x.byName || me, action: 'scheduled (' + (x.name || 'visit') + ')', before: snap(sc), after: snap({ dates: nd, techs: [...new Set((sc.techs || []).concat(techs))], times: Object.assign({}, sc.times || {}, times) }) }).slice(-30) } }, { merge: true });
     } else {
       const id = (fu ? 'job-fu-' : 'job-asbc-') + String(x.id || Date.now().toString(36)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
       ref = db().collection('quotes').doc(id);
       await ref.set({ id, label: (fu ? 'Follow-up · ' : '') + (x.pname || x.number || 'Job'), noQuote: true, status: 'scheduled', items: [], isTemplate: false, counted: 'asbc-schedule', updatedAt: new Date(),
         project: { customerName: x.pname || '', dtoolsProjectName: x.pname || '', dtoolsOpportunityId: x.opp || null, dtoolsOppNumber: x.number || '', dtoolsClientName: x.client || '', salesManagerName: x.rep || '' },
-        schedule: { dates, techs, start: x.start || '', end: x.end || '', times, notes: note ? [note] : [], kind: fu ? 'followup' : 'job', visit: x.name || '', native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '',
+        schedule: { dates, techs, start: x.start || '', end: x.end || '', times, notes: note ? [note] : [], kind: fu ? 'followup' : 'job', visit: x.name || '', native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '', ...siteSet(x.site),
           history: [{ at: now, by: me, byName: x.byName || me, action: 'scheduled (' + (x.name || 'visit') + ')', before: snap({}), after: snap({ dates, techs, times }) }] } }, { merge: true });
     }
     if (!fu) try {  // v14.2.0 visit plan: start it (x.plan) and put this visit's days on its step
@@ -181,6 +184,37 @@
   }
 
   // ---- the dialog: form + list ----
+  // v14.6.0 site address + client contact on requests (follow-ups, jobs, team requests). Saved on the job as schedule.address and
+  // schedule.contact {name, phone, email}; the job card shows them whenever D-Tools has no contact / address for the project.
+  function siteHtml(px, open) {
+    const i = (id, lbl, type, ph, ac) => `<div><label for="${px}${id}" style="font-weight:600">${lbl}</label><input id="${px}${id}" type="${type}" placeholder="${ph}" autocomplete="${ac}" maxlength="160"></div>`;
+    return `<details id="${px}Site" ${open ? 'open' : ''} style="border:1px solid var(--tc-line,#E3E7EE);border-radius:10px;padding:6px 10px;margin-top:8px"><summary style="cursor:pointer;font-weight:700">Site address &amp; client contact <span style="font-weight:400;color:var(--tc-muted,#4B5563)">(optional)</span></summary>
+      ${i('Addr', 'Site address', 'text', 'Street, city, state, ZIP', 'street-address')}
+      <div class="rqrow">${i('CName', 'Client contact', 'text', 'Name', 'name')}${i('CPhone', 'Phone', 'tel', '(555) 555-5555', 'tel')}</div>
+      ${i('CEmail', 'Email', 'email', 'client@example.com', 'email')}
+      <div id="${px}SiteNote" style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:4px">Filled in from the project when we have it. Change it if the visit is somewhere else or with someone else.</div></details>`;
+  }
+  function siteRead(root, px) {
+    const g = id => ((root.querySelector('#' + px + id) || {}).value || '').trim();
+    const s = { address: g('Addr').slice(0, 200), name: g('CName').slice(0, 80), phone: g('CPhone').slice(0, 40), email: g('CEmail').slice(0, 120).toLowerCase() };
+    if (s.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email)) return { error: 'That client email doesn\'t look right.' };
+    if (s.phone && s.phone.replace(/\D/g, '').length < 7) return { error: 'That phone number looks too short.' };
+    return s.address || s.name || s.phone || s.email ? s : null;
+  }
+  function siteFill(root, px, s, force) {
+    if (!s) return; const set = (id, v) => { const el = root.querySelector('#' + px + id); if (el && v && (force || !el.value.trim())) el.value = v; };
+    set('Addr', s.address); set('CName', s.name); set('CPhone', s.phone); set('CEmail', s.email);
+  }
+  // what we already know for a project: its jobs' D-Tools contact / site address, or an earlier request's
+  async function siteLookup(p) {
+    if (!p || !(p.opp || p.number || p.name)) return null;
+    try { let qs = p.opp ? await db().collection('quotes').where('project.dtoolsOpportunityId', '==', p.opp).limit(10).get() : null;
+      if ((!qs || qs.empty) && p.number) qs = await db().collection('quotes').where('project.dtoolsOppNumber', '==', p.number).limit(10).get();
+      for (const d of (qs ? qs.docs : [])) { const x = d.data(), pr = x.project || {}, c = pr.clientContact || {}, sc = x.schedule || {}, k = sc.contact || {};
+        const s = { address: sc.address || pr.siteAddress || '', name: c.name || k.name || '', phone: c.phone || k.phone || '', email: c.email || k.email || '' };
+        if (s.address || s.phone || s.email) return s; } } catch (e) {}
+    return null;
+  }
   async function form(ME, USERS, SEL, PRE) {  // v13.9.0 PRE: filled in from a team scheduling request {reqId, project, dates, people, start, end, desc, type}
     document.querySelectorAll('.icbg').forEach(x => x.remove());
     const bg = document.createElement('div'); bg.className = 'icbg';
@@ -202,6 +236,7 @@
       <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="dtWk" checked style="width:auto;height:auto"> Weekdays only</label>
       <div class="rqrow"><div><label for="dtS">Start</label><input type="time" id="dtS" required></div><div><label for="dtE">End</label><input type="time" id="dtE" required></div></div>
       <label for="dtDesc" id="dtDescLbl">Notes for the crew</label><textarea id="dtDesc" rows="3" maxlength="1000"></textarea>
+      ${siteHtml('dt', false)}
       <div id="dtErr" style="color:var(--tc-bad,#B42318);font-size:13px;min-height:16px"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button type="submit" class="btn" id="dtGo" style="border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)">${direct ? 'Put on the calendar' : 'Send for approval'}</button></div>
       <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:6px">${direct ? 'It goes on the Install Calendar right away and the crew gets the usual message.' + (admin ? ' It shows up on your <b>D-Tools to update</b> list on Home.' : '') : 'It shows as pending on the Install Calendar until Anthony, Ivan or Eugene approves it.'}</div>
@@ -231,6 +266,7 @@
       $('dtJobOnly').style.display = fu ? 'none' : '';
       $('dtProjLbl').textContent = fu ? 'Project (completed or any; type the number or name if it is not listed)' : 'Project (won, in delivery)';
       $('dtDescLbl').textContent = fu ? 'What is the follow-up for?' : 'Notes for the crew';
+      if (fu) $('dtSite').open = true;  // v14.6.0
       $('dtGo').textContent = fu ? (direct ? 'Put follow-up on the calendar' : 'Send follow-up for approval') : (direct ? 'Put on the calendar' : 'Send for approval');
       const L = fu ? (await loadDone()).concat(PROJ.map(p => ({ number: p.number, name: p.name, client: p.clientName || '' }))) : PROJ.map(p => ({ number: p.number, name: p.name, client: p.clientName || '' }));
       $('dtProjL').innerHTML = L.map(p => `<option value="${esc(optOf(p))}">${esc(p.client || '')}</option>`).join('');
@@ -245,7 +281,12 @@
       if (PRE.start) $('dtS').value = PRE.start; if (PRE.end) $('dtE').value = PRE.end; else if (PRE.start) { const [h, m] = PRE.start.split(':').map(Number); $('dtE').value = String(Math.min(h + 4, 23)).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
       bg.querySelectorAll('#dtPeople input').forEach(c => { c.checked = (PRE.people || []).includes(c.value); });
       $('dtDesc').value = String(PRE.desc || '').slice(0, 1000);
+      if (PRE.site) { siteFill(bg, 'dt', PRE.site, true); $('dtSite').open = true; }  // v14.6.0 from a team request
     }
+    // v14.6.0 picking a project fills in the address / contact we already have for it
+    $('dtProj').addEventListener('change', async () => { const typed = $('dtProj').value.trim(), p = PROJ.find(x => optOf(x) === typed) || ((DONE || []).find(x => optOf(x) === typed));
+      if (!p) return; const s = await siteLookup({ opp: p.opp, number: p.number, name: p.name }); if (s) siteFill(bg, 'dt', s, false); });
+    if (PRE && PRE.project && !PRE.site) siteLookup(PRE.project).then(s => s && siteFill(bg, 'dt', s, false));
     bg.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault(); const err = $('dtErr'), v = id => $(id).value.trim();
       const fu = kind() === 'followup', typed = v('dtProj');
@@ -255,6 +296,7 @@
         p = q ? { number: q.number, name: q.name, clientName: q.client, opp: q.opp || '', rep: q.rep || '' } : (typed.length >= 3 ? { number: /^[A-Z]{1,4}-?P?-?\d/i.test(typed) && !/\s/.test(typed) ? typed : '', name: typed, clientName: '', opp: '', rep: '' } : null); }
       if (!p) { err.textContent = fu ? 'Type the project number or name (at least 3 characters).' : 'Pick the project from the list.'; return; }
       if (fu && !v('dtDesc')) { err.textContent = 'Say what the follow-up is for.'; return; }
+      const site = siteRead(bg, 'dt'); if (site && site.error) { err.textContent = site.error; $('dtSite').open = true; return; }  // v14.6.0
       const a = v('dtD1'), z = v('dtD2') || a, wk = $('dtWk').checked, dates = [];
       if (z < a) { err.textContent = 'The last day must be on or after the first day.'; return; }
       for (let x = a; x <= z && dates.length < 31; x = ymd(new Date(new Date(x + 'T12:00:00').getTime() + 864e5))) { const w = new Date(x + 'T12:00:00').getDay(); if (!wk || (w > 0 && w < 6) || x === a) dates.push(x); }
@@ -273,6 +315,7 @@
       const d = { kind: fu ? 'followup' : 'job', status: direct ? 'approved' : 'requested', number: p.number || '', pname: p.name || '', opp: p.opp || '', client: p.clientName || '', rep: p.rep || '',
         name: fu ? 'Follow-up' : v('dtName').slice(0, 120), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
       if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }
+      if (site) d.site = site;  // v14.6.0
       if (!fu && $('dtPlan').value) d.plan = $('dtPlan').value;  // v14.2.0
       $('dtGo').disabled = true; err.textContent = '';
       try {
@@ -334,5 +377,6 @@
     await db().collection('calendar').doc('_meta').set({ at, by: 'app', docs: ids.length });
     return ids.length;
   };
+  window.asbcSite = { html: siteHtml, read: siteRead, fill: siteFill, lookup: siteLookup };  // v14.6.0
   window.asbcDtTasks = { form, badge, canSend, canApprove, canDirect, apply, applyApproved, saveSchedule, undoLast, clashes, snap };
 })();

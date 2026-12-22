@@ -1,5 +1,6 @@
 // v10.9.8 client phone from D-Tools (primary contact), tap to call
-const phoneLine = q => { const c = (q.project || {}).clientContact; return c && c.phone ? `<div class="qmeta" style="font-size:14px;margin-top:4px">📞 ${c.name ? esc(c.name) + ' · ' : ''}<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(c.phone)}</a></div>` : ''; };
+const contactOf = q => { const c = (q.project || {}).clientContact || {}; return c.phone || c.email ? c : ((q.schedule || {}).contact || c); };  // v14.6.0 request contact when D-Tools has none
+const phoneLine = q => { const c = contactOf(q); return c && c.phone ? `<div class="qmeta" style="font-size:14px;margin-top:4px">📞 ${c.name ? esc(c.name) + ' · ' : ''}<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(c.phone)}</a></div>` : (c && c.email ? `<div class="qmeta" style="font-size:14px;margin-top:4px">✉️ ${c.name ? esc(c.name) + ' · ' : ''}<a href="mailto:${esc(c.email)}" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(c.email)}</a></div>` : ''); };  // v14.6.0 email when there's no phone
 // v10.9.6 where the quoted time comes from (replaces the old "Job report without a labor quote" line)
 const quoteLine = q => { const h = quotedHrs(q);
   if (!h.est) return '<div class="qmeta" style="color:var(--tc-orange,#A1440B)">No labor quoted (no calculator quote or labor line on the D-Tools proposal)</div>';
