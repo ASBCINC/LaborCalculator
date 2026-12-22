@@ -1082,3 +1082,11 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Install Calendar: the day list shows the crew status ("🚐 On the way 8:12", "📍 Arrived", "✅ Done").
 - Dashboard: installers and leads get a My day card with today's job count. Leads, admins and management pick whose day to see.
 - Rules: leads / schedulers may write crewStatus.
+
+## v14.19.0 (Dec 22, 2026): Capacity view; sales-to-install handoff checklist
+- Install Calendar "Crew & capacity" (was Crew / who's free): new "Capacity, next 8 weeks" table, booked hours / available hours per
+  team and installer (8 h a workday, less weekends, holidays and off / blocked days), green under 60%, amber to 90%, red above.
+- Won jobs to schedule: a "Handoff n/8" pill per job opens the checklist. Automatic: proposal PDF on the job, client phone / email
+  (job, Clients page or D-Tools record), site address, all products staged. Ticked by the rep: products ordered, drawings / scope
+  agreed, site checked, client knows what to expect (handoff/{opportunity id}). Schedule asks before booking an incomplete handoff.
+- Rules: handoff readable and writable by office roles, reps, leads and schedulers.
