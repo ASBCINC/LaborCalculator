@@ -1059,3 +1059,12 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - "Also update the N upcoming visits" (on by default) copies the contact and address onto those jobs (schedule.contact / address), so
   the crew, the appointment email and the day-before reminder use them.
 - Rules: clientInfo readable and writable by office roles, leads and schedulers.
+
+## v14.17.0 (Dec 22, 2026): Search everywhere; tidier calendar on phones
+- Search: a Search button under the logo (a magnifier in the phone top bar) and Ctrl+K on every page. Finds jobs (number, client,
+  address, contact email), clients, D-Tools projects and opportunities, and pages; arrows + Enter to open. Read once per visit;
+  installers search their own jobs.
+- Install Calendar on phones: the secondary buttons (Crew / who's free, Add to Outlook, Pencil in, Request Team Scheduling,
+  Off / blocked days) sit behind "More ▾"; the legend folds into "Legend" (open on wide screens); short month name so it isn't cut off.
+- The month list starts today, with "Show earlier days (N)".
+- Clients page: photos that are gone are hidden instead of showing a broken image.

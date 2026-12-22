@@ -33,7 +33,9 @@ h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
 .btn { display:inline-flex; align-items:center; justify-content:center; height:38px; padding:0 12px; border-radius:9px; border:1px solid var(--line); color:var(--tc-tx,#1F2937); text-decoration:none; font-size:13px; font-weight:600; background:var(--tc-card,#FFFFFF); cursor:pointer; }
 .bar { display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
 .bar .month { font-size:18px; font-weight:800; min-width:170px; text-align:center; }
-.legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-left:auto; }
+.legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:6px; }
+.legwrap { margin-left:auto; } .legwrap summary { cursor:pointer; font-size:12px; font-weight:700; color:var(--muted); list-style:none; padding:6px 0; } .legwrap summary::before { content:'▸ '; } .legwrap[open] summary::before { content:'▾ '; } .legwrap[open] { width:100%; }
+.morebtn { display:none; }  /* v14.17.0 phones: secondary actions behind More */
 .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:5px; }
 .grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
 .dow { background:var(--tc-soft,#F1F4F8); color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; padding:6px; text-align:center; border-bottom:1px solid var(--line); }
@@ -86,7 +88,8 @@ h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
 select { background:var(--tc-card,#FFFFFF); border:1px solid var(--line); color:var(--tc-tx,#1F2937); border-radius:9px; height:38px; padding:0 10px; font-size:14px; }
 @media (max-width:700px) {
   .wrap { padding:10px 8px 40px; } .bar .month { min-width:0; flex:1; font-size:16px; }
-  .legend { margin-left:0; width:100%; }
+  .legend { margin-left:0; width:100%; } .legwrap { margin-left:0; width:100%; }
+  .morebtn { display:inline-flex; } .bar:not(.open) .sec { display:none !important; }  /* v14.17.0 */
   .day { min-height:64px; padding:2px; } .num { font-size:11px; min-width:20px; height:20px; line-height:20px; }
   .ev { padding:0; height:6px; margin-top:2px; border-left-width:0; border-radius:3px; background:var(--none); }
   .ev.SF { background:var(--sf); } .ev.LA { background:var(--la); } .ev.BOTH { background:linear-gradient(90deg, var(--sf) 50%, var(--la) 50%); }
@@ -132,14 +135,17 @@ html[data-theme="dark"] .day.offall .offt:not(.block):not(.work) { color:#8B8F98
     <div class="month" id="monthLbl"></div>
     <button class="btn" id="next" aria-label="Next month">›</button>
     <button class="btn" id="today">Today</button>
-    <button class="btn" id="crewBtn" title="Who is booked or free each day">Crew / who's free</button>
-    <button class="btn" id="olBtn" title="See your installs and store shifts in Outlook" onclick="window.ASBCOutlook && ASBCOutlook.open()">Add to Outlook</button>
-    <button class="btn" id="penBtn" style="border-style:dashed" title="Hold a crew for a deal that isn't won yet">✎ Pencil in</button>
-    <button class="btn" id="reqBtn" style="border-color:#F59E0B;color:var(--tc-warn,#92400E)" title="Ask for an installer team on a date">Request Team Scheduling</button>
-    <button class="btn" id="daysBtn" style="display:none;border-color:#7E22CE;color:var(--tc-purple,#6B21A8)" title="Mark installers off, or block days so they can't be scheduled">Off / blocked days</button>
+    <button class="btn sec" id="crewBtn" title="Who is booked or free each day">Crew / who's free</button>
+    <button class="btn sec" id="olBtn" title="See your installs and store shifts in Outlook" onclick="window.ASBCOutlook && ASBCOutlook.open()">Add to Outlook</button>
+    <button class="btn sec" id="penBtn" style="border-style:dashed" title="Hold a crew for a deal that isn't won yet">✎ Pencil in</button>
+    <button class="btn sec" id="reqBtn" style="border-color:#F59E0B;color:var(--tc-warn,#92400E)" title="Ask for an installer team on a date">Request Team Scheduling</button>
+    <button class="btn sec" id="daysBtn" style="display:none;border-color:#7E22CE;color:var(--tc-purple,#6B21A8)" title="Mark installers off, or block days so they can't be scheduled">Off / blocked days</button>
     <button class="btn" id="dtBtn" style="display:none;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" title="Put a job or warranty repair on the Install Calendar (ASBC Tools is the schedule)">Schedule job</button>
+    <button class="btn morebtn" id="moreBtn" type="button" aria-expanded="false">More ▾</button>
     <select id="teamF" aria-label="Filter by team"><option value="">All teams</option><option value="SF">SF Team</option><option value="LA">LA Team</option></select>
+    <details class="legwrap" id="legWrap"><summary>Legend</summary>
     <div class="legend"><span><span data-badge="SF"></span> SF Team (Joseph, Eugene)</span><span><span data-badge="LA"></span> LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#FDE68A"></i>Hold request</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><span class="pent" style="display:inline-block;margin:0">✎</span> Penciled in <a href="#" id="penHelp" style="color:var(--tc-accent-tx,#1F6FD1)">what's this?</a></span><span><i style="background:#14B8A6"></i>Warranty repair</span><span><i style="background:#8B5CF6"></i>Service call</span><span><i style="background:#F59E0B"></i>Programming</span><span><span class="rd"><i class="y"></i><i class="y"></i><i></i></span> Staged · Verified · Report</span><span><b style="color:var(--tc-teal,#0F766E);font-size:10px">Holiday</b></span><span><b style="color:var(--tc-accent-tx,#1F6FD1);font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
+    </details>
   </div>
   <div id="markBar" style="display:none"></div>
   <div id="calStamp"></div>
@@ -348,7 +354,7 @@ function render() {
   document.querySelectorAll('[data-badge]').forEach(e => { if (!e.firstChild) e.innerHTML = teamBadge(e.dataset.badge, 16); });  // v12.0.0 legend badges
   const teamF = document.getElementById('teamF').value;
   const y = VIEW.getFullYear(), m = VIEW.getMonth();
-  document.getElementById('monthLbl').textContent = VIEW.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  document.getElementById('monthLbl').textContent = VIEW.toLocaleDateString('en-US', { month: innerWidth < 700 ? 'short' : 'long', year: 'numeric' });  // v14.17.0 short on phones
   const start = new Date(y, m, 1); start.setDate(1 - start.getDay());
   const byDay = {};
   JOBS.forEach(q => { const t = teamOf((q.schedule || {}).techs); if (teamF && t !== teamF && !(t === 'BOTH')) return;
@@ -388,9 +394,11 @@ function renderAgenda(byDay, holds) {
   holds = holds || {};
   const box = document.getElementById('agenda');
   const y = VIEW.getFullYear(), m = VIEW.getMonth();
-  const days = SEL ? [SEL] : [...new Set(Object.keys(byDay).concat(Object.keys(holds)))].filter(k => k.startsWith(y + '-' + String(m + 1).padStart(2, '0'))).sort();
+  let days = SEL ? [SEL] : [...new Set(Object.keys(byDay).concat(Object.keys(holds)))].filter(k => k.startsWith(y + '-' + String(m + 1).padStart(2, '0'))).sort();
+  const tdy = ymd(new Date()), past = SEL ? 0 : days.filter(k => k < tdy).length;  // v14.17.0 the current month's list starts today
+  if (past && !window.__showPast) days = days.filter(k => k >= tdy);
   const title = SEL ? new Date(SEL + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : 'This month';
-  box.innerHTML = `<h3>${esc(title)}${SEL ? ' <button class="btn" style="height:28px;font-size:11px;margin-left:6px" onclick="SEL=null;render()">Show whole month</button>' : ''}</h3>` +
+  box.innerHTML = `<h3>${esc(title)}${SEL ? ' <button class="btn" style="height:28px;font-size:11px;margin-left:6px" onclick="SEL=null;render()">Show whole month</button>' : ''}${past ? ` <button class="btn" style="height:28px;font-size:11px;margin-left:6px" onclick="window.__showPast=!window.__showPast;render()">${window.__showPast ? 'Hide earlier days' : 'Show earlier days (' + past + ')'}</button>` : ''}</h3>` +
     (days.flatMap(k => (holds[k] || []).map(r => ({ k, r })).concat((byDay[k] || []).map(q => ({ k, q })))).map(({ k, q, r }) => { const day = SEL ? '' : esc(new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ';
       if (r) return r._pend ? pendHtml(r._pend, day) : r._day ? dayHtml(r._day, day) : r._pen ? penHtml(r._pen, day) : holdHtml(r, day);
       if (q._hol) return `<div class="aev holr"><div style="flex:1;min-width:0"><div class="nm" style="color:var(--tc-teal,#0F766E)">${esc(q._hol)}</div><div class="meta">${day}Holiday</div></div></div>`;
@@ -982,6 +990,9 @@ firebase.auth().onAuthStateChanged(async u => {
   }
   if (ME.access === 'admin' && window.asbcRamp) asbcRamp.sync().then(r => console.log('ramp sync', r)).catch(e => console.warn('ramp sync', e.message));  // v9.6.0 hourly at most
 });
+// v14.17.0 phones: More shows the secondary actions; the legend starts open on wide screens only
+document.getElementById('moreBtn').onclick = e => { const b = document.querySelector('.bar'), o = b.classList.toggle('open'); e.currentTarget.textContent = o ? 'Less ▴' : 'More ▾'; e.currentTarget.setAttribute('aria-expanded', o); };
+if (innerWidth >= 700) document.getElementById('legWrap').open = true;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 </script>
 <script src="./outlook-feed.js" defer></script>

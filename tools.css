@@ -85,3 +85,16 @@ html[data-theme="dark"] ::-webkit-scrollbar { width: 10px; height: 10px; } html[
 #asbcSide .thm { margin: 10px 18px 0; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.45); background: transparent; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 html[data-theme="dark"] #asbcSide .thm { border-color: #3A3C42; color: #D9BB80; }
 @media print { html[data-theme="dark"], html[data-theme="dark"] body { background: #FFFFFF !important; color: #111111 !important; } }
+/* v14.17.0 Search (sidebar button + Ctrl+K palette) */
+#asbcSide .find { display: flex; align-items: center; gap: 8px; margin: 0 12px 10px; padding: 7px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: inherit; font: inherit; font-size: 13px; cursor: pointer; text-align: left; width: calc(100% - 24px); }
+#asbcSide .find span { flex: 1; } #asbcSide .find kbd { font: inherit; font-size: 10px; opacity: .7; border: 1px solid rgba(255,255,255,.3); border-radius: 4px; padding: 0 4px; }
+#asbcFindBg { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.5); display: flex; justify-content: center; align-items: flex-start; padding: 10vh 12px 12px; }
+#asbcFindBg .fbox { width: min(620px, 100%); background: var(--tc-card, #FFFFFF); color: var(--tc-tx, #1F2937); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.4); overflow: hidden; }
+#asbcFindQ { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--tc-line, #E3E7EE); padding: 14px 16px; font: inherit; font-size: 16px; outline: none; background: transparent; color: inherit; }
+#asbcFindR { max-height: 60vh; overflow: auto; }
+#asbcFindR .fr { display: flex; align-items: baseline; gap: 8px; padding: 9px 16px; text-decoration: none; color: inherit; border-top: 1px solid var(--tc-line, #E3E7EE); flex-wrap: wrap; }
+#asbcFindR .fr.on, #asbcFindR .fr:hover { background: var(--tc-sel, #E8F1FC); }
+#asbcFindR .fk { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--tc-muted, #4B5563); min-width: 74px; }
+#asbcFindR .ft { font-weight: 600; } #asbcFindR .fs { font-size: 12px; color: var(--tc-muted, #4B5563); width: 100%; padding-left: 82px; }
+#asbcFindR .fhint { padding: 14px 16px; color: var(--tc-muted, #4B5563); font-size: 14px; }
+@media (max-width: 700px) { #asbcFindBg { padding-top: 12px; } #asbcFindR .fs { padding-left: 0; } #asbcSide .find kbd { display: none; } }
