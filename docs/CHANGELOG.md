@@ -1068,3 +1068,6 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   Off / blocked days) sit behind "More ▾"; the legend folds into "Legend" (open on wide screens); short month name so it isn't cut off.
 - The month list starts today, with "Show earlier days (N)".
 - Clients page: photos that are gone are hidden instead of showing a broken image.
+
+## v14.17.1 (Dec 22, 2026): Month name fits on phones
+- Install Calendar on phones: the month label keeps room for "Dec 2026" (the other buttons wrap to the next line).

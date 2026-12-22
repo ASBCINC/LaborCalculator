@@ -87,7 +87,7 @@ h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
 .empty { text-align:center; color:var(--muted); padding:30px 0; }
 select { background:var(--tc-card,#FFFFFF); border:1px solid var(--line); color:var(--tc-tx,#1F2937); border-radius:9px; height:38px; padding:0 10px; font-size:14px; }
 @media (max-width:700px) {
-  .wrap { padding:10px 8px 40px; } .bar .month { min-width:0; flex:1; font-size:16px; }
+  .wrap { padding:10px 8px 40px; } .bar .month { min-width:96px; flex:1 1 auto; font-size:16px; white-space:nowrap; }  /* v14.17.1 room for 'Dec 2026' */
   .legend { margin-left:0; width:100%; } .legwrap { margin-left:0; width:100%; }
   .morebtn { display:inline-flex; } .bar:not(.open) .sec { display:none !important; }  /* v14.17.0 */
   .day { min-height:64px; padding:2px; } .num { font-size:11px; min-width:20px; height:20px; line-height:20px; }
