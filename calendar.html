@@ -469,6 +469,15 @@ function penForm() {
   });
   document.body.appendChild(bg);
 }
+// v14.6.1 edit the site address / client contact after the job is on the calendar
+function siteRow(q) {
+  const box = document.querySelector('.icbg .ic'); if (!box || !window.asbcSite || !asbcSite.can(ME, q)) return;
+  const s = asbcSite.of(q), row = document.createElement('div'); row.className = 'icr';
+  row.innerHTML = `<div class="ick">Site &amp; contact</div><div class="icv">${s.address || s.name || s.phone || s.email ? esc([s.address, [s.name, s.phone, s.email].filter(Boolean).join(' · ')].filter(Boolean).join(' — ')) : '<span style="color:var(--tc-bad,#B42318)">Missing: add the address and client contact</span>'}
+    <div style="margin-top:6px"><button class="btn" id="siteGo" style="height:32px">Edit address &amp; contact</button></div></div>`;
+  row.querySelector('#siteGo').onclick = () => asbcSite.edit(q._id, q, ME, () => { flash('<b>Saved.</b> Address and contact updated.', true); setTimeout(() => location.reload(), 700); });
+  box.insertBefore(row, box.lastElementChild);
+}
 // v14.4.0 backup files: uploaded PDFs (proposal, drawings) and pictures on the job (attach.js)
 function filesRow(q) {
   const box = document.querySelector('.icbg .ic'); if (!box || !window.asbcAttach) return;
@@ -738,6 +747,7 @@ function infoJob(id) {
     pdf: window.asbcAttach ? asbcAttach.proposal(q) : p.proposalPdf, files: p.files || [],  /* v14.4.0 uploaded proposal when D-Tools has none */ parts: (q.staged || {}).all ? '<span style="color:var(--tc-good,#0E7A4D)">All products staged (marked by ' + esc((q.staged.byName || '').split(' ')[0]) + ')</span>' : partsTxt(q.parts),  /* v13.8.0 */ wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
   clientMailRow(q);  /* v11.47.0 */
   stagedRow(q);  /* v13.8.0 */
+  siteRow(q);  /* v14.6.1 */
   filesRow(q);  /* v14.4.0 */
   planRow(q);  /* v14.2.0 */
   schedRow(q);  /* v14.0.0 */

@@ -186,19 +186,20 @@
   // ---- the dialog: form + list ----
   // v14.6.0 site address + client contact on requests (follow-ups, jobs, team requests). Saved on the job as schedule.address and
   // schedule.contact {name, phone, email}; the job card shows them whenever D-Tools has no contact / address for the project.
-  function siteHtml(px, open) {
-    const i = (id, lbl, type, ph, ac) => `<div><label for="${px}${id}" style="font-weight:600">${lbl}</label><input id="${px}${id}" type="${type}" placeholder="${ph}" autocomplete="${ac}" maxlength="160"></div>`;
-    return `<details id="${px}Site" ${open ? 'open' : ''} style="border:1px solid var(--tc-line,#E3E7EE);border-radius:10px;padding:6px 10px;margin-top:8px"><summary style="cursor:pointer;font-weight:700">Site address &amp; client contact <span style="font-weight:400;color:var(--tc-muted,#4B5563)">(optional)</span></summary>
+  function siteHtml(px, open, req) {  // v14.6.0 req (Schedule job): every field required, always open
+    const i = (id, lbl, type, ph, ac) => `<div><label for="${px}${id}" style="font-weight:600">${lbl}${req ? ' *' : ''}</label><input id="${px}${id}" type="${type}" placeholder="${ph}" autocomplete="${ac}" maxlength="160"${req ? ' required' : ''}></div>`;
+    return `<details id="${px}Site" ${open || req ? 'open' : ''} style="border:1px solid var(--tc-line,#E3E7EE);border-radius:10px;padding:6px 10px;margin-top:8px"${req ? ' data-req="1"' : ''}><summary style="cursor:pointer;font-weight:700">${req ? 'Confirm site address &amp; client contact' : 'Site address &amp; client contact <span style="font-weight:400;color:var(--tc-muted,#4B5563)">(optional)</span>'}</summary>
       ${i('Addr', 'Site address', 'text', 'Street, city, state, ZIP', 'street-address')}
       <div class="rqrow">${i('CName', 'Client contact', 'text', 'Name', 'name')}${i('CPhone', 'Phone', 'tel', '(555) 555-5555', 'tel')}</div>
       ${i('CEmail', 'Email', 'email', 'client@example.com', 'email')}
-      <div id="${px}SiteNote" style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:4px">Filled in from the project when we have it. Change it if the visit is somewhere else or with someone else.</div></details>`;
+      <div id="${px}SiteNote" style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:4px">${req ? 'Required. Filled in from D-Tools or an earlier request when we have it: check it is right for this visit before saving.' : 'Filled in from the project when we have it. Change it if the visit is somewhere else or with someone else.'}</div></details>`;
   }
   function siteRead(root, px) {
     const g = id => ((root.querySelector('#' + px + id) || {}).value || '').trim();
     const s = { address: g('Addr').slice(0, 200), name: g('CName').slice(0, 80), phone: g('CPhone').slice(0, 40), email: g('CEmail').slice(0, 120).toLowerCase() };
     if (s.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email)) return { error: 'That client email doesn\'t look right.' };
     if (s.phone && s.phone.replace(/\D/g, '').length < 7) return { error: 'That phone number looks too short.' };
+    const box = root.querySelector('#' + px + 'Site'); if (box && box.dataset.req && !(s.address && s.name && s.phone && s.email)) return { error: 'Fill in the site address, client contact, phone and email.' };
     return s.address || s.name || s.phone || s.email ? s : null;
   }
   function siteFill(root, px, s, force) {
@@ -236,7 +237,7 @@
       <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="dtWk" checked style="width:auto;height:auto"> Weekdays only</label>
       <div class="rqrow"><div><label for="dtS">Start</label><input type="time" id="dtS" required></div><div><label for="dtE">End</label><input type="time" id="dtE" required></div></div>
       <label for="dtDesc" id="dtDescLbl">Notes for the crew</label><textarea id="dtDesc" rows="3" maxlength="1000"></textarea>
-      ${siteHtml('dt', false)}
+      ${siteHtml('dt', true, true)}
       <div id="dtErr" style="color:var(--tc-bad,#B42318);font-size:13px;min-height:16px"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button type="submit" class="btn" id="dtGo" style="border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)">${direct ? 'Put on the calendar' : 'Send for approval'}</button></div>
       <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:6px">${direct ? 'It goes on the Install Calendar right away and the crew gets the usual message.' + (admin ? ' It shows up on your <b>D-Tools to update</b> list on Home.' : '') : 'It shows as pending on the Install Calendar until Anthony, Ivan or Eugene approves it.'}</div>
@@ -377,6 +378,33 @@
     await db().collection('calendar').doc('_meta').set({ at, by: 'app', docs: ids.length });
     return ids.length;
   };
-  window.asbcSite = { html: siteHtml, read: siteRead, fill: siteFill, lookup: siteLookup };  // v14.6.0
+  // v14.6.1 edit the site address / client contact on a job that is already on the calendar (calendar job card, job page)
+  const canSite = (me, q) => !!me && (['admin', 'management', 'director', 'assistant', 'lead'].includes(me.access) || !!me.canSchedule || (!!me.name && ((q && q.project) || {}).salesManagerName === me.name));
+  const siteOf = q => { const p = (q && q.project) || {}, c = p.clientContact || {}, sc = (q && q.schedule) || {}, k = sc.contact || {};
+    return { address: sc.address || p.siteAddress || '', name: k.name || c.name || '', phone: k.phone || c.phone || '', email: k.email || c.email || '' }; };
+  function siteEdit(qid, q, ME, done) {
+    const bg = document.createElement('div'); bg.className = 'icbg'; bg.style.zIndex = '1001';
+    bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Site and client contact" style="max-width:460px"><div class="ich"><div class="ict">Site &amp; client contact</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
+      <div style="color:var(--tc-muted,#4B5563);font-size:13px">${esc(((q.project || {}).dtoolsProjectName) || q.label || '')}</div>${siteHtml('se', true, false)}
+      <div id="seErr" style="color:var(--tc-bad,#B42318);font-size:13px;min-height:16px;margin-top:6px"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="submit" class="btn" id="seGo" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF)">Save</button></div></form>`;
+    bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
+    document.body.appendChild(bg); siteFill(bg, 'se', siteOf(q), true);
+    const sum = bg.querySelector('summary'); if (sum) sum.innerHTML = 'Address and contact for this job';
+    bg.querySelector('form').addEventListener('submit', async e => {
+      e.preventDefault(); const err = bg.querySelector('#seErr'), s = siteRead(bg, 'se');
+      if (s && s.error) { err.textContent = s.error; return; }
+      const v = s || { address: '', name: '', phone: '', email: '' }, sc = q.schedule || {}, now = new Date().toISOString();
+      const contact = {}; ['name', 'phone', 'email'].forEach(k => { if (v[k]) contact[k] = v[k]; });
+      bg.querySelector('#seGo').disabled = true;
+      try {
+        await db().collection('quotes').doc(qid).update({ 'schedule.address': v.address || '', 'schedule.contact': contact, 'schedule.updatedAt': now, 'schedule.updatedBy': ME.email,  // update: a cleared field really clears
+          'schedule.history': (sc.history || []).concat({ at: now, by: ME.email, byName: ME.name || ME.email, action: 'site / contact updated', before: snap(sc), after: snap(sc) }).slice(-30) });
+        q.schedule = Object.assign({}, sc, { address: v.address || '', contact }); await mirrorAfter(ME, qid);
+        bg.remove(); if (done) done(q);
+      } catch (x) { bg.querySelector('#seGo').disabled = false; err.textContent = 'Could not save: ' + (x.code || x.message || x); }
+    });
+  }
+  window.asbcSite = { html: siteHtml, read: siteRead, fill: siteFill, lookup: siteLookup, edit: siteEdit, can: canSite, of: siteOf };  // v14.6.0
   window.asbcDtTasks = { form, badge, canSend, canApprove, canDirect, apply, applyApproved, saveSchedule, undoLast, clashes, snap };
 })();

@@ -952,3 +952,10 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   carries them over. The hold on the calendar and the Teams request card show them.
 - Job card, job page and the "Verify job is good to go" checklist use the request's contact whenever D-Tools has no phone/email;
   the calendar job card also shows the client email.
+
+## v14.6.1 (Dec 21, 2026): Required contact on Schedule job; edit it after booking
+- Schedule job: "Confirm site address & client contact" is always open and required (address, contact, phone, email), still
+  prefilled from D-Tools or an earlier request so it gets checked every time. Team requests keep it optional.
+- Calendar job card "Site & contact" row and job page "Site & client contact" card with "Edit address & contact" (office,
+  store leadership, leads, schedulers, the job's rep). Saves schedule.address / schedule.contact, adds a History entry, updates
+  the calendar copy. Missing info shows in red.

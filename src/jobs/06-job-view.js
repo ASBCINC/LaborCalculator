@@ -21,6 +21,7 @@ async function showJob(id) {
     ${Q.job && Q.job.reviewNote && st === 'scheduled' ? `<div class="qmeta" style="color:var(--tc-orange,#A1440B);margin-top:6px">Sent back by ${esc(nameOf(Q.job.reviewedBy))}: ${esc(Q.job.reviewNote)}</div>` : ''}</div>`;
   if (ME.role === 'admin') html += scheduleCard(st);
   html += scopeCard(Q);
+  html += siteCard(Q);  // v14.6.1
   html += filesCard(Q);  // v14.4.0
   if (['won', 'scheduled'].includes(st)) html += stagedCard(Q);  // v13.8.0
   html += '<div id="visits"></div>';
@@ -87,6 +88,15 @@ function scopeCard(q) {
 // v13.8.0 the sales rep confirms all products are staged (in the app, or with the button on the 2-day Teams staging reminder).
 // quote.staged {all, by, byName, at, via: app|teams, note}. The job's rep, store leadership, management and admins can mark or undo it.
 const canStage = q => ['admin', 'management', 'director', 'assistant'].includes(ME.access) || (!!ME.name && ((q.project || {}).salesManagerName || '') === ME.name);
+// v14.6.1 site address / client contact, editable by the office, leads, schedulers and the job's rep
+function siteCard(q) {
+  if (!window.asbcSite || !asbcSite.can(ME, q)) return ''; const s = asbcSite.of(q), has = s.address || s.name || s.phone || s.email;
+  return `<div class="card" id="siteCard"><div class="sect" style="margin-top:0">Site &amp; client contact</div>
+    ${has ? `<div class="qmeta">${s.address ? '📍 ' + esc(s.address) : 'No address'}</div><div class="qmeta">${esc([s.name, s.phone, s.email].filter(Boolean).join(' · ') || 'No contact')}</div>` : '<div class="qmeta" style="color:var(--tc-bad,#B42318)">Missing: add the address and client contact.</div>'}
+    <div class="qactions no-print"><button class="qbtn" id="siteJob">Edit address &amp; contact</button></div></div>`;
+}
+document.addEventListener('click', e => { if (!e.target.closest('#siteJob') || typeof Q === 'undefined' || !Q || !REF || !window.asbcSite) return;
+  asbcSite.edit(REF.id, Q, ME, () => { const el = document.getElementById('siteCard'); if (el) el.outerHTML = siteCard(Q); }); });
 // v14.4.0 backup PDFs (proposal, drawings) and pictures uploaded by the office or the crew lead (attach.js)
 function filesCard(q) {
   if (!window.asbcAttach) return ''; const can = asbcAttach.canUpload(ME, q), body = asbcAttach.html(q); if (!can && !body) return '';
