@@ -938,3 +938,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   hidden, then catches up. Scroll position kept.
 - Calendar: loading moved into loadData(); the stamp reads "live, updated <time>".
 - Dashboard: re-renders quietly (no loading flash) on job, won-deal, inbox, time-off and hold changes.
+
+## v14.5.1 (Dec 21, 2026): No alerts from the old PC D-Tools pulls
+- Dashboard Needs attention: removed "possible labor quote match(es) to confirm", "unscheduled visit(s) to add to the D-Tools calendar"
+  and "install(s) removed from the D-Tools calendar" (all set only by the retired D-Tools calendar pull on the PC).
+- Jobs page Needs attention: removed the two D-Tools calendar rows.

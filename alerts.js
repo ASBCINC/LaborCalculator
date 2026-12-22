@@ -81,10 +81,9 @@
     }
     // admin
     try { (await window.asbcHealth()).issues.forEach(i => alerts.push(i)); } catch (e) {}
-    add('medium', '{n} possible labor quote match(es) to confirm', jobs.filter(q => q.quoteSuggest && q.quoteSuggest.id && !(q.items || []).length), './jobs.html');
+    // v14.5.1 the alerts that came from the old D-Tools calendar pull on the PC (labor quote matches, visits to add to /
+    // removed from the D-Tools calendar) are gone: the Install Calendar is the truth and nothing pulls the D-Tools calendar any more
     add('medium', '{n} scheduled job(s) in the next 2 weeks with no labor quoted', jobs.filter(q => q.status === 'scheduled' && !q.noLaborAck && dates(q).some(d => d >= t && d <= plus(t, 14)) && !hasLabor(q)), './jobs.html');
-    add('medium', '{n} unscheduled visit(s) to add to the D-Tools calendar', jobs.filter(q => (q.unscheduled || q.counted === 'no-quote') && !(q.schedule || {}).fromDtools && !q.unschedAck), './jobs.html');
-    add('medium', '{n} install(s) removed from the D-Tools calendar', jobs.filter(q => (q.schedule || {}).dtoolsMissing && !q.missingAck), './jobs.html');
     try { const s = await db.collection('clientLogs').where('at', '>=', new Date(Date.now() - 7 * 864e5).toISOString()).get();
       const n = s.docs.filter(d => !/diag test/i.test(d.data().msg || '')).length; if (n) alerts.push({ level: 'low', text: n + ' app problem(s) logged this week', href: './users.html', items: [] }); } catch (e) {}
     const order = { high: 0, medium: 1, low: 2 }; alerts.sort((a, b) => order[a.level] - order[b.level]);
