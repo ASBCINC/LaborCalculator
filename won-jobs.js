@@ -1,6 +1,6 @@
 // v14.0.0 "Won jobs to schedule" on each person's Home dashboard: D-Tools opportunities in a WON stage (from the opportunities
-// collection, official API sync) that have no visit on the Install Calendar yet. A sales rep sees their own; store directors and
-// assistants see their store's reps; Anthony, management and the leads see all. "Schedule" opens Schedule job on the Install Calendar
+// collection, official API sync) that have no visit on the Install Calendar yet. v14.1.0: only the opportunity's owner (sales rep) and
+// the project's PM see it (Anthony: the projects he is PM on, from pipeline/data). "Schedule" opens Schedule job on the Install Calendar
 // already filled in (calendar.html?schedule=<opportunity id>): it goes straight on the calendar for Anthony and the leads, and is sent
 // for approval for everyone else. window.asbcWonJobs.render(el, me = {access, name, store, users})
 (function () {
@@ -15,21 +15,21 @@
     const sched = new Set(), names = new Set();
     qs.docs.forEach(d => { const q = d.data(), p = q.project || {}; if (q.isTemplate || q.jobDeleted || !((q.schedule || {}).dates || []).length) return;
       if (p.dtoolsOpportunityId) sched.add(p.dtoolsOpportunityId); names.add(fold(p.dtoolsProjectName || q.label)); });
-    const users = me.users || {}, storeOf = n => (Object.values(users).find(u => u && sameRep(u.name, n)) || {}).store || '';
+    let pm = new Set(); if (me.access === 'admin') try { const pd = await db.collection('pipeline').doc('data').get(); pm = new Set(Object.keys(JSON.parse((pd.data() || {}).json || '{}').projects || {})); } catch (e) {}
     return os.docs.map(d => ({ id: d.id, ...d.data() }))
       .filter(o => /^won/i.test(o.stage || '') && !sched.has(o.id) && !names.has(fold(o.name)))
-      .filter(o => ['admin', 'management', 'lead'].includes(me.access) || (['director', 'assistant'].includes(me.access) ? (me.store && storeOf(o.owner) === me.store) || sameRep(o.owner, me.name) : sameRep(o.owner, me.name)))
+      .filter(o => sameRep(o.owner, me.name) || pm.has(o.id))
       .sort((a, b) => String(a.modifiedDate || '').localeCompare(String(b.modifiedDate || '')));
   }
   async function render(el, me) {
     if (!el) return;
     let L = []; try { L = await list(me); } catch (e) { el.innerHTML = ''; return; }
-    const mine = !['admin', 'management', 'lead', 'director', 'assistant'].includes(me.access);
+    const mine = true;
     const approver = ['admin', 'lead'].includes(me.access);
     el.innerHTML = `<div class="attn"${L.length ? '' : ' style="border-color:var(--line)"'}><h2>Won jobs to schedule${L.length ? ' (' + L.length + ')' : ''}</h2>
-      <div style="color:var(--muted);font-size:12px;margin-bottom:4px">${mine ? 'Your' : 'D-Tools'} opportunities marked WON that aren't on the Install Calendar yet. ${approver ? 'Schedule puts the visit on the calendar right away.' : 'Schedule sends the dates and crew you want to Anthony, Ivan or Eugene to approve; it shows as pending on the calendar until then.'}</div>
+      <div style="color:var(--muted);font-size:12px;margin-bottom:4px">Your opportunities and projects marked WON that aren't on the Install Calendar yet. ${approver ? 'Schedule puts the visit on the calendar right away.' : 'Schedule sends the dates and crew you want to Anthony, Ivan or Eugene to approve; it shows as pending on the calendar until then.'}</div>
       ${L.map(o => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)">
-        <div style="min-width:0"><div style="font-weight:700;font-size:14px">${esc(o.name)}</div><div style="color:var(--muted);font-size:12px">${esc([o.number, o.clientName, mine ? '' : o.owner, money(o.price || o.total), o.modifiedDate ? 'won/updated ' + new Date(o.modifiedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · '))}</div></div>
+        <div style="min-width:0"><div style="font-weight:700;font-size:14px">${esc(o.name)}</div><div style="color:var(--muted);font-size:12px">${esc([o.number, o.clientName, sameRep(o.owner, me.name) ? '' : 'rep ' + o.owner, money(o.price || o.total), o.modifiedDate ? 'won/updated ' + new Date(o.modifiedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · '))}</div></div>
         <a class="btn" href="./calendar.html?schedule=${encodeURIComponent(o.id)}" style="flex:none;border:1px solid var(--gold);color:var(--gold);border-radius:9px;padding:6px 12px;font-size:13px;font-weight:700;text-decoration:none">Schedule</a></div>`).join('')
         || '<div style="color:var(--muted);font-size:14px">Nothing waiting: every won job is on the calendar.</div>'}</div>`;
   }

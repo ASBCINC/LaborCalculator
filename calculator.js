@@ -21,7 +21,7 @@
               }
           });
 
-        const APP_VERSION = '14.0.0';
+        const APP_VERSION = '14.1.0';
         const BUILD_DATE = '2026-12-21';
         let HOURLY_RATE = 200;
 
@@ -1374,7 +1374,7 @@
                 currentUserProfile = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email) };
                 // v8.29.0: sign-in lands on the Home page; the calculator opens from there (?calc=1) or with a saved quote (?quote=)
                 { const qs = new URLSearchParams(location.search);
-                  const acc0 = currentUserProfile.access, land = !window.ASBC_TOOLS ? './home.html' : ['installer', 'lead'].includes(acc0) ? './jobs.html' : acc0 === 'manager' ? '' : './home.html';  // v11.0.0 reps land here, techs on My Jobs
+                  const acc0 = currentUserProfile.access, land = !window.ASBC_TOOLS ? './home.html' : './home.html?dash=1';  // v14.1.0 everyone lands on their Dashboard after signing in (was: techs on My Jobs, reps on the Calculator)
                   if (!ASBCRoles.can(acc0, 'calculator') || (!qs.has('quote') && !qs.has('calc') && land)) { location.replace(land || './home.html'); return; } }
                 // v8.16.0: techs use the calculator too (no admin); Jobs link in the header
                 showAuthGate(false);

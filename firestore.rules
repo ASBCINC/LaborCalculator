@@ -28,6 +28,12 @@ service cloud.firestore {
       allow read: if approved();
       allow write: if admin();
     }
+    // v14.1.0 the Install Calendar's schedule list: one small doc per job {job, events, at} (dates, times, crew, project; no prices).
+    // Everyone approved reads it; admins and leads write it when they schedule; the hourly calendar_mirror.py (service account) is the backup.
+    match /calendar/{id} {
+      allow read: if approved();
+      allow write: if admin() || dtLead();
+    }
     // v13.2.0 a lead's Schedule job updates the shared Install Calendar copy right away (events and time stamp only)
     match /config/dtoolsEvents {
       allow update: if dtLead() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['events', 'at']);

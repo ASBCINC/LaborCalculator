@@ -71,6 +71,20 @@ def main():
     if DRY: print(json.dumps(events[:5], indent=1)); return
     body = {'fields': {'events': deep(events), 'at': deep(datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')), 'source': deep('asbc')}}
     fs.call('config/dtoolsEvents', 'PATCH', body, params={'updateMask.fieldPaths': ['events', 'at', 'source']})
+    # v14.1.0 the calendar collection: one doc per job (plus 'legacy'), written only when it changed; jobs no longer on the calendar removed
+    want = {}
+    for e in events:
+        k = 'legacy' if e.get('legacy') or not e.get('job') else str(e['job'])
+        want.setdefault(k, []).append(e)
+    have = {fs.doc_id(d): fs.fields(d) for d in fs.list_docs('calendar')}
+    now = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'); w = dl = 0
+    for k, evs in want.items():
+        if json.dumps((have.get(k) or {}).get('events'), sort_keys=True) == json.dumps(evs, sort_keys=True): continue
+        fs.call('calendar/' + k, 'PATCH', {'fields': {'job': deep('' if k == 'legacy' else k), 'events': deep(evs), 'at': deep(now)}}); w += 1
+    for k in have:
+        if k not in want and k != '_meta': fs.call('calendar/' + k, 'DELETE'); dl += 1
+    fs.call('calendar/_meta', 'PATCH', {'fields': {'at': deep(now), 'by': deep('calendar_mirror.py'), 'docs': deep(len(want))}})
+    print(f'calendar collection: {w} written, {dl} removed, {len(want)} docs')
 
 if __name__ == '__main__':
     main()

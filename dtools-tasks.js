@@ -63,7 +63,13 @@
     await ref.update({ events, at: new Date().toISOString() });
     return events.length;
   }
-  const mirrorAfter = (ME, id) => (ME && ME.access === 'admin' ? mirrorSave() : mirrorPatch(id)).catch(e => console.warn('calendar copy', e));
+  async function calPut(id) {  // v14.1.0 this job's entry in the calendar collection (what everyone's Install Calendar reads)
+    if (!id) return;
+    const users = ((await db().collection('config').doc('users').get()).data() || {}).users || {}, q = (await db().collection('quotes').doc(id).get()).data();
+    const events = mirrorEvents([[id, q]], users, ymd(new Date())), ref = db().collection('calendar').doc(id);
+    if (events.length) await ref.set({ job: id, events, at: new Date().toISOString() }); else await ref.delete().catch(() => {});
+  }
+  const mirrorAfter = (ME, id) => Promise.all([(ME && ME.access === 'admin' ? mirrorSave() : mirrorPatch(id)), calPut(id)]).catch(e => console.warn('calendar copy', e));
 
   // ---- v14.0.0 every schedule change goes through saveSchedule: clash check at the moment of saving, a change history on the job
   // (schedule.history, last 30: {at, by, byName, action, before, after}) and undo. Used by the job card editor, drag to reschedule and undo.
@@ -149,7 +155,7 @@
   async function applyApproved(USERS) {  // approved entries not on the calendar yet (a lead's entry the rules stopped, or older queue items)
     const out = [];
     for (const d of (await COL().where('status', '==', 'approved').get()).docs) {
-      try { const r = await apply(Object.assign({ id: d.id }, d.data()), USERS); await d.ref.set({ status: 'done', result: r }, { merge: true }); out.push(d.id); }
+      try { const r = await apply(Object.assign({ id: d.id }, d.data()), USERS); await d.ref.set({ status: 'done', result: r }, { merge: true }); out.push(d.id); await calPut(r.quote).catch(() => {}); }
       catch (e) { try { await d.ref.set({ status: 'failed', result: { ok: false, err: String(e.message || e).slice(0, 200), at: new Date().toISOString() } }, { merge: true }); } catch (x) {} }
     }
     if (out.length) try { await mirrorSave(); } catch (e) {}
@@ -292,5 +298,17 @@
   window.asbcMirrorEvents = mirrorEvents;
   window.asbcMirrorSave = mirrorSave;
   window.asbcMirrorPatch = mirrorPatch;
+  window.asbcCalPut = calPut;
+  // v14.1.0 first fill of the calendar collection (admin; the calendar only switches to it once calendar/_meta exists)
+  window.asbcCalSeed = async function () {
+    const users = ((await db().collection('config').doc('users').get()).data() || {}).users || {}, today = ymd(new Date());
+    const old = (await db().collection('config').doc('dtoolsEvents').get()).data() || {}, by = {};
+    mirrorEvents((await db().collection('quotes').get()).docs.map(d => [d.id, d.data()]), users, today).forEach(e => (by[e.job] = by[e.job] || []).push(e));
+    const leg = (old.events || []).filter(e => e.legacy && (e.date || '') >= today); if (leg.length) by.legacy = leg;
+    const ids = Object.keys(by), at = new Date().toISOString();
+    for (let i = 0; i < ids.length; i += 400) { const b = db().batch(); ids.slice(i, i + 400).forEach(k => b.set(db().collection('calendar').doc(k), { job: k === 'legacy' ? '' : k, events: by[k], at })); await b.commit(); }
+    await db().collection('calendar').doc('_meta').set({ at, by: 'app', docs: ids.length });
+    return ids.length;
+  };
   window.asbcDtTasks = { form, badge, canSend, canApprove, apply, applyApproved, saveSchedule, undoLast, clashes, snap };
 })();

@@ -874,3 +874,15 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Calendar entries: colored stripe by visit type (follow-up teal, service call purple, programming amber) and three readiness dots
   (staged · verified "Good to go" · job report; red when a past day has no report). Legend updated.
 - "Other crews' schedule last updated …" stamp; weekday header stays put while scrolling; keyboard T = today, ← → = month.
+
+## v14.1.0 (Dec 21, 2026): Calendar round 2 + everyone lands on the Dashboard
+- Sign-in lands everyone on their Dashboard (home.html?dash=1); techs no longer go to My Jobs first, reps no longer to the Calculator.
+- Won jobs to schedule: only the opportunity's owner (sales rep) and the project's PM (Anthony, from pipeline/data) see it.
+- Calendar collection (11): one doc per job {job, events, at} in Firestore `calendar`, written by the app whenever an admin or lead
+  schedules / edits / moves (asbcCalPut) and by calendar_mirror.py hourly (writes only changed docs, removes jobs no longer scheduled,
+  keeps calendar/_meta and the 'legacy' doc). The calendar reads it once _meta exists (an admin's calendar seeds it the first time);
+  config/dtoolsEvents stays for the scripts and as the fallback. Rules: everyone approved reads; admins and leads write.
+- Multi-day jobs (17): consecutive days of a job join into one bar inside a week row (continuation days show ↳).
+- Drag to reschedule (4): Anthony / Ivan / Eugene drag a job's day onto another day (desktop); same clash check, history, crew message.
+- Quick actions (19): right-click a job (long-press on phone/tablet): open card, edit schedule, move this day to…, history, mark all
+  products staged, open job page, directions, copy address.

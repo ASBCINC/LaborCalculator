@@ -115,8 +115,7 @@ async function counts(access, p, email) {
 // unless they open the Dashboard from the sidebar (?dash=1).
 async function dash(access, p, email, users) {
   const qs = new URLSearchParams(location.search);
-  if (!qs.has('dash') && ['installer', 'lead'].includes(access)) return location.replace('./jobs.html');
-  if (!qs.has('dash') && access === 'manager') return location.replace('./index.html?calc=1');
+  // v14.1.0 everyone lands on their Dashboard (techs used to go to My Jobs, reps to the Calculator)
   document.querySelector('.brand h1').innerHTML = 'ASBC <span>Dashboard</span>';
   const app = document.getElementById('app');
   app.innerHTML = '<div class="empty">Loading your dashboard…</div>';
