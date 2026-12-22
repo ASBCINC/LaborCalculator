@@ -1,6 +1,6 @@
 // v14.0.0 "Won jobs to schedule" on each person's Home dashboard: D-Tools opportunities in a WON stage (from the opportunities
 // collection, official API sync) that have no visit on the Install Calendar yet. v14.1.0: only the opportunity's owner (sales rep) and
-// the project's PM see it (Anthony: the projects he is PM on, from pipeline/data). "Schedule" opens Schedule job on the Install Calendar
+// (until v14.4.1) the project's PM see it (Anthony: the projects he is PM on, from pipeline/data). "Schedule" opens Schedule job on the Install Calendar
 // already filled in (calendar.html?schedule=<opportunity id>): it goes straight on the calendar for Anthony and the leads, and is sent
 // for approval for everyone else. window.asbcWonJobs.render(el, me = {access, name, store, users})
 (function () {
@@ -15,7 +15,8 @@
     const sched = new Set(), names = new Set();
     qs.docs.forEach(d => { const q = d.data(), p = q.project || {}; if (q.isTemplate || q.jobDeleted || !((q.schedule || {}).dates || []).length) return;
       if (p.dtoolsOpportunityId) sched.add(p.dtoolsOpportunityId); names.add(fold(p.dtoolsProjectName || q.label)); });
-    let pm = new Set(); if (me.access === 'admin') try { const pd = await db.collection('pipeline').doc('data').get(); pm = new Set(Object.keys(JSON.parse((pd.data() || {}).json || '{}').projects || {})); } catch (e) {}
+    let pm = new Set(); if (false) try {  // v14.4.1 PM no longer sees it: scheduling won jobs is up to the sales rep
+      const pd = await db.collection('pipeline').doc('data').get(); pm = new Set(Object.keys(JSON.parse((pd.data() || {}).json || '{}').projects || {})); } catch (e) {}
     return os.docs.map(d => ({ id: d.id, ...d.data() }))
       .filter(o => /^won/i.test(o.stage || '') && !sched.has(o.id) && !names.has(fold(o.name)))
       .filter(o => sameRep(o.owner, me.name) || pm.has(o.id))

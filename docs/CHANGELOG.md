@@ -928,3 +928,6 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   photo store (/photo) and are copied to the same job folder.
 - A single PDF can be marked as the proposal; it shows as "Open proposal PDF" on the card and job page whenever D-Tools has none.
 - Rules: leads / schedulers may also add attachments.
+
+## v14.4.1 (Dec 21, 2026): Won jobs to schedule is the sales rep's list
+- "Won jobs to schedule" on the Dashboard now shows only to the opportunity's owner (sales rep), no longer to the project PM.
