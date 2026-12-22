@@ -92,6 +92,13 @@ def run_query(body):
     with urllib.request.urlopen(req, timeout=60) as r:
         return [x['document'] for x in json.loads(r.read().decode()) if 'document' in x]
 
+def site_address(d):
+    """v14.3.1 the project's site address from GetProject (official API), one line: '123 Main St, Suite 4, Goleta, CA 93117'."""
+    a = d.get('siteAddress') or {}
+    line = ', '.join(x.strip() for x in (a.get('addressLine1'), a.get('addressLine2'), a.get('city')) if x and str(x).strip())
+    tail = ' '.join(x.strip() for x in (a.get('state'), a.get('postalCode')) if x and str(x).strip())
+    return (line + (', ' + tail if tail else '')).strip(', ')
+
 def client_contact(d):
     """v10.9.8 the client's primary contact: name + best number (mobile first) for the techs; v11.47.0 + email for the
     appointment email (v: 2 marks the new shape so older entries are refreshed once). Nothing else is copied."""
@@ -134,7 +141,7 @@ def job_parts(d):
 def jobs_parts(projects):
     """v13.6.0 copy each project's parts (pipeline rec['parts'], from GetProject) onto its open jobs: quote.parts {v, total, ready, notReady, items}."""
     norm = lambda s: re.sub(r'\s+', ' ', str(s or '')).strip().lower()
-    by_id = {pid: r for pid, r in projects.items() if (r.get('parts') or {}).get('v') == 2}
+    by_id = {pid: r for pid, r in projects.items() if (r.get('parts') or {}).get('v') == 2 or r.get('siteAddress')}
     by_name = {norm(r.get('name')): r for r in by_id.values()}
     done = 0
     for d in fs.list_docs('quotes'):
@@ -142,10 +149,14 @@ def jobs_parts(projects):
         if f.get('isTemplate') or f.get('jobDeleted') or f.get('status') not in ('won', 'scheduled', 'submitted'): continue
         r = by_id.get(pr.get('dtoolsOpportunityId')) or by_name.get(norm(pr.get('dtoolsProjectName') or f.get('label')))
         if not r: continue
-        p = r['parts']; new = {'v': 2, 'total': p.get('total', 0), 'ready': p.get('ready', 0), 'items': p.get('items') or [],
+        p = r.get('parts') or {}; new = {'v': 2, 'total': p.get('total', 0), 'ready': p.get('ready', 0), 'items': p.get('items') or [],
                                'notReady': [x.get('name', '') + (' ×' + str(x['qty']) if (x.get('qty') or 0) > 1 else '') if isinstance(x, dict) else str(x) for x in (p.get('notReady') or [])][:10]}
-        if json.dumps(new, sort_keys=True) == json.dumps(f.get('parts'), sort_keys=True): continue
-        fs.call('quotes/' + fs.doc_id(d), method='PATCH', body={'fields': {'parts': to_fs(new)}}, params={'updateMask.fieldPaths': ['parts']}); done += 1
+        fields, mask, addr = {}, [], r.get('siteAddress') or ''
+        if p.get('v') == 2 and json.dumps(new, sort_keys=True) != json.dumps(f.get('parts'), sort_keys=True): fields['parts'] = to_fs(new); mask.append('parts')
+        if addr and pr.get('siteAddress') != addr: fields['project'] = to_fs({'siteAddress': addr}); mask.append('project.siteAddress')
+        if addr and not (f.get('schedule') or {}).get('address'): fields['schedule'] = to_fs({'address': addr}); mask.append('schedule.address')   # v14.3.1 only when empty
+        if not mask: continue
+        fs.call('quotes/' + fs.doc_id(d), method='PATCH', body={'fields': fields}, params={'updateMask.fieldPaths': mask}); done += 1
     print(f'::notice::parts copied to {done} job(s)')
 
 def other_jobs_labor():
@@ -163,16 +174,18 @@ def other_jobs_labor():
         hit = next((p for p in (res.get('projects') or []) if p.get('name') == name or (number and p.get('number') == number)), None)
         if not hit:
             print(f'::warning::details for {name}: project not found by D-Tools search'); continue
-        if f.get('dtoolsModified') == hit.get('modifiedDate') and (f.get('parts') or {}).get('v') == 2 and (f.get('dtoolsLabor') or {}).get('v') == 3 and (pr.get('clientContact') or {}).get('v') == 2: continue  # nothing changed in D-Tools
+        if f.get('dtoolsModified') == hit.get('modifiedDate') and 'siteAddress' in pr and (f.get('parts') or {}).get('v') == 2 and (f.get('dtoolsLabor') or {}).get('v') == 3 and (pr.get('clientContact') or {}).get('v') == 2: continue  # nothing changed in D-Tools
         det = api('Projects/GetProject', {'id': hit['id']})
         files = file_list(det)
         pdfs = [x for x in files if str(x.get('name') or '').lower().endswith('.pdf')]
-        proj = {'files': files, 'proposalPdf': pdfs[0]['url'] if pdfs else '', 'dtoolsOpportunityId': hit['id'], 'clientContact': client_contact(det)}
+        proj = {'files': files, 'proposalPdf': pdfs[0]['url'] if pdfs else '', 'dtoolsOpportunityId': hit['id'], 'clientContact': client_contact(det), 'siteAddress': site_address(det)}
         if det.get('salesperson') and not pr.get('salesManagerName'): proj['salesManagerName'] = det['salesperson']
         fields = {'dtoolsLabor': to_fs(labor_q(det.get('items'))), 'dtoolsLaborAt': {'timestampValue': NOW}, 'dtoolsModified': to_fs(hit.get('modifiedDate')),
                   'project': to_fs(proj)}
         mask = ['dtoolsLabor', 'dtoolsLaborAt', 'dtoolsModified'] + ['project.' + k for k in proj]
         if det.get('items') is not None: fields['parts'] = to_fs(job_parts(det)); mask.append('parts')
+        if proj['siteAddress'] and not (f.get('schedule') or {}).get('address'):   # v14.3.1 never overwrite an address someone typed in
+            fields['schedule'] = to_fs({'address': proj['siteAddress']}); mask.append('schedule.address')
         fs.call('quotes/' + fs.doc_id(d), method='PATCH', body={'fields': fields}, params={'updateMask.fieldPaths': mask})
         print(f'::notice::details for {name}: {len(files)} files, labor {labor_q(det.get("items"))}')
 
@@ -206,7 +219,7 @@ def main():
                 push(rec, 'stage', f"Stage: {old.get('stage') or '—'} → {p.get('stage')}")
             if old.get('price') is not None and abs(money(old.get('price')) - rec['price']) >= 0.01:
                 push(rec, 'value', f"Contract value ${old['price']:,.2f} → ${rec['price']:,.2f}")
-        if not old or old.get('modified') != rec['modified'] or not old.get('detailAt') or 'parts' not in old or 'files' not in old or (old.get('parts') or {}).get('rule') != 'staged' or (old.get('laborQ') or {}).get('v') != 3 or (old.get('clientContact') or {}).get('v') != 2 or (old.get('parts') or {}).get('v') != 2:  # v13.6.0 parts with rooms + ids  # v11.47.3 + client email  # v9.3.0/9.4.0: one-time refetch for parts, proposal PDF, all files
+        if not old or old.get('modified') != rec['modified'] or not old.get('detailAt') or 'parts' not in old or 'files' not in old or (old.get('parts') or {}).get('rule') != 'staged' or (old.get('laborQ') or {}).get('v') != 3 or (old.get('clientContact') or {}).get('v') != 2 or (old.get('parts') or {}).get('v') != 2 or 'siteAddress' not in old:  # v13.6.0 parts with rooms + ids, v14.3.1 site address  # v11.47.3 + client email  # v9.3.0/9.4.0: one-time refetch for parts, proposal PDF, all files
             try:
                 d = api('Projects/GetProject', {'id': pid})
                 rec.update({'rep': d.get('salesperson'), 'start': utc(d.get('startDate')), 'end': utc(d.get('endDate')),
@@ -226,6 +239,7 @@ def main():
                 rec['pdfs'] = [{'name': f['name'], 'url': f['url']} for f in pdfs[:6]]
                 rec['proposalPdf'] = rec['pdfs'][0]['url'] if rec['pdfs'] else None
                 rec['files'] = file_list(d)  # v9.4.0: every file attached to the project/opportunity
+                rec['siteAddress'] = site_address(d)  # v14.3.1
                 prods = [i for i in (d.get('items') or []) if i.get('type') == 'Product' and not i.get('isClientSupplied') and str(i.get('category') or '') != 'Installation Supplies' and not str(i.get('partNumber') or '').upper().startswith('INSTALL')]  # v9.3.1: skip materials/consumables fee lines
                 ready = lambda i: str(i.get('installStatus') or '').lower() in ('staged', 'delivered', 'installed')  # v10.5.0 ready = set to Staged (or later) in D-Tools; In Stock alone isn't staged
                 rec['parts'] = {'rule': 'staged', 'total': sum(int(i.get('quantity') or 1) for i in prods), 'ready': sum(int(i.get('quantity') or 1) for i in prods if ready(i)), 'known': bool(d.get('items') is not None),

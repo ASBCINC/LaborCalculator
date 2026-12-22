@@ -908,3 +908,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   job on the calendar. They still can't see labor quotes or prices, open the calculator, or approve other people's requests.
 - Rules: new scheduler() = leads + installers with canSchedule; used for jobs (read, schedule fields, new scheduled jobs), the calendar
   collection, the shared calendar copy, Schedule job entries (their own), penciled-in dates and clearing team-request holds.
+
+## v14.3.1 (Dec 21, 2026): Job address from the D-Tools project
+- The D-Tools project's site address (official API GetProject siteAddress) is saved on each job as project.siteAddress and fills
+  schedule.address when the job has no address yet (never overwrites one typed in). Done by sync_pipeline.py for Anthony's projects
+  (jobs_parts) and other PMs' jobs (other_jobs_labor), and by refresh_contacts.py for jobs in the next 3 weeks. Used by the job card,
+  directions, weather, Outlook invites and the "Verify job is good to go" check.
