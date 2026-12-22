@@ -981,3 +981,7 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Dashboard Needs attention: "Clear" on each item and "Clear all". A cleared item stays hidden for that person until it changes
   (new count or different jobs), then comes back. "N cleared · show them again" restores them. Saved per person in
   dismissed/{email} (rules: own doc only); cleared marks older than 60 days are forgotten.
+
+## v14.8.1 (Dec 21, 2026): Fix Clear; no Needs attention box for Anthony
+- Fix: v14.8.0 put the Clear click handler inside the page markup, so its code showed as text under the alerts and Clear did nothing.
+- Anthony's Dashboard has no Needs attention box (his Needs action inbox and D-Tools to update stay). Everyone else keeps it with Clear.
