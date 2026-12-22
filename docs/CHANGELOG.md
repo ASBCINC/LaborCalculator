@@ -1102,3 +1102,7 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - scripts/sync_clients.py: the first run does a full pull right away (not waiting for 8 PM); after that each hourly sync asks
   D-Tools only for clients changed since the last run (fromModifiedDate, usually one call), with a full pull nightly as a safety
   net. Address lookups (25 a run) continue until every known client has one. All through the official API.
+
+## v14.21.1 (Dec 22, 2026): Fix the hourly sync workflow file
+- v14.21.0 put "v14.21.0: changed-only" in a step name; the colon made the workflow file invalid YAML, so "Sync D-Tools
+  opportunities" could not start. Fixed; every workflow file is now checked with a YAML parser before release.

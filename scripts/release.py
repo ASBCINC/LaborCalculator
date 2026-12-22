@@ -74,6 +74,14 @@ def bump(v):
 
 def lint():
     bad = 0
+    # v14.21.1 every GitHub workflow file must be valid YAML (a ': ' in a step name broke the hourly sync)
+    import glob
+    try:
+        import yaml
+        for wf in sorted(glob.glob(os.path.join(ROOT, '.github', 'workflows', '*.yml'))):
+            try: yaml.safe_load(open(wf, encoding='utf-8'))
+            except Exception as e: print('lint: BAD WORKFLOW', os.path.basename(wf), str(e).split(chr(10))[0]); bad += 1
+    except ImportError: print('lint: (PyYAML not installed, workflow files not checked)')
     for f in ("index.html", "log.html", "jobs.html", "signoff.html", "calendar.html", "home.html", "users.html", "expenses.html", "design.html", "store-calendar.html", "knowledge.html"):
         s = rd(f)
         for i, m in enumerate(re.finditer(r"<script>(.*?)</script>", s, re.S)):
