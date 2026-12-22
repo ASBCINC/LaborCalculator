@@ -976,3 +976,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - After booking: the calendar job card "Rep, site & contact" row and the job page card now also edit the sales rep; missing rep
   shows in red. Rules: leads / schedulers may change project.salesManagerName only.
 - Requesting-rep check (client email CC) and rep lists use the role defaults (reps without an explicit access are sales reps).
+
+## v14.8.0 (Dec 21, 2026): Clear items from Needs attention
+- Dashboard Needs attention: "Clear" on each item and "Clear all". A cleared item stays hidden for that person until it changes
+  (new count or different jobs), then comes back. "N cleared · show them again" restores them. Saved per person in
+  dismissed/{email} (rules: own doc only); cleared marks older than 60 days are forgotten.
