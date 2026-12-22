@@ -462,7 +462,7 @@ async function clientEmail(request, env) {
     const pr = q.project || {}, sc = q.schedule || {};
     const st = d => { const w = (sc.times || {})[d] || (!sc.times || !Object.keys(sc.times).length ? sc : null); return w && w.start ? String(w.start).slice(0, 5) : ''; };
     J = { dates: (sc.dates || []).slice().sort(), start: st, address: sc.address || '', crewEmails: (sc.techs || []).map(e => String(e).toLowerCase()),
-      client: pr.dtoolsClientName || pr.customerName || '', contact: pr.clientContact || {}, repName: pr.salesManagerName || '', parts: ((q.parts || {}).names) || (q.items || []).map(i => i.name || '') };
+      client: pr.dtoolsClientName || pr.customerName || '', contact: Object.assign({}, pr.clientContact || {}, sc.contact || {}) /* v14.6.2 the job's own contact wins */, repName: pr.salesManagerName || '', parts: ((q.parts || {}).names) || (q.items || []).map(i => i.name || '') };
     J.crewNames = J.crewEmails.map(e => (users[e] || {}).name || e);
   } else {
     // v11.47.3 a D-Tools calendar event with no calculator job (config/dtoolsEvents): all upcoming visits of the same project

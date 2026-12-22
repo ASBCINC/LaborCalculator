@@ -742,7 +742,7 @@ function schedHistory(q) {
 }
 function infoJob(id) {
   const q = JOBS.find(x => x._id === id); if (!q) return; const sc = q.schedule || {}, p = q.project || {};
-  infoCard({ title: label(q), client: p.dtoolsClientName || p.customerName || q.label, contact: (p.clientContact && (p.clientContact.phone || p.clientContact.email)) ? p.clientContact : (sc.contact || p.clientContact), address: sc.address || p.siteAddress,  /* v14.6.0 contact entered on the request when D-Tools has none */ when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
+  infoCard({ title: label(q), client: p.dtoolsClientName || p.customerName || q.label, contact: Object.assign({}, p.clientContact || {}, sc.contact || {}),  /* v14.6.2 the job's own contact wins */ address: sc.address || p.siteAddress,  /* v14.6.0 contact entered on the request when D-Tools has none */ when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
     crew: (sc.techs || []).map(nameOf).join(', '), team: teamOf(sc.techs), rep: p.salesManagerName, notes: (sc.notes || []).join(' · '), href: './jobs.html?quote=' + encodeURIComponent(id),
     pdf: window.asbcAttach ? asbcAttach.proposal(q) : p.proposalPdf, files: p.files || [],  /* v14.4.0 uploaded proposal when D-Tools has none */ parts: (q.staged || {}).all ? '<span style="color:var(--tc-good,#0E7A4D)">All products staged (marked by ' + esc((q.staged.byName || '').split(' ')[0]) + ')</span>' : partsTxt(q.parts),  /* v13.8.0 */ wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
   clientMailRow(q);  /* v11.47.0 */
@@ -807,7 +807,8 @@ async function clientMailDialog(q, kind) {
   document.querySelectorAll('.icbg').forEach(x => x.remove());
   const bg = document.createElement('div'); bg.className = 'icbg';
   bg.innerHTML = `<div class="ic rqf" style="width:min(680px,100%);max-height:92vh;overflow:auto" role="dialog" aria-label="Client appointment email"><div class="ich"><div class="ict">Email the client: ${esc(q._label || label(q))}</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
-    <label for="cmTo">To (client)</label><input id="cmTo" type="email" value="${esc(pv.to)}" placeholder="client@example.com">
+    <label for="cmTo">To (client)</label><input id="cmTo" type="email" value="${esc(pv.to || (window.asbcSite ? asbcSite.of(q).email : ''))}" placeholder="client@example.com">
+    <div style="font-size:12px;color:var(--tc-muted,#4B5563);margin-top:2px">The client email saved on this job. Change it on the job card (Site &amp; contact) to keep it for next time.</div>
     <div style="font-size:12px;color:var(--tc-muted,#4B5563);margin-top:4px">CC: ${esc((pv.cc || []).map(nameOf).join(', ') || 'nobody')} · Replies go to ${esc(nameOf(pv.replyTo) || 'the sales rep')}</div>
     <label for="cmKind">Type</label><select id="cmKind"><option value="confirm" ${kind === 'confirm' ? 'selected' : ''}>Appointment confirmation</option><option value="update" ${kind === 'update' ? 'selected' : ''}>Updated appointment (schedule changed)</option></select>
     <label for="cmNote">Personal note (optional, shown above the checklist)</label><textarea id="cmNote" rows="2" maxlength="500"></textarea>

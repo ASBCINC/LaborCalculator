@@ -959,3 +959,7 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Calendar job card "Site & contact" row and job page "Site & client contact" card with "Edit address & contact" (office,
   store leadership, leads, schedulers, the job's rep). Saves schedule.address / schedule.contact, adds a History entry, updates
   the calendar copy. Missing info shows in red.
+
+## v14.6.2 (Dec 21, 2026): Client appointment email goes to the job's email
+- The client email's To field is the email saved on the job (Site & contact), falling back to D-Tools' contact; relay /clientEmail
+  uses the same. The job's own contact now wins over D-Tools' everywhere (job card, job page, client email).

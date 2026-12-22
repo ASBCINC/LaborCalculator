@@ -1,5 +1,5 @@
 // v10.9.8 client phone from D-Tools (primary contact), tap to call
-const contactOf = q => { const c = (q.project || {}).clientContact || {}; return c.phone || c.email ? c : ((q.schedule || {}).contact || c); };  // v14.6.0 request contact when D-Tools has none
+const contactOf = q => Object.assign({}, (q.project || {}).clientContact || {}, (q.schedule || {}).contact || {});  // v14.6.2 the job's own (confirmed) contact wins over D-Tools'
 const phoneLine = q => { const c = contactOf(q); return c && c.phone ? `<div class="qmeta" style="font-size:14px;margin-top:4px">📞 ${c.name ? esc(c.name) + ' · ' : ''}<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(c.phone)}</a></div>` : (c && c.email ? `<div class="qmeta" style="font-size:14px;margin-top:4px">✉️ ${c.name ? esc(c.name) + ' · ' : ''}<a href="mailto:${esc(c.email)}" style="color:var(--tc-accent-tx,#1F6FD1)">${esc(c.email)}</a></div>` : ''); };  // v14.6.0 email when there's no phone
 // v10.9.6 where the quoted time comes from (replaces the old "Job report without a labor quote" line)
 const quoteLine = q => { const h = quotedHrs(q);
