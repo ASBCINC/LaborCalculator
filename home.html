@@ -113,12 +113,12 @@ async function counts(access, p, email) {
 }
 // v11.0.0 ASBC Tools dashboard: each role's alerts + number cards (alerts.js). Techs land on My Jobs, reps on the Calculator,
 // unless they open the Dashboard from the sidebar (?dash=1).
-async function dash(access, p, email, users) {
+async function dash(access, p, email, users, quiet) {  // v14.5.0 quiet: live refresh, no loading flash
   const qs = new URLSearchParams(location.search);
   // v14.1.0 everyone lands on their Dashboard (techs used to go to My Jobs, reps to the Calculator)
   document.querySelector('.brand h1').innerHTML = 'ASBC <span>Dashboard</span>';
   const app = document.getElementById('app');
-  app.innerHTML = '<div class="empty">Loading your dashboard…</div>';
+  if (!quiet) app.innerHTML = '<div class="empty">Loading your dashboard…</div>';
   let d = { alerts: [], cards: [] };
   try { d = await asbcDashboard({ access, email, name: (p && p.name) || '', store: (p && p.store) || '', users }); } catch (e) { console.warn('dashboard', e); }
   const lv = { high: 'high', medium: 'medium', low: 'low' };
@@ -127,6 +127,11 @@ async function dash(access, p, email, users) {
   if (window.asbcWonJobs && ['admin', 'management', 'director', 'assistant', 'manager', 'lead'].includes(access)) { app.insertAdjacentHTML('afterbegin', '<div id="wonJobs"></div>'); asbcWonJobs.render(document.getElementById('wonJobs'), { access, name: (p && p.name) || '', store: (p && p.store) || '', users }); }  // v14.0.0
   if (email === ASBCRoles.OWNER && window.asbcDtUpdate) { app.insertAdjacentHTML('afterbegin', '<div id="dtUpd"></div>'); asbcDtUpdate.render(document.getElementById('dtUpd')); }  // v13.0.0 D-Tools to update (under the inbox)
   if (email === ASBCRoles.OWNER && window.asbcInbox) { app.insertAdjacentHTML('afterbegin', '<div id="inbox"></div>'); asbcInbox.render(document.getElementById('inbox')); }  // v11.36.0
+  // v14.5.0 live updates: jobs booked or changed, won deals, inbox items, time off -> the dashboard refreshes itself in a couple of seconds
+  if (!quiet && window.asbcLive && !window.__dashLive) { const db = firebase.firestore(); window.__dashLive = true;
+    asbcLive([db.collection('quotes'), db.collection('opportunities').where('stageGroup', '==', 'In Progress'), db.collection('techDays'),
+      db.collection('teamRequests').where('status', '==', 'hold'), email === ASBCRoles.OWNER ? db.collection('inbox') : null],
+      async () => { const y = scrollY; await dash(access, p, email, users, true); scrollTo(0, y); }, { delay: 2500 }); }
 }
 function showHealth(h) {
   const box = document.getElementById('attn'); if (!box) return;
@@ -139,6 +144,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').ca
 <script src="./inbox.js"></script>
 <script src="./dtools-update.js"></script>
 <script src="./won-jobs.js"></script>
+<script src="./live.js"></script>
 <script src="./sidebar.js" defer></script>
 <script src="./push.js"></script>
 </body>

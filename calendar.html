@@ -18,6 +18,7 @@
 <script src="./dtools-schedule.js"></script>
 <script src="./dtools-tasks.js"></script>
 <script src="./attach.js"></script>
+<script src="./live.js"></script>
 <script src="./health.js"></script>
 <script src="./ramp.js"></script>
 <script src="./update-check.js" defer></script>
@@ -884,17 +885,10 @@ document.getElementById('cal').addEventListener('click', e => {  // v11.73.0 tap
   if (!MARK) return; const d = e.target.closest('.day'); if (!d || !d.dataset.day) return; e.preventDefault(); e.stopPropagation(); markDay(d.dataset.day);
 }, true);
 document.getElementById('cal').addEventListener('click', e => { if (e.target.closest('.ev') && window.innerWidth > 700) { const c = e.target.closest('[data-q],[data-ev]'); if (c) { e.preventDefault(); c.dataset.q ? infoJob(c.dataset.q) : infoEv(c.dataset.ev); } return; } const d = e.target.closest('.day'); if (!d) return; e.preventDefault(); SEL = d.dataset.day === SEL ? null : d.dataset.day; render(); if (SEL) document.getElementById('agenda').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-firebase.auth().onAuthStateChanged(async u => {
-  if (!u || !u.emailVerified) { document.getElementById('cal').innerHTML = '<div class="empty">Sign in (and confirm your email) on the <a href="./" style="color:var(--tc-accent-tx,#1F6FD1)">calculator</a> first, then reopen the Calendar.</div>'; return; }
- try { if (!(await u.getIdTokenResult()).claims.email_verified) { await u.reload(); await u.getIdToken(true); } } catch (e) {}  // v8.28.1: refresh a sign-in token issued before the email was confirmed
-  const us = await db.collection('config').doc('users').get().catch(() => null);
-  USERS = (us && us.exists && us.data().users) || {};
-  const email = (u.email || '').toLowerCase();
-  const p = USERS[email] || (email === 'a.ward@asbc.us' ? { name: 'Anthony Ward', role: 'admin' } : null);
-  if (!p) { document.getElementById('cal').innerHTML = '<div class="empty">' + esc(email) + ' is not approved yet. Ask Anthony.</div>'; return; }
-  ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email), canSchedule: !!p.canSchedule };  // v14.3.0
-  if (!ASBCRoles.can(ME.access, 'calendar')) return ASBCRoles.deny('calendar', document.getElementById('cal'));
+// v14.5.0 everything the calendar shows, read fresh (first load and every live update)
+async function loadData() {
   // v11.50.0 the jobs, the D-Tools calendar, the pipeline links and the team-request holds load at the same time (they used to load one after another)
+  PURL = {};
   const qP = (ME.role === 'tech' && !ME.allQuotes && ME.access !== 'lead' && !ME.canSchedule) ? db.collection('quotes').where('schedule.techs', 'array-contains', ME.email).get()  // v14.0.0 leads load every job (they schedule and edit them)
     // v11.22.0 sales managers see every install (all reps), so they can plan around the crews' schedule
     : db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted', 'closed']).get();
@@ -924,7 +918,19 @@ firebase.auth().onAuthStateChanged(async u => {
   try { DAYS = (await tdP).docs.map(d => ({ _id: d.id, ...d.data() })).filter(x => !x.removed); } catch (e) { DAYS = []; }  /* v11.73.0; v11.74.0 removed = waiting for D-Tools cancel */
   if (canDays()) { const b = document.getElementById('daysBtn'); b.style.display = ''; b.onclick = () => { MARK = MARK ? null : { type: 'off', people: ME.role === 'tech' ? [fn1(ME.email)].filter(n => allTechs().includes(n)) : [] }; markBar(); if (MARK) document.getElementById('markBar').scrollIntoView({ block: 'nearest' }); }; }
   await loadPend();  // v11.68.0
-  try { const at = CALAT; document.getElementById('calStamp').textContent = 'Other crews\' schedule last updated ' + (at ? new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never') + ' · loaded ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); } catch (e) {}  // v14.0.0
+  try { const at = CALAT; document.getElementById('calStamp').textContent = 'Other crews\' schedule last updated ' + (at ? new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never') + ' · ' + (window.asbcLive ? 'live, updated ' : 'loaded ') + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); } catch (e) {}  // v14.0.0; v14.5.0 live
+}
+firebase.auth().onAuthStateChanged(async u => {
+  if (!u || !u.emailVerified) { document.getElementById('cal').innerHTML = '<div class="empty">Sign in (and confirm your email) on the <a href="./" style="color:var(--tc-accent-tx,#1F6FD1)">calculator</a> first, then reopen the Calendar.</div>'; return; }
+ try { if (!(await u.getIdTokenResult()).claims.email_verified) { await u.reload(); await u.getIdToken(true); } } catch (e) {}  // v8.28.1: refresh a sign-in token issued before the email was confirmed
+  const us = await db.collection('config').doc('users').get().catch(() => null);
+  USERS = (us && us.exists && us.data().users) || {};
+  const email = (u.email || '').toLowerCase();
+  const p = USERS[email] || (email === 'a.ward@asbc.us' ? { name: 'Anthony Ward', role: 'admin' } : null);
+  if (!p) { document.getElementById('cal').innerHTML = '<div class="empty">' + esc(email) + ' is not approved yet. Ask Anthony.</div>'; return; }
+  ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email), canSchedule: !!p.canSchedule };  // v14.3.0
+  if (!ASBCRoles.can(ME.access, 'calendar')) return ASBCRoles.deny('calendar', document.getElementById('cal'));
+  await loadData();  // v14.5.0 (the loading moved to loadData so live updates can re-run it)
   { const so = new URLSearchParams(location.search).get('schedule'); if (so && window.asbcDtTasks && asbcDtTasks.canSend(ME)) { const o = await db.collection('opportunities').doc(so).get().catch(() => null);  // v14.0.0 Schedule button on the dashboards
       if (o && o.exists) setTimeout(() => asbcDtTasks.form(ME, USERS, null, { project: { opp: so, number: o.data().number || '', name: o.data().name || '' } }), 300); } }
   if (ME.access === 'admin' && window.asbcDtTasks) asbcDtTasks.applyApproved(USERS).then(l => { if (l.length) location.reload(); }).catch(e => console.warn('apply approved', e));  // v13.0.0
@@ -934,6 +940,14 @@ firebase.auth().onAuthStateChanged(async u => {
   { const jq = new URLSearchParams(location.search).get('job'), q = jq && JOBS.find(x => x._id === jq);  // v11.33.0 job links for roles without Job Recaps
     if (q) { const ds = ((q.schedule || {}).dates || []).slice().sort(), d = ds.find(x => x >= ymd(new Date())) || ds[0]; if (d) { VIEW = new Date(d + 'T12:00:00'); SEL = d; render(); } infoJob(jq); } }
   loadWx();
+  // v14.5.0 live updates: someone else books, moves, approves, pencils in or holds -> this screen refreshes in a couple of seconds
+  if (window.asbcLive) { const tech = ME.role === 'tech' && !ME.allQuotes && ME.access !== 'lead' && !ME.canSchedule;
+    asbcLive([tech ? db.collection('quotes').where('schedule.techs', 'array-contains', ME.email) : db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted', 'closed']),
+      db.collection('calendar'), db.collection('pencils').where('status', '==', 'active'), db.collection('teamRequests').where('status', '==', 'hold'),
+      db.collection('techDays').where('to', '>=', ymd(new Date(Date.now() - 62 * 864e5))),
+      window.asbcDtTasks && asbcDtTasks.canSend(ME) ? db.collection('dtoolsTasks').where('status', 'in', ['requested', 'approved', 'failed']) : null],
+      async () => { const y = scrollY; await loadData(); render(); if (window.asbcDtTasks && asbcDtTasks.canSend(ME)) asbcDtTasks.badge(ME); scrollTo(0, y); });
+  }
   if (ME.access === 'admin' && window.asbcRamp) asbcRamp.sync().then(r => console.log('ramp sync', r)).catch(e => console.warn('ramp sync', e.message));  // v9.6.0 hourly at most
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

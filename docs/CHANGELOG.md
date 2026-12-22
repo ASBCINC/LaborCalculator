@@ -931,3 +931,10 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 
 ## v14.4.1 (Dec 21, 2026): Won jobs to schedule is the sales rep's list
 - "Won jobs to schedule" on the Dashboard now shows only to the opportunity's owner (sales rep), no longer to the project PM.
+
+## v14.5.0 (Dec 21, 2026): Live updates on the Install Calendar and the Dashboard
+- live.js (asbcLive): Firestore listeners; when someone else books, moves, cancels, approves, pencils in, holds or marks time off,
+  open screens refresh their data in about 2 seconds without a reload. Waits while a popup is open, a field has focus or the tab is
+  hidden, then catches up. Scroll position kept.
+- Calendar: loading moved into loadData(); the stamp reads "live, updated <time>".
+- Dashboard: re-renders quietly (no loading flash) on job, won-deal, inbox, time-off and hold changes.
