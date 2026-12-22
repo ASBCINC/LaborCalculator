@@ -462,7 +462,7 @@ async function clientEmail(request, env) {
     const pr = q.project || {}, sc = q.schedule || {};
     const st = d => { const w = (sc.times || {})[d] || (!sc.times || !Object.keys(sc.times).length ? sc : null); return w && w.start ? String(w.start).slice(0, 5) : ''; };
     J = { dates: (sc.dates || []).slice().sort(), start: st, address: sc.address || '', crewEmails: (sc.techs || []).map(e => String(e).toLowerCase()),
-      client: pr.dtoolsClientName || pr.customerName || '', contact: Object.assign({}, pr.clientContact || {}, sc.contact || {}) /* v14.6.2 the job's own contact wins */, repName: pr.salesManagerName || '', parts: ((q.parts || {}).names) || (q.items || []).map(i => i.name || '') };
+      client: pr.dtoolsClientName || pr.customerName || '', contact: Object.assign({}, pr.clientContact || {}, sc.contact || {}) /* v14.6.2 the job's own contact wins */, repName: pr.salesManagerName || '', reqBy: String(sc.requestedBy || '').toLowerCase(), parts: ((q.parts || {}).names) || (q.items || []).map(i => i.name || '') };
     J.crewNames = J.crewEmails.map(e => (users[e] || {}).name || e);
   } else {
     // v11.47.3 a D-Tools calendar event with no calculator job (config/dtoolsEvents): all upcoming visits of the same project
@@ -479,20 +479,24 @@ async function clientEmail(request, env) {
   }
   const admin = caller === String(env.ADMIN_EMAIL || '-').toLowerCase() || me.role === 'admin' || me.access === 'admin';
   const repEmail = J.repName ? byName(J.repName) : '';
-  if (!(admin || ['management', 'director', 'assistant'].includes(me.access) || (repEmail && caller === repEmail))) return json({ error: 'only admins, store directors or the job\'s sales rep can email the client' }, 403);
+  // v14.6.3 the sales rep who asked for the visit (Schedule job / team request / pencil), if not the project's rep: CC'd and named
+  const ru = J.reqBy && users[J.reqBy], reqRep = ru && ['manager', 'director', 'assistant'].includes(ru.access) && J.reqBy !== repEmail ? J.reqBy : '';
+  if (!(admin || ['management', 'director', 'assistant'].includes(me.access) || (repEmail && caller === repEmail) || (reqRep && caller === reqRep))) return json({ error: 'only admins, store directors or the job\'s sales rep can email the client' }, 403);
   const dates = J.dates;
   if (!dates.length) return json({ error: 'this job has no scheduled dates yet' }, 409);
   const to = String(b.to || J.contact.email || '').trim().toLowerCase();
   const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
   const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
-  const cc = [...new Set([repEmail].concat(admins, J.crewEmails))].filter(work);
+  const cc = [...new Set([repEmail, reqRep].concat(admins, J.crewEmails))].filter(e => e && work(e));
   // v11.47.0 the client sees a 1-hour ARRIVAL window starting at the scheduled time, never the end time
   const plus1h = v => { const [h, m] = v.split(':').map(Number); const x = (h * 60 + m + 60) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
   const win = d => { const st = J.start(d); return st ? 'Arrival between ' + t12(st) + ' and ' + t12(plus1h(st)) : 'Arrival time to be confirmed'; };
   const arr = d => { const st = J.start(d); return st ? t12(st) + '–' + t12(plus1h(st)) + ' arrival' : 'time TBC'; };
   const longDay = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }); } catch (e) { return d; } };
   const client = (J.contact.name || J.client || '').trim(), hi = client ? 'Hello ' + client.split(/\s+/)[0] + ',' : 'Hello,';
-  const crew = J.crewNames.map(n => String(n).split(/[\s@.]/)[0]).filter(Boolean), repLine = J.repName ? J.repName + (repEmail ? ' (' + repEmail + ')' : '') : 'your Bang & Olufsen store';
+  const crew = J.crewNames.map(n => String(n).split(/[\s@.]/)[0]).filter(Boolean);
+  const reqLine = reqRep ? ((users[reqRep] || {}).name || reqRep) + ' (' + reqRep + ')' : '';
+  const repLine = J.repName ? J.repName + (repEmail ? ' (' + repEmail + ')' : '') + (reqLine ? ' or ' + reqLine : '') : (reqLine || 'your Bang & Olufsen store');
   const first = dates[0], subject = (kind === 'update' ? 'Updated: ' : '') + 'Your Bang & Olufsen installation: ' + dayTxt(first) + (dates.length > 1 ? ' (+' + (dates.length - 1) + ' more day' + (dates.length > 2 ? 's' : '') + ')' : '') + ', ' + arr(first);
   const note = String(b.note || '').trim().slice(0, 500);
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1F2937;line-height:1.5;max-width:620px">
@@ -500,17 +504,17 @@ async function clientEmail(request, env) {
 <p>${kind === 'update' ? 'Your installation appointment has <b>changed</b>. Here are the new details:' : 'Your Bang &amp; Olufsen installation is scheduled. Here are the details:'}</p>
 <table style="border-collapse:collapse;margin:8px 0 6px">${dates.map(d => `<tr><td style="padding:4px 14px 4px 0;font-weight:600">${esch(longDay(d))}</td><td style="padding:4px 0">${esch(win(d))}</td></tr>`).join('')}</table>
 <p style="margin:0 0 12px;font-size:13px;color:#4B5563">Our installers will arrive within the one-hour window shown for each day.</p>
-${J.address ? `<p style="margin:0 0 6px"><b>Address:</b> ${esch(J.address)}</p>` : ''}${crew.length ? `<p style="margin:0 0 6px"><b>Installation team:</b> ${esch(crew.join(', '))}</p>` : ''}
+${J.address ? `<p style="margin:0 0 6px"><b>Address:</b> ${esch(J.address)}</p>` : ''}${crew.length ? `<p style="margin:0 0 6px"><b>Installation team:</b> ${esch(crew.join(', '))}</p>` : ''}${J.repName || reqRep ? `<p style="margin:0 0 6px"><b>Your sales consultant:</b> ${esch([J.repName, reqRep ? (users[reqRep] || {}).name || reqRep : ''].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</p>` : ''}
 ${note ? `<p style="background:#F3F5F8;border-radius:8px;padding:10px 12px">${esch(note)}</p>` : ''}
 <p style="margin:14px 0 4px"><b>Before we arrive, please have the following ready:</b></p><ul style="margin:0 0 14px;padding-left:20px">${prepList(J.parts).map(x => `<li>${esch(x)}</li>`).join('')}</ul>
 <p>If this time doesn't work or anything changes, reply to this email or contact ${esch(repLine)}.</p>
 <p>Thank you,<br>Bang &amp; Olufsen · ASBC Installation Team</p></div>`;
   const when = dates.map(d => d + ' ' + win(d)).join('; ');
-  if (b.preview) return json({ ok: true, to, cc, replyTo: repEmail || admins[0] || '', subject, html, kind, when });
+  if (b.preview) return json({ ok: true, to, cc, replyTo: repEmail || reqRep || admins[0] || '', subject, html, kind, when });
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) return json({ error: 'no valid client email' }, 400);
   if (!env.CLIENT_MAIL_HOOK) return json({ error: 'client email is not set up yet (CLIENT_MAIL_HOOK)' }, 503);
   if (env.PHOTOS) { const k = 'ce:' + caller + ':' + new Date().toISOString().slice(0, 10); const n = +(await env.PHOTOS.get(k) || 0); if (n >= 40) return json({ error: 'daily limit reached' }, 429); await env.PHOTOS.put(k, String(n + 1), { expirationTtl: 172800 }); }
-  const r = await fetch(env.CLIENT_MAIL_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, cc: cc.join(';'), subject, html, replyTo: repEmail || admins[0] || '' }) });
+  const r = await fetch(env.CLIENT_MAIL_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, cc: cc.join(';'), subject, html, replyTo: repEmail || reqRep || admins[0] || '' }) });
   console.log('clientEmail', id || evId, kind, r.status);
   if (!(r.status >= 200 && r.status < 300)) return json({ error: 'mail flow returned ' + r.status }, 502);
   return json({ ok: true, to, cc, subject, kind, when });

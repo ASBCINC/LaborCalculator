@@ -131,7 +131,8 @@
 
   // ---- put an approved entry on the calendar ----
   // v14.6.0 the request's site address / client contact onto the job's schedule (only the parts that were filled in)
-  function siteSet(site) { if (!site) return {}; const o = {}; if (site.address) o.address = site.address;
+  function siteSet(site, x) { const o = {}; if (x && (x.requestedBy || x.by)) { o.requestedBy = String(x.requestedBy || x.by).toLowerCase(); o.requestedByName = x.requestedByName || x.byName || ''; }  // v14.6.3 who asked for the visit (the rep is CC'd on the client email)
+    if (!site) return o; if (site.address) o.address = site.address;
     const c = {}; ['name', 'phone', 'email'].forEach(k => { if (site[k]) c[k] = site[k]; }); if (Object.keys(c).length) o.contact = c; return o; }
   async function apply(x, USERS) {
     const users = USERS || ((await db().collection('config').doc('users').get()).data() || {}).users || {};
@@ -153,14 +154,14 @@
       const nd = [...new Set((sc.dates || []).concat(dates))].sort();
       await ref.set({ status: 'scheduled', schedule: { dates: nd, techs: [...new Set((sc.techs || []).concat(techs))], start: sc.start || x.start || '', end: sc.end || x.end || '',
         times: Object.assign({}, sc.times || {}, times), notes: note ? (sc.notes || []).concat(dates.length > 1 ? note : day(dates[0]) + ': ' + note).slice(-12) : (sc.notes || []),
-        native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '', visit: x.name || '', kind: sc.kind || (fu ? 'followup' : 'job'), ...siteSet(x.site),
+        native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '', visit: x.name || '', kind: sc.kind || (fu ? 'followup' : 'job'), ...siteSet(x.site, x),
         history: (sc.history || []).concat({ at: now, by: me, byName: x.byName || me, action: 'scheduled (' + (x.name || 'visit') + ')', before: snap(sc), after: snap({ dates: nd, techs: [...new Set((sc.techs || []).concat(techs))], times: Object.assign({}, sc.times || {}, times) }) }).slice(-30) } }, { merge: true });
     } else {
       const id = (fu ? 'job-fu-' : 'job-asbc-') + String(x.id || Date.now().toString(36)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
       ref = db().collection('quotes').doc(id);
       await ref.set({ id, label: (fu ? 'Follow-up · ' : '') + (x.pname || x.number || 'Job'), noQuote: true, status: 'scheduled', items: [], isTemplate: false, counted: 'asbc-schedule', updatedAt: new Date(),
         project: { customerName: x.pname || '', dtoolsProjectName: x.pname || '', dtoolsOpportunityId: x.opp || null, dtoolsOppNumber: x.number || '', dtoolsClientName: x.client || '', salesManagerName: x.rep || '' },
-        schedule: { dates, techs, start: x.start || '', end: x.end || '', times, notes: note ? [note] : [], kind: fu ? 'followup' : 'job', visit: x.name || '', native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '', ...siteSet(x.site),
+        schedule: { dates, techs, start: x.start || '', end: x.end || '', times, notes: note ? [note] : [], kind: fu ? 'followup' : 'job', visit: x.name || '', native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '', ...siteSet(x.site, x),
           history: [{ at: now, by: me, byName: x.byName || me, action: 'scheduled (' + (x.name || 'visit') + ')', before: snap({}), after: snap({ dates, techs, times }) }] } }, { merge: true });
     }
     if (!fu) try {  // v14.2.0 visit plan: start it (x.plan) and put this visit's days on its step
@@ -317,6 +318,7 @@
         name: fu ? 'Follow-up' : v('dtName').slice(0, 120), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
       if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }
       if (site) d.site = site;  // v14.6.0
+      if (PRE && PRE.reqBy) { d.requestedBy = PRE.reqBy; d.requestedByName = PRE.reqByName || ''; }  // v14.6.3 a team request: the rep who sent it
       if (!fu && $('dtPlan').value) d.plan = $('dtPlan').value;  // v14.2.0
       $('dtGo').disabled = true; err.textContent = '';
       try {

@@ -963,3 +963,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 ## v14.6.2 (Dec 21, 2026): Client appointment email goes to the job's email
 - The client email's To field is the email saved on the job (Site & contact), falling back to D-Tools' contact; relay /clientEmail
   uses the same. The job's own contact now wins over D-Tools' everywhere (job card, job page, client email).
+
+## v14.6.3 (Dec 21, 2026): Client email includes the sales rep who asked for the visit
+- Jobs record who asked for the visit: schedule.requestedBy / requestedByName (Schedule job requester; for "Schedule it" on a team
+  request or "Book it" on a pencil, the rep who sent it).
+- Client appointment email: that rep (when a sales rep / store director / assistant and not already the project's rep) is CC'd,
+  named under "Your sales consultant" and in the "contact …" line, and can send the email themselves.

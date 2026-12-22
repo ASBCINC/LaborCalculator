@@ -585,7 +585,7 @@ document.getElementById('penHelp').onclick = e => { e.preventDefault(); alert(PE
 document.getElementById('agenda').addEventListener('click', async e => {  // v14.2.0 penciled-in dates: book, extend, release
   const bk = e.target.closest('[data-penbook]'), ex = e.target.closest('[data-penext]'), rl = e.target.closest('[data-penrel]'); if (!bk && !ex && !rl) return;
   e.preventDefault(); e.stopPropagation(); const id = (bk || ex || rl).dataset.penbook || (bk || ex || rl).dataset.penext || (bk || ex || rl).dataset.penrel, p = PENS.find(x => x._id === id); if (!p) return;
-  if (bk) { asbcDtTasks.form(ME, USERS, (p.dates || [])[0], { penId: id, project: { opp: p.opp, number: p.number, name: p.name }, dates: p.dates, people: (p.techs || []).map(nameOf), start: p.start, end: p.end, desc: p.note || '' }); return; }
+  if (bk) { asbcDtTasks.form(ME, USERS, (p.dates || [])[0], { penId: id, project: { opp: p.opp, number: p.number, name: p.name }, dates: p.dates, people: (p.techs || []).map(nameOf), start: p.start, end: p.end, desc: p.note || '', reqBy: p.by || '', reqByName: p.byName || '' }); return; }
   try { const ref = db.collection('pencils').doc(id);
     if (ex) { const exp = new Date(Math.max(Date.now(), Date.parse(p.expires)) + 7 * 864e5).toISOString(); await ref.update({ expires: exp }); flash('<b>Held 7 more days.</b>', true); }
     else { if (!confirm('Release this penciled-in date? The crew becomes free to book.')) return; await ref.update({ status: 'released', releasedBy: ME.email, releasedAt: new Date().toISOString() }); flash('<b>Released.</b>', true); }
@@ -595,7 +595,7 @@ document.getElementById('agenda').addEventListener('click', async e => {  // v14
 document.getElementById('agenda').addEventListener('click', e => { const b = e.target.closest('[data-rqsched]'); if (!b || !window.asbcDtTasks) return; e.preventDefault(); e.stopPropagation();
   const r = REQS.find(x => x._id === b.dataset.rqsched); if (!r) return;
   const full = n => (Object.values(USERS).find(u => u && u.role === 'tech' && first(String(u.name || '')) === String(n).toLowerCase()) || {}).name || '';
-  asbcDtTasks.form(ME, USERS, reqDates(r)[0], { reqId: r._id, project: r.project || null, dates: reqDates(r), people: (r.techs || []).map(full).filter(Boolean), start: r.start || '', end: r.end || '', desc: r.details || '', type: r.type, site: r.site || null });
+  asbcDtTasks.form(ME, USERS, reqDates(r)[0], { reqId: r._id, project: r.project || null, dates: reqDates(r), people: (r.techs || []).map(full).filter(Boolean), start: r.start || '', end: r.end || '', desc: r.details || '', type: r.type, site: r.site || null, reqBy: r.by || '', reqByName: r.byName || '' });
 }, true);
 document.getElementById('agenda').addEventListener('click', async e => {  // v11.73.0 remove an off / blocked day
   const b = e.target.closest('[data-tdrm]'); if (!b || !canDays()) return; e.preventDefault(); e.stopPropagation();
@@ -770,7 +770,7 @@ function stagedRow(q) {
 }
 /* v11.47.0 client appointment email: preview, then send from the shared mailbox (relay /clientEmail -> Power Automate).
    Admins, management, store directors/assistants and the job's own sales rep. Each send is logged in clientEmails. */
-const canMailClient = q => !!ME && (['admin', 'management', 'director', 'assistant'].includes(ME.access) || (!q._evMail && (q.project || {}).salesManagerName && (q.project || {}).salesManagerName === ME.name));
+const canMailClient = q => !!ME && (['admin', 'management', 'director', 'assistant'].includes(ME.access) || (!q._evMail && (q.project || {}).salesManagerName && (q.project || {}).salesManagerName === ME.name) || (!q._evMail && (q.schedule || {}).requestedBy === ME.email && ME.access === 'manager'));  // v14.6.3 the rep who asked for the visit
 /* v11.47.3 the same email for D-Tools calendar events with no calculator job: q = {_id: 'ev:' + project name, _evMail: event id, _label} */
 const mailKey = q => q._evMail ? { event: q._evMail } : { quote: q._id };
 async function relayPost(path, body) {
