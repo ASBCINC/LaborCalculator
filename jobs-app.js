@@ -798,6 +798,7 @@ async function showJob(id) {
     ${Q.job && Q.job.reviewNote && st === 'scheduled' ? `<div class="qmeta" style="color:var(--tc-orange,#A1440B);margin-top:6px">Sent back by ${esc(nameOf(Q.job.reviewedBy))}: ${esc(Q.job.reviewNote)}</div>` : ''}</div>`;
   if (ME.role === 'admin') html += scheduleCard(st);
   html += scopeCard(Q);
+  html += notesCard(Q);  // v14.10.0
   html += siteCard(Q);  // v14.6.1
   html += filesCard(Q);  // v14.4.0
   if (['won', 'scheduled'].includes(st)) html += stagedCard(Q);  // v13.8.0
@@ -865,6 +866,20 @@ function scopeCard(q) {
 // v13.8.0 the sales rep confirms all products are staged (in the app, or with the button on the 2-day Teams staging reminder).
 // quote.staged {all, by, byName, at, via: app|teams, note}. The job's rep, store leadership, management and admins can mark or undo it.
 const canStage = q => ['admin', 'management', 'director', 'assistant'].includes(ME.access) || (!!ME.name && ((q.project || {}).salesManagerName || '') === ME.name);
+// v14.10.0 running job notes (notes.js), shared with the Install Calendar job card
+function notesCard(q) {
+  if (!window.asbcNotes) return '';
+  return `<div class="card" id="notesCard"><div class="sect" style="margin-top:0">Job notes</div>${asbcNotes.html(q, ME, { px: 'jnj', btn: 'qbtn', maxH: 400 })}</div>`;
+}
+document.addEventListener('click', async e => {
+  if (typeof Q === 'undefined' || !Q || !REF || !window.asbcNotes) return;
+  const redraw = () => { const el = document.getElementById('notesCard'); if (el) el.outerHTML = notesCard(Q); };
+  const msg = t => { const m = document.getElementById('jnjMsg'); if (m) m.textContent = t; };
+  if (e.target.closest('#jnjAdd')) { const ta = document.getElementById('jnjTxt');
+    try { msg('Saving…'); await asbcNotes.add(REF.id, Q, ME, ta.value); redraw(); } catch (x) { msg(x.message === 'Type a note first.' ? x.message : 'Could not save: ' + (x.code || x.message)); } }
+  const del = e.target.closest('#notesCard [data-jndel]');
+  if (del) { e.preventDefault(); if (!confirm('Remove this note?')) return; try { await asbcNotes.remove(REF.id, Q, del.dataset.jndel); redraw(); } catch (x) { msg('Could not remove: ' + (x.code || x.message)); } }
+});
 // v14.6.1 site address / client contact, editable by the office, leads, schedulers and the job's rep
 function siteCard(q) {
   if (!window.asbcSite || !asbcSite.can(ME, q)) return ''; const s = asbcSite.of(q), has = s.address || s.name || s.phone || s.email;

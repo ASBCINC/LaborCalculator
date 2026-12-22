@@ -999,3 +999,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   time off, pending requests); pipeline links read once per visit. Refresh at most every 5 s.
 - Dashboard: no automatic re-reads. It listens for changes to open jobs, holds and (Anthony) the inbox and shows a
   "New updates · Refresh" button; one tap re-reads once.
+
+## v14.10.0 (Dec 22, 2026): Running job notes
+- notes.js: quote.jobNotes [{id, at, by, byName, text}] added with arrayUnion (no clashes), newest first, up to 1000 characters
+  each. "Job notes" on the Install Calendar job card and the job page, both showing the same notes. Anyone who can open the job adds;
+  the writer or an admin can remove. The day list shows a 📝 count. Rules: leads / schedulers may add.
