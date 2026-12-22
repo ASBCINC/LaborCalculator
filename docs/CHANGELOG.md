@@ -901,3 +901,10 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   penciled-in dates) as "calendar-YYYY-MM-DD.csv" in ASBC Projects > Documents > Calendar Backups, through the relay's new /spfile
   (service account only) and the SP_HOOK flow. config/calBackup.sent records the day.
 - Rules: pencils; leads may also set a job's plan and staged fields.
+
+## v14.3.0 (Dec 21, 2026): "Can schedule" for installers (Joseph, Mina)
+- User Roles: installers get a "Can schedule" checkbox (config/users <email>.canSchedule). With it they can put jobs on the Install
+  Calendar directly (Schedule job), edit / move / cancel / undo, use Schedule it on holds and Book it on penciled-in dates, and see every
+  job on the calendar. They still can't see labor quotes or prices, open the calculator, or approve other people's requests.
+- Rules: new scheduler() = leads + installers with canSchedule; used for jobs (read, schedule fields, new scheduled jobs), the calendar
+  collection, the shared calendar copy, Schedule job entries (their own), penciled-in dates and clearing team-request holds.

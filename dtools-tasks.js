@@ -26,7 +26,8 @@
   const t12 = v => { if (!v) return ''; const [h, m] = v.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
   const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const canSend = me => !!me && !!me.access;  // v13.3.0 anyone can ask; admins and leads add directly and approve
-  const canApprove = me => !!me && ['admin', 'lead'].includes(me.access);
+  const canApprove = me => !!me && ['admin', 'lead'].includes(me.access);  // approve / decline other people's requests
+  const canDirect = me => canApprove(me) || !!(me && me.canSchedule);  // v14.3.0 schedule, edit, move, cancel and book directly (installers with "Can schedule")
   const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev';
   async function notify(body) {
     try { const t = await firebase.auth().currentUser.getIdToken();
@@ -183,7 +184,7 @@
   async function form(ME, USERS, SEL, PRE) {  // v13.9.0 PRE: filled in from a team scheduling request {reqId, project, dates, people, start, end, desc, type}
     document.querySelectorAll('.icbg').forEach(x => x.remove());
     const bg = document.createElement('div'); bg.className = 'icbg';
-    const today = ymd(new Date()), def = SEL && SEL >= today ? SEL : today, admin = ME.access === 'admin', direct = canApprove(ME);  // admins' and leads' jobs skip approval
+    const today = ymd(new Date()), def = SEL && SEL >= today ? SEL : today, admin = ME.access === 'admin', direct = canDirect(ME);  // admins', leads' and schedulers' jobs skip approval
     const techs = Object.entries(USERS || {}).filter(([e, u]) => u && u.role === 'tech' && u.name).map(([e, u]) => u.name).sort();
     const chip = 'display:flex;align-items:center;gap:6px;font-weight:600;border:1px solid var(--tc-line,#E3E7EE);border-radius:8px;padding:6px 10px';
     bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Schedule job" style="max-height:92vh;overflow:auto"><div class="ich"><div class="ict">Schedule job</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
@@ -290,7 +291,7 @@
     async function listQ() {
       const box = $('dtQ'); if (!box) return;
       let L = []; try { L = (await COL().get()).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { box.innerHTML = ''; return; }
-      if (!direct) L = L.filter(x => x.by === ME.email);  // v13.3.0 people who can't approve see their own requests
+      if (!canApprove(ME)) L = L.filter(x => x.by === ME.email);  // v13.3.0 people who can't approve see their own requests
       const open = L.filter(x => ['requested', 'approved', 'failed'].includes(x.status)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
       const recent = L.filter(x => ['done', 'declined'].includes(x.status)).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 5);
       const badgeOf = s => ({ requested: '<span style="color:var(--tc-warn,#92400E)">NEEDS APPROVAL</span>', approved: '<span style="color:var(--tc-accent-tx,#1F6FD1)">APPROVED</span>', failed: '<span style="color:var(--tc-bad,#B42318)">FAILED</span>', done: '<span style="color:var(--tc-good,#0E7A4D)">ON THE CALENDAR</span>', declined: '<span style="color:var(--tc-muted,#4B5563)">DECLINED</span>' }[s] || esc(s));
@@ -298,8 +299,8 @@
         <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.kind === 'followup' ? 'Follow-up' : x.name)} · ${esc(x.pname || x.number)}</b><span style="font-size:11px;font-weight:700">${badgeOf(x.status)}</span></div>
         <div style="color:var(--tc-muted,#4B5563)">${esc(span(x.dates || []))} · ${esc(t12(x.start))}–${esc(t12(x.end))}${(x.people || []).length ? ' · ' + esc(x.people.join(', ')) : ''} · by ${esc(x.byName || x.by)}</div>
         ${x.result && x.result.err ? `<div style="color:var(--tc-bad,#B42318)">${esc(x.result.err)}</div>` : ''}${x.status === 'declined' && x.reply ? `<div style="color:var(--tc-muted,#4B5563)">Declined: ${esc(x.reply)}</div>` : ''}
-        ${!direct && x.status === 'requested' ? `<div style="margin-top:6px"><button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="del">Withdraw</button></div>` : ''}
-        ${direct ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${x.status === 'requested' ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Approve</button><button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="declined">Decline</button>` : ''}${['approved', 'failed'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Put on calendar</button>` : ''}${admin && ['requested', 'approved', 'failed', 'declined'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="del">Remove</button>` : ''}</div>` : ''}</div>`;
+        ${!canApprove(ME) && x.status === 'requested' ? `<div style="margin-top:6px"><button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="del">Withdraw</button></div>` : ''}
+        ${canApprove(ME) ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${x.status === 'requested' ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Approve</button><button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="declined">Decline</button>` : ''}${['approved', 'failed'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="approved">Put on calendar</button>` : ''}${admin && ['requested', 'approved', 'failed', 'declined'].includes(x.status) ? `<button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="del">Remove</button>` : ''}</div>` : ''}</div>`;
       box.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Waiting (${open.length})</div>${open.map(row).join('') || '<div style="color:var(--tc-muted,#4B5563);font-size:13px">Nothing waiting.</div>'}${recent.length ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">Recent (${recent.length})</summary>${recent.map(row).join('')}</details>` : ''}`;
     }
     bg.addEventListener('click', async e => { const b = e.target.closest('[data-dq]'); if (!b) return; b.disabled = true;
@@ -333,5 +334,5 @@
     await db().collection('calendar').doc('_meta').set({ at, by: 'app', docs: ids.length });
     return ids.length;
   };
-  window.asbcDtTasks = { form, badge, canSend, canApprove, apply, applyApproved, saveSchedule, undoLast, clashes, snap };
+  window.asbcDtTasks = { form, badge, canSend, canApprove, canDirect, apply, applyApproved, saveSchedule, undoLast, clashes, snap };
 })();

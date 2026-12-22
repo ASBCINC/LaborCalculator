@@ -32,10 +32,10 @@ service cloud.firestore {
     // their own; the creator, admins and leads extend / release / book it.
     match /pencils/{id} {
       allow read: if approved();
-      allow create: if approved() && (!installer() || dtLead()) && request.resource.data.by == em() && request.resource.data.status == 'active'
+      allow create: if approved() && (!installer() || scheduler()) && request.resource.data.by == em() && request.resource.data.status == 'active'
         && request.resource.data.dates is list && request.resource.data.dates.size() > 0 && request.resource.data.dates.size() <= 31
         && request.resource.data.expires is string;
-      allow update: if approved() && (admin() || dtLead() || resource.data.by == em())
+      allow update: if approved() && (admin() || scheduler() || resource.data.by == em())
         && request.resource.data.status in ['active', 'booked', 'released'];
       allow delete: if admin();
     }
@@ -43,11 +43,11 @@ service cloud.firestore {
     // Everyone approved reads it; admins and leads write it when they schedule; the hourly calendar_mirror.py (service account) is the backup.
     match /calendar/{id} {
       allow read: if approved();
-      allow write: if admin() || dtLead();
+      allow write: if admin() || scheduler();
     }
     // v13.2.0 a lead's Schedule job updates the shared Install Calendar copy right away (events and time stamp only)
     match /config/dtoolsEvents {
-      allow update: if dtLead() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['events', 'at']);
+      allow update: if scheduler() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['events', 'at']);
     }
     // v11.23.0 Store Sales Calendar (store-calendar.html). Everyone approved reads. Admins and the store's Store Director / Assistant Store Director
     // write shifts and store settings. A shift swap is applied by the coworker who accepts it, in the same batch that marks
@@ -105,22 +105,25 @@ service cloud.firestore {
         && (!('techs' in request.resource.data) || (request.resource.data.techs is list && request.resource.data.techs.size() <= 4));
       allow update: if approved() && resource.data.status == 'hold' && request.resource.data.status in ['scheduled', 'cancelled']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedBy', 'closedAt'])
-        && (admin() || resource.data.by == em() || teamSched(resource.data.team));
+        && (admin() || resource.data.by == em() || teamSched(resource.data.team) || scheduler());
     }
     // v11.65.0 "Send job to D-Tools" queue. Store leadership / management can request; only admins approve and record
     // results (the ASBC sync bookmark runs in Anthony's D-Tools tab and the app writes back what happened).
     // v11.67.0 installer leads (Ivan, Eugene) schedule jobs too, and theirs go straight to the queue like Anthony's.
     function dtLead() { return approved() && !isOwner() && me().get('access', '') == 'lead'; }
+    // v14.3.0 schedulers: leads, plus installers Anthony ticked "Can schedule" in User Roles (schedule / reschedule, no quotes or prices)
+    function scheduler() { return dtLead() || (approved() && !isOwner() && me().get('canSchedule', false) == true); }
     // v13.3.0 Schedule job: anyone approved can ask (status requested); admins and leads (Ivan, Eugene) add directly and approve or decline
     match /dtoolsTasks/{id} {
       allow read: if approved();
       allow create: if approved() && request.resource.data.by == em()
-        && (request.resource.data.status == 'requested' || ((admin() || dtLead()) && request.resource.data.status == 'approved'))
+        && (request.resource.data.status == 'requested' || ((admin() || scheduler()) && request.resource.data.status == 'approved'))
         && request.resource.data.name is string && request.resource.data.name.size() <= 120
         && request.resource.data.dates is list && request.resource.data.dates.size() <= 31
         && request.resource.data.people is list && request.resource.data.people.size() <= 8;
       allow update, delete: if admin();
       allow update: if dtLead() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'approvedBy', 'approvedAt', 'decidedBy', 'reply']);
+      allow update: if scheduler() && resource.data.by == em() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'decidedBy']);  // v14.3.0 a scheduler's own entry
       allow delete: if approved() && resource.data.by == em() && resource.data.status == 'requested';  // the requester withdraws it
     }
     // v11.47.0 log of client appointment emails (sent through the relay /clientEmail); written by the sender after it goes out
@@ -155,11 +158,11 @@ service cloud.firestore {
         && b.get('selfAdded', []).toSet().difference(a.get('selfAdded', []).toSet()).hasOnly([em()]);
     }
     match /quotes/{id} {
-      allow read: if approved() && (!installer() || dtLead() || em() in resource.data.schedule.techs);  // v13.2.0 leads see every job to schedule
+      allow read: if approved() && (!installer() || scheduler() || em() in resource.data.schedule.techs);  // v13.2.0 leads see every job to schedule
       allow update: if approved() && (!installer() || em() in resource.data.schedule.techs || joinSelf()
-        || (dtLead() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule', 'status', 'updatedAt', 'plan', 'staged'])));  // v13.2.0 Schedule job (v14.2.0 + visit plan, staging)
+        || (scheduler() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule', 'status', 'updatedAt', 'plan', 'staged'])));  // v13.2.0 Schedule job (v14.2.0 + visit plan, staging)
       allow create: if approved() && (!installer() || em() in request.resource.data.schedule.techs
-        || (dtLead() && request.resource.data.counted == 'asbc-schedule'));  // v13.2.0 a lead's Schedule job makes the job
+        || (scheduler() && request.resource.data.counted == 'asbc-schedule'));  // v13.2.0 a lead's Schedule job makes the job
       allow delete: if approved() && !installer();
     }
     // v9.6.0 receipts waiting for their Ramp charge to post (photo held here until the hourly sync matches it).

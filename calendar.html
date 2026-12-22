@@ -423,7 +423,7 @@ const penTitle = p => 'Penciled in (not booked): ' + (p.number ? p.number + ' ' 
 const canPen = () => !!ME && !(ME.role === 'tech' && ME.access !== 'lead');
 const penMine = p => !!ME && (ME.access === 'admin' || ME.access === 'lead' || p.by === ME.email);
 function penHtml(p, day) {
-  const when = p.start ? t12(p.start) + (p.end ? '–' + t12(p.end) : '') : 'Time TBD', ap = window.asbcDtTasks && asbcDtTasks.canApprove(ME);
+  const when = p.start ? t12(p.start) + (p.end ? '–' + t12(p.end) : '') : 'Time TBD', ap = canEditSched();
   return `<div class="aev pen"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">✎ PENCILED IN · NOT BOOKED</span>${esc((p.number ? p.number + ' ' : '') + (p.name || ''))}</div>
     <div class="meta">${day}${esc(when)} · ${esc(penWho(p))} · by ${esc(p.byName || nameOf(p.by))} · releases in ${penLeft(p)} day(s)</div>${p.note ? `<div class="desc">${esc(p.note)}</div>` : ''}
     <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${canPen() ? `<button class="btn" style="height:30px;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" data-penbook="${esc(p._id)}">${ap ? 'Book it' : 'Request booking'}</button>` : ''}${penMine(p) ? `<button class="btn" style="height:30px" data-penext="${esc(p._id)}">Hold 7 more days</button><button class="btn" style="height:30px" data-penrel="${esc(p._id)}">Release</button>` : ''}</div></div></div>`;
@@ -479,10 +479,10 @@ function planRow(q) {
   const b = row.querySelector('#planNext'); if (b) b.onclick = () => { const p = q.project || {}; asbcDtTasks.form(ME, USERS, null, { project: { opp: p.dtoolsOpportunityId || '', number: p.dtoolsOppNumber || '', name: p.dtoolsProjectName || q.label || '' }, visit: next.name, people: ((q.schedule || {}).techs || []).map(nameOf) }); };
 }
 function holdHtml(r, day) {
-  const can = canClear(r), when = r.start ? t12(r.start) + (r.end ? '–' + t12(r.end) : '') : 'Time TBD';
+  const can = canClear(r) || canEditSched(), when = r.start ? t12(r.start) + (r.end ? '–' + t12(r.end) : '') : 'Time TBD';
   return `<div class="aev hold"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">HOLD REQUEST</span>${esc(r.type)} · ${esc(reqWho(r))}${r.project ? ' · ' + esc((r.project.number ? r.project.number + ' ' : '') + r.project.name) : ''}</div>
     <div class="meta">${day}${esc(when)}${reqDates(r).length > 1 ? ' · ' + esc(reqSpan(r)) : ''} · requested by ${esc(r.byName || nameOf(r.by))}</div>${r.details ? `<div class="desc">${esc(r.details)}</div>` : ''}
-    ${can ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${window.asbcDtTasks && asbcDtTasks.canApprove(ME) ? `<button class="btn" style="height:30px;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" data-rqsched="${esc(r._id)}">Schedule it</button>` : ''}<button class="btn" style="height:30px" data-rq="${esc(r._id)}" data-st="scheduled">Scheduled, clear hold</button><button class="btn" style="height:30px" data-rq="${esc(r._id)}" data-st="cancelled">Cancel request</button></div>` : ''}</div>${teamTag(r.team)}</div>`;
+    ${can ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${canEditSched() ? `<button class="btn" style="height:30px;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" data-rqsched="${esc(r._id)}">Schedule it</button>` : ''}<button class="btn" style="height:30px" data-rq="${esc(r._id)}" data-st="scheduled">Scheduled, clear hold</button><button class="btn" style="height:30px" data-rq="${esc(r._id)}" data-st="cancelled">Cancel request</button></div>` : ''}</div>${teamTag(r.team)}</div>`;
 }
 /* v11.48.0 multi-day requests (r.dates) and specific technicians (r.techs = first names) */
 const reqDates = r => (r.dates && r.dates.length ? r.dates : [r.date]).slice().sort();
@@ -654,7 +654,7 @@ function readyDots(q, k) {
 }
 // v14.0.0 edit, cancel and undo a job's schedule from its card (Anthony, Ivan, Eugene). Every change is checked for double bookings and
 // off days, saved with who/when in the job's change history, and the crew is told.
-const canEditSched = () => !!(ME && window.asbcDtTasks && asbcDtTasks.canApprove(ME));
+const canEditSched = () => !!(ME && window.asbcDtTasks && asbcDtTasks.canDirect(ME));  // v14.3.0 + installers with "Can schedule"
 function schedRow(q) {
   const box = document.querySelector('.icbg .ic'); if (!box) return;
   const h = ((q.schedule || {}).history || []).slice().reverse(), row = document.createElement('div'); row.className = 'icr';
@@ -880,10 +880,10 @@ firebase.auth().onAuthStateChanged(async u => {
   const email = (u.email || '').toLowerCase();
   const p = USERS[email] || (email === 'a.ward@asbc.us' ? { name: 'Anthony Ward', role: 'admin' } : null);
   if (!p) { document.getElementById('cal').innerHTML = '<div class="empty">' + esc(email) + ' is not approved yet. Ask Anthony.</div>'; return; }
-  ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email) };
+  ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email), canSchedule: !!p.canSchedule };  // v14.3.0
   if (!ASBCRoles.can(ME.access, 'calendar')) return ASBCRoles.deny('calendar', document.getElementById('cal'));
   // v11.50.0 the jobs, the D-Tools calendar, the pipeline links and the team-request holds load at the same time (they used to load one after another)
-  const qP = (ME.role === 'tech' && !ME.allQuotes && ME.access !== 'lead') ? db.collection('quotes').where('schedule.techs', 'array-contains', ME.email).get()  // v14.0.0 leads load every job (they schedule and edit them)
+  const qP = (ME.role === 'tech' && !ME.allQuotes && ME.access !== 'lead' && !ME.canSchedule) ? db.collection('quotes').where('schedule.techs', 'array-contains', ME.email).get()  // v14.0.0 leads load every job (they schedule and edit them)
     // v11.22.0 sales managers see every install (all reps), so they can plan around the crews' schedule
     : db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted', 'closed']).get();
   const evP = db.collection('config').doc('dtoolsEvents').get().catch(() => null);
