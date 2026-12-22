@@ -64,4 +64,5 @@ firebase.auth().onAuthStateChanged(async (u) => {
     window.ASBCDiag && ASBCDiag.stage(qid ? 'opening job' : 'loading job list');
     try { if (qid) await showJob(qid); else if (new URLSearchParams(location.search).get('new') && ME.role !== 'rep') showNew(); else await showList(); window.ASBCDiag && ASBCDiag.ready(qid ? 'job' : 'list'); }
     catch (e) { app().innerHTML = '<div class="empty">Could not load: ' + esc(e.message) + '</div>'; window.ASBCDiag && ASBCDiag.fail('Could not load: ' + e.message); }  // v10.8.0 error log
+  if (ME.access === 'admin' && window.asbcPhotoRetry) setTimeout(() => asbcPhotoRetry().then(r => { if (r.jobs) console.log('photo SharePoint retry', r); }).catch(e => console.warn('photo retry', e)), 8000);  // v14.12.0
 });

@@ -1010,3 +1010,12 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   A client shows contact and site addresses, D-Tools projects/opportunities, every visit (dates, crew, rep, report status, open
   punch list), installed products by room (from the jobs' parts lists), job and booking notes, photos and files. Read-only: the
   customer account stays in D-Tools. Admin, management, store leadership and leads see all clients; sales reps see their own.
+
+## v14.12.0 (Dec 22, 2026): SharePoint is the photo archive; the app keeps photos 90 days
+- Relay: new photos stay in the app's photo store 90 days (was 18 months); every photo is still copied to SharePoint (ASBC Projects >
+  Install Photos > <job>) when it's taken and kept there for good. Photos taken before today keep their 18 months. The 80% storage
+  alert keeps counting 18 months until those older photos are gone.
+- Each photo records whether its SharePoint copy landed (sp). Failed copies are resent automatically when an admin opens the Jobs
+  page, and the Monday weekly check lists any still missing.
+- Job page: "N older photos are only in SharePoint now" with the folder link. Clients page: last 90 days shown, links to each job's
+  SharePoint photo folder.

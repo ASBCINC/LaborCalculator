@@ -72,6 +72,9 @@ const PHOTO_URL = 'https://yellow-cloud-830a.a-ward-612.workers.dev/photo';
 const today = new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10);
 const dayTxt = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return d; } };
 const when = iso => { try { return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; } };
+// same folder name as the relay's photoFolder() and the job page
+const spFolder = q => { const p = q.project || {}, n = [p.dtoolsOppNumber || '', p.dtoolsProjectName || q.label || p.customerName || ''].filter(Boolean).join(' ');
+  return (n.replace(/["*:<>?\/\\|#%~&{}]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80)) || q._id; };
 const label = q => (q.project && q.project.dtoolsProjectName) || q.label || (q.project && q.project.customerName) || 'Untitled';
 const clientOf = q => { const p = q.project || {}; return String(p.dtoolsClientName || p.customerName || '').trim(); };
 const contactOf = q => Object.assign({}, (q.project || {}).clientContact || {}, (q.schedule || {}).contact || {});
@@ -111,7 +114,7 @@ function detail(c) {
   const byRoom = {}; [...parts.values()].forEach(p => (byRoom[p.loc || 'Other'] = byRoom[p.loc || 'Other'] || []).push(p));
   const notes = jobs.flatMap(q => ((q.jobNotes || []).map(n => Object.assign({ job: label(q) }, n)))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const oldNotes = jobs.flatMap(q => ((q.schedule || {}).notes || []).map(t => ({ job: label(q), text: t })));
-  const photos = jobs.flatMap(q => (((q.job || {}).photos || {}).list || []).filter(p => p.k && (!p.at || Date.now() - Date.parse(p.at) < 548 * 864e5)).map(p => ({ k: p.k, at: p.at, q: q._id }))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const photos = jobs.flatMap(q => (((q.job || {}).photos || {}).list || []).filter(p => p.k && (!p.at || Date.now() - Date.parse(p.at) < (p.at >= '2026-12-22' ? 90 : 548) * 864e5))  /* v14.12.0 */.map(p => ({ k: p.k, at: p.at, q: q._id }))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const files = jobs.flatMap(q => (((q.project || {}).proposalPdf) ? [{ name: 'Proposal: ' + label(q), url: q.project.proposalPdf }] : []).concat(((q.attachments || []).filter(a => a.kind === 'pdf')).map(a => ({ name: a.name, url: a.url }))));
   document.getElementById('app').innerHTML = `<div class="box"><h2 style="font-size:20px;margin:0">${esc(c.name)}</h2><div class="sub">${c.reps.length ? 'Sales rep' + (c.reps.length > 1 ? 's' : '') + ': ' + esc(c.reps.join(', ')) : 'No sales rep on file'}</div></div>
   <div class="grid2">
@@ -126,6 +129,7 @@ function detail(c) {
     <div class="box"><h2>Notes (${notes.length + oldNotes.length})</h2>${notes.map(n => `<div class="vis"><div class="sub">${esc((n.byName || '').split(' ')[0])} · ${esc(when(n.at))} · ${esc(n.job)}</div><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join('')}${oldNotes.map(n => `<div class="vis"><div class="sub">Booking note · ${esc(n.job)}</div><div>${esc(n.text)}</div></div>`).join('') || (notes.length ? '' : '<div class="sub">No notes yet.</div>')}</div>
   </div>
   <div class="box"><h2>Photos (${photos.length})</h2>${photos.length ? photos.slice(0, 60).map(p => `<a href="${PHOTO_URL}/${esc(p.k)}" target="_blank" rel="noopener"><img class="th" src="${PHOTO_URL}/${esc(p.k)}" alt="" loading="lazy"></a>`).join('') : '<div class="sub">No photos yet.</div>'}
+    ${jobs.some(q => (((q.job || {}).photos || {}).list || []).length) ? `<div class="sub" style="margin-top:6px">Every photo is kept in SharePoint (the app shows the last 90 days): ${jobs.filter(q => (((q.job || {}).photos || {}).list || []).length).map(q => `<a href="https://asbisplc.sharepoint.com/sites/ASBCProjects/Shared%20Documents/Install%20Photos/${encodeURIComponent(spFolder(q))}" target="_blank" rel="noopener">${esc(label(q))}</a>`).join(' · ')}</div>` : ''}
     ${files.length ? '<h2 style="margin-top:12px">Files</h2>' + files.map(f => `<div><a href="${esc(f.url)}" target="_blank" rel="noopener">📄 ${esc(f.name)}</a></div>`).join('') : ''}</div>`;
 }
 firebase.auth().onAuthStateChanged(async u => {

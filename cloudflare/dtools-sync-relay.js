@@ -783,7 +783,7 @@ async function rampRoute(request, env) {
 // Photos delete themselves after PHOTO_KEEP_DAYS (KV expiration). A running total per month (KV key "usage", photo bytes by the
 // month taken) counts only months still inside the keep window, so expired photos drop out; at 80% of the 1 GB free plan
 // Anthony gets a Teams message (at most once a week).
-const PHOTO_KEEP_DAYS = 548, PHOTO_LIMIT = 1e9;
+const PHOTO_KEEP_DAYS = 90, PHOTO_USAGE_DAYS = 548, PHOTO_LIMIT = 1e9;  // v14.12.0 the app keeps photos 90 days; SharePoint keeps them for good. Usage still counts 18 months until the older (18-month) photos are gone
 // v13.4.0 every photo is also copied to the ASBC Projects team, channel "Install Photos" (SharePoint), one folder per job and a
 // subfolder per day: Install Photos/<project number> <project name>/<YYYY-MM-DD>/<time>_<first name>_<id>.jpg. The copy goes through the
 // existing Power Automate flow "ASBC job recap to SharePoint" (secret SP_HOOK: HTTP {folder, name, content base64} -> SharePoint "Create file"
@@ -807,7 +807,7 @@ async function photoArchive(env, q, id, k, b64, at, by, users) {
 async function photoUsage(env, month, delta, users) {
   const u = (await env.PHOTOS.get('usage', 'json')) || { months: {} };
   u.months[month] = Math.max(0, (u.months[month] || 0) + delta);
-  const cut = new Date(Date.now() - PHOTO_KEEP_DAYS * 864e5).toISOString().slice(0, 7);
+  const cut = new Date(Date.now() - PHOTO_USAGE_DAYS * 864e5).toISOString().slice(0, 7);
   Object.keys(u.months).forEach(m => { if (m < cut) delete u.months[m]; });
   const live = Object.values(u.months).reduce((a, b) => a + b, 0); u.live = live;
   if (users && live > 0.8 * PHOTO_LIMIT && (!u.warnedAt || Date.now() - Date.parse(u.warnedAt) > 7 * 864e5)) {
@@ -875,7 +875,7 @@ async function photoRoute(request, env) {
     console.log('photo put', k, caller, bytes.length);
     try { await photoUsage(env, at.slice(0, 7), bytes.length, users); } catch (e) { console.log('photo usage', e.message); }
     const arch = await photoArchive(env, qd, id, k, m[1], at, caller, users); console.log('photo archive', k, arch);  // v13.4.0
-    return json({ ok: true, k, url: new URL(request.url).origin + '/photo/' + k, archived: arch });
+    return json({ ok: true, k, url: new URL(request.url).origin + '/photo/' + k, archived: arch, sp: arch === 200 || arch === 202 });  // v14.12.0 sp: the SharePoint copy landed
   }
   if (b.action === 'archive') {  // v13.4.0 copy an earlier photo to the Install Photos channel (admin; the app sends the photo it already shows)
     if (!admin) return json({ error: 'admin only' }, 403);

@@ -65,7 +65,8 @@ const PHOTO_URL = 'https://yellow-cloud-830a.a-ward-612.workers.dev/photo';
 let PHOTOS = [], PHOTO_JOB = '';
 const PHOTO_LOCAL = {};  // v10.7.0 photos taken this visit show from the phone's own copy (a just-saved photo can take a moment to be readable)
 const photoSrc = k => PHOTO_LOCAL[k] || (PHOTO_URL + '/' + k);
-const photoLive = p => !p.at || Date.now() - Date.parse(p.at) < 548 * 864e5;  // photos expire after 18 months in Cloudflare
+const PHOTO_DAYS = p => p.at && p.at >= '2026-12-22' ? 90 : 548;  // v14.12.0 new photos stay in the app 90 days (older ones keep their 18 months); SharePoint keeps them all
+const photoLive = p => !p.at || Date.now() - Date.parse(p.at) < PHOTO_DAYS(p) * 864e5;
 const photoThumbs = (list, del) => list.filter(photoLive).map(p => `<a href="${PHOTO_URL + '/' + p.k}" target="_blank" rel="noopener" style="position:relative;display:inline-block"><img src="${photoSrc(p.k)}" loading="lazy" alt="Install photo" style="width:96px;height:96px;object-fit:cover;border-radius:6px;border:1px solid var(--line)">${del ? `<button type="button" class="qbtn" data-delph="${esc(p.k)}" title="Remove photo" style="position:absolute;top:3px;right:3px;height:22px;padding:0 7px">✕</button>` : ''}</a>`).join('');
 function photoBox(q) {
   const ph = ((q && q.job) || {}).photos || {};
@@ -97,6 +98,23 @@ function photoFolderLink(q) {
   return `<div class="qmeta" style="margin-top:6px"><a href="${PHOTO_SITE + encodeURIComponent(photoFolder(q))}" target="_blank" rel="noopener" style="color:var(--tc-accent-tx,#1F6FD1)">Open photo folder (Teams › ASBC Projects › Install Photos)</a></div>`;
 }
 // Admin: copy earlier photos (taken before v13.4.0) to the Install Photos channel. Skips jobs already copied (quote.photosArchivedAt).
+// v14.12.0 photos whose SharePoint copy failed at upload (sp === false) are sent again while the app still has them (admin, on
+// the Jobs page). The app keeps photos 90 days, so a failed copy has to land before then; the weekly check flags any still missing.
+window.asbcPhotoRetry = async function () {
+  const db = firebase.firestore(), out = { jobs: 0, sent: 0, failed: 0 };
+  const docs = (await db.collection('quotes').get()).docs.filter(d => ((((d.data().job || {}).photos || {}).list) || []).some(p => p.sp === false && photoLive(p)));
+  for (const d of docs.slice(0, 10)) {
+    const q = d.data(), ph = q.job.photos, list = ph.list.map(p => Object.assign({}, p)); out.jobs++;
+    for (const p of list.filter(p => p.sp === false && photoLive(p))) {
+      try { const blob = await (await fetch(PHOTO_URL + '/' + p.k)).blob();
+        const image = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).replace(/^data:[^;]*;/, 'data:image/jpeg;')); fr.onerror = no; fr.readAsDataURL(blob); });
+        const o = await photoCall({ action: 'archive', k: p.k, at: p.at, by: p.by, image }); if (o.ok) { p.sp = true; out.sent++; } else out.failed++; }
+      catch (e) { out.failed++; }
+    }
+    await d.ref.update({ 'job.photos.list': list }).catch(e => console.warn('photo retry save', e));
+  }
+  return out;
+};
 // await window.asbcPhotoArchiveAll(jobs = 20) -> [{quote, name, sent, failed}]
 window.asbcPhotoArchiveAll = async function (jobs) {
   const db = firebase.firestore(), out = [];
@@ -132,7 +150,7 @@ document.addEventListener('change', async e => {
   for (const [i, f] of files.entries()) {  // v10.6.0 one at a time so a phone on a weak signal isn't flooded
     try { msg('Saving photo ' + (i + 1) + ' of ' + files.length + '…'); const image = await asbcRamp.shrink(f);
       const o = await photoCall({ action: 'put', quote: PHOTO_JOB, image });
-      PHOTO_LOCAL[o.k] = image; PHOTOS.push({ k: o.k, at: new Date().toISOString(), by: ME.email }); drawPhotos(); ok++;
+      PHOTO_LOCAL[o.k] = image; PHOTOS.push({ k: o.k, at: new Date().toISOString(), by: ME.email, sp: o.sp === true }); drawPhotos(); ok++;  // v14.12.0 sp false = SharePoint copy failed (retried)
     } catch (err) { bad++; console.warn('photo', err); }
   }
   try { if (ok) await savePhotos(); } catch (err) { console.warn('photo list', err); }
@@ -145,7 +163,7 @@ document.addEventListener('click', async e => {
   catch (err) { msg('Could not remove: ' + err.message); }
 }, true);
 const photoReport = q => { const ph = (q.job || {}).photos; if (!ph || !ph.uploaded) return '';
-  if ((ph.list || []).length) { const live = ph.list.filter(photoLive).length; return `<div class="card"><div class="sect" style="margin-top:0">Install photos (${live})</div>${live < ph.list.length ? `<div class="qmeta">${ph.list.length - live} photo(s) older than 18 months have expired.</div>` : ''}<div style="display:flex;flex-wrap:wrap;gap:6px">${photoThumbs(ph.list, false)}</div><div class="qmeta" style="margin-top:6px">Tap a photo to open it full size. Copies are kept permanently in Teams (ASBC Projects › Install Photos); the app shows them for 18 months.</div>${photoFolderLink(q)}</div>`; }
+  if ((ph.list || []).length) { const live = ph.list.filter(photoLive).length; return `<div class="card"><div class="sect" style="margin-top:0">Install photos (${live})</div>${live < ph.list.length ? `<div class="qmeta">${ph.list.length - live} older photo(s) are only in SharePoint now.${photoFolderLink(q).replace('<div class="qmeta" style="margin-top:6px">', ' ').replace(/<\/div>$/, '')}</div>` : ''}<div style="display:flex;flex-wrap:wrap;gap:6px">${photoThumbs(ph.list, false)}</div><div class="qmeta" style="margin-top:6px">Tap a photo to open it full size. Copies are kept permanently in Teams (ASBC Projects › Install Photos); the app shows them for 18 months.</div>${photoFolderLink(q)}</div>`; }
   return `<div class="card"><div class="sect" style="margin-top:0">Install photos</div><div>Uploaded by ${esc(nameOf(ph.by))} · ${esc(new Date(ph.at).toLocaleString('en-US'))}</div><div class="qmeta">Saved in Anthony's OneDrive (ASBC Job Photos form), under job: ${esc(label(q))}</div></div>`; };
 // v11.4.0 IP / VLAN plan saved on the job by tool-ip.html (quote.ipPlan); shown on the recap and in the PDF.
 const ipDevs = q => (((q && q.ipPlan) || {}).devices || []).filter(d => d && (d.name || d.ip));
@@ -1407,4 +1425,5 @@ firebase.auth().onAuthStateChanged(async (u) => {
     window.ASBCDiag && ASBCDiag.stage(qid ? 'opening job' : 'loading job list');
     try { if (qid) await showJob(qid); else if (new URLSearchParams(location.search).get('new') && ME.role !== 'rep') showNew(); else await showList(); window.ASBCDiag && ASBCDiag.ready(qid ? 'job' : 'list'); }
     catch (e) { app().innerHTML = '<div class="empty">Could not load: ' + esc(e.message) + '</div>'; window.ASBCDiag && ASBCDiag.fail('Could not load: ' + e.message); }  // v10.8.0 error log
+  if (ME.access === 'admin' && window.asbcPhotoRetry) setTimeout(() => asbcPhotoRetry().then(r => { if (r.jobs) console.log('photo SharePoint retry', r); }).catch(e => console.warn('photo retry', e)), 8000);  // v14.12.0
 });

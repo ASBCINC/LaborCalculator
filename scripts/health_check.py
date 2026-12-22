@@ -56,6 +56,15 @@ def main():
         stale = [r for r in old if r.get('status') == 'hold' and max(r.get('dates') or [r.get('date') or '']) < (lt.date() - timedelta(days=2)).isoformat()]
         check(not stale, 'No stale team-request holds', f'{len(stale)} team-request hold(s) are past their dates; clear them on the Install Calendar')
     except Exception as e: print('teamRequests', e)
+    # 7 v14.12.0 photos whose SharePoint copy failed (the app keeps photos only 90 days)
+    try:
+        miss = []
+        for d in fs.list_docs('quotes'):
+            q = fs.fields(d); lst = (((q.get('job') or {}).get('photos') or {}).get('list')) or []
+            n = sum(1 for p in lst if isinstance(p, dict) and p.get('sp') is False)
+            if n: miss.append(f"{(q.get('project') or {}).get('dtoolsProjectName') or q.get('label') or fs.doc_id(d)} ({n})")
+        check(not miss, 'All job photos are in SharePoint', f'{len(miss)} job(s) with photos not copied to SharePoint yet: open the Jobs page as admin to resend ({", ".join(miss[:5])})')
+    except Exception as e: print('photos', e)
     title = 'ASBC Tools weekly check: all green' if not bad else f'ASBC Tools weekly check: {len(bad)} item(s) need attention'
     st = da.notify(tok, {'kind': 'admin', 'title': title, 'text': 'Week of ' + lt.strftime('%b %-d') + '.', 'lines': bad + good, 'good': not bad,
                          'url': 'https://asbcinc.github.io/LaborCalculator/home.html?dash=1', 'button': 'Open dashboard'})
