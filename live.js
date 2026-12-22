@@ -9,18 +9,19 @@
     return document.hidden || !!document.querySelector('.icbg') || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button') || !!window.__asbcLiveHold;
   }
   window.asbcLive = function (refs, refresh, opts) {
-    opts = opts || {}; let t = null, running = false, again = false, waiting = false; const unsubs = [];
+    opts = opts || {}; let t = null, running = false, again = false, waiting = false, last = 0; const unsubs = [];  // v14.8.2 last: at most one refresh per opts.minGap ms (Firestore read quota)
     const run = async () => {
       if (busy()) { waiting = true; return; }
       if (running) { again = true; return; }
-      running = true; waiting = false;
+      const gap = (opts.minGap || 0) - (Date.now() - last); if (gap > 0) { clearTimeout(t); t = setTimeout(run, gap); return; }
+      running = true; waiting = false; last = Date.now();
       try { await refresh(); if (opts.onDone) opts.onDone(); } catch (e) { console.warn('live refresh', e); }
       running = false; if (again) { again = false; kick(); }
     };
     const kick = () => { clearTimeout(t); t = setTimeout(run, opts.delay || 1500); };
     refs.filter(Boolean).forEach(r => {
       let first = true;
-      try { unsubs.push(r.onSnapshot({ includeMetadataChanges: false }, s => { if (first) { first = false; return; } if (s.metadata && s.metadata.hasPendingWrites) return; kick(); }, e => console.warn('live listener', e.code || e))); } catch (e) {}
+      try { unsubs.push(r.onSnapshot(s => { if (first) { first = false; return; } if (s.metadata && s.metadata.hasPendingWrites) return; kick(); }, e => console.warn('live listener', e.code || e))); } catch (e) {}
     });
     // run what was held back once the popup closes, the field loses focus or the tab comes back
     const retry = () => { if (waiting) kick(); };

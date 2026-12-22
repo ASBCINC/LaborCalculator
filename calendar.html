@@ -961,7 +961,7 @@ firebase.auth().onAuthStateChanged(async u => {
       db.collection('calendar'), db.collection('pencils').where('status', '==', 'active'), db.collection('teamRequests').where('status', '==', 'hold'),
       db.collection('techDays').where('to', '>=', ymd(new Date(Date.now() - 62 * 864e5))),
       window.asbcDtTasks && asbcDtTasks.canSend(ME) ? db.collection('dtoolsTasks').where('status', 'in', ['requested', 'approved', 'failed']) : null],
-      async () => { const y = scrollY; await loadData(); render(); if (window.asbcDtTasks && asbcDtTasks.canSend(ME)) asbcDtTasks.badge(ME); scrollTo(0, y); });
+      async () => { const y = scrollY; await loadData(); render(); if (window.asbcDtTasks && asbcDtTasks.canSend(ME)) asbcDtTasks.badge(ME); scrollTo(0, y); }, { minGap: 15000 });  // v14.8.2 at most every 15 s
   }
   if (ME.access === 'admin' && window.asbcRamp) asbcRamp.sync().then(r => console.log('ramp sync', r)).catch(e => console.warn('ramp sync', e.message));  // v9.6.0 hourly at most
 });

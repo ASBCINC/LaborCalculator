@@ -145,9 +145,9 @@ async function dash(access, p, email, users, quiet) {  // v14.5.0 quiet: live re
   if (email === ASBCRoles.OWNER && window.asbcInbox) { app.insertAdjacentHTML('afterbegin', '<div id="inbox"></div>'); asbcInbox.render(document.getElementById('inbox')); }  // v11.36.0
   // v14.5.0 live updates: jobs booked or changed, won deals, inbox items, time off -> the dashboard refreshes itself in a couple of seconds
   if (!quiet && window.asbcLive && !window.__dashLive) { const db = firebase.firestore(); window.__dashLive = true;
-    asbcLive([db.collection('quotes'), db.collection('opportunities').where('stageGroup', '==', 'In Progress'), db.collection('techDays'),
+    asbcLive([db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted']), db.collection('opportunities').where('stageGroup', '==', 'In Progress'), db.collection('techDays'),  // v14.8.2 open jobs only
       db.collection('teamRequests').where('status', '==', 'hold'), email === ASBCRoles.OWNER ? db.collection('inbox') : null],
-      async () => { const y = scrollY; await dash(access, p, email, users, true); scrollTo(0, y); }, { delay: 2500 }); }
+      async () => { const y = scrollY; await dash(access, p, email, users, true); scrollTo(0, y); }, { delay: 2500, minGap: 60000 }); }  // v14.8.2 at most once a minute (each refresh reads every job)
 }
 function showHealth(h) {
   const box = document.getElementById('attn'); if (!box) return;

@@ -985,3 +985,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 ## v14.8.1 (Dec 21, 2026): Fix Clear; no Needs attention box for Anthony
 - Fix: v14.8.0 put the Clear click handler inside the page markup, so its code showed as text under the alerts and Clear did nothing.
 - Anthony's Dashboard has no Needs attention box (his Needs action inbox and D-Tools to update stay). Everyone else keeps it with Clear.
+
+## v14.8.2 (Dec 21, 2026): Fix the smoke test; lighter live updates
+- live.js called onSnapshot with an options object first; the test stand-in Firebase treated it as the callback and threw, so the
+  Smoke test failed on every push since v14.5.0. Now onSnapshot(callback, onError).
+- Product watch hit "RESOURCE_EXHAUSTED: Quota exceeded" (Firestore). Live refreshes are now throttled: calendar at most every
+  15 s, Dashboard at most once a minute and only watching open jobs.
