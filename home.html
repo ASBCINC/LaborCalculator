@@ -144,10 +144,16 @@ async function dash(access, p, email, users, quiet) {  // v14.5.0 quiet: live re
   if (email === ASBCRoles.OWNER && window.asbcDtUpdate) { app.insertAdjacentHTML('afterbegin', '<div id="dtUpd"></div>'); asbcDtUpdate.render(document.getElementById('dtUpd')); }  // v13.0.0 D-Tools to update (under the inbox)
   if (email === ASBCRoles.OWNER && window.asbcInbox) { app.insertAdjacentHTML('afterbegin', '<div id="inbox"></div>'); asbcInbox.render(document.getElementById('inbox')); }  // v11.36.0
   // v14.5.0 live updates: jobs booked or changed, won deals, inbox items, time off -> the dashboard refreshes itself in a couple of seconds
+  // v14.9.0 the Dashboard no longer re-reads itself on every change (each refresh read every job several times). It listens for
+  // changes (~1 read per change) and shows "New updates · Refresh"; a tap re-reads once.
   if (!quiet && window.asbcLive && !window.__dashLive) { const db = firebase.firestore(); window.__dashLive = true;
-    asbcLive([db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted']), db.collection('opportunities').where('stageGroup', '==', 'In Progress'), db.collection('techDays'),  // v14.8.2 open jobs only
-      db.collection('teamRequests').where('status', '==', 'hold'), email === ASBCRoles.OWNER ? db.collection('inbox') : null],
-      async () => { const y = scrollY; await dash(access, p, email, users, true); scrollTo(0, y); }, { delay: 2500, minGap: 60000 }); }  // v14.8.2 at most once a minute (each refresh reads every job)
+    asbcLive([db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted']), db.collection('teamRequests').where('status', '==', 'hold'),
+      email === ASBCRoles.OWNER ? db.collection('inbox') : null],
+      async () => { let b = document.getElementById('dashNew');
+        if (!b) { b = document.createElement('button'); b.id = 'dashNew'; b.type = 'button'; b.textContent = 'New updates · Refresh';
+          b.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:50;padding:8px 16px;border-radius:999px;border:1px solid var(--tc-accent,#1F6FD1);background:var(--tc-accent,#1F6FD1);color:#fff;font:600 14px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer';
+          b.onclick = async () => { b.remove(); const y = scrollY; await dash(access, p, email, users, true); scrollTo(0, y); };
+          document.body.appendChild(b); } }, { delay: 1500 }); }
 }
 function showHealth(h) {
   const box = document.getElementById('attn'); if (!box) return;

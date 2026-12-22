@@ -991,3 +991,11 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   Smoke test failed on every push since v14.5.0. Now onSnapshot(callback, onError).
 - Product watch hit "RESOURCE_EXHAUSTED: Quota exceeded" (Firestore). Live refreshes are now throttled: calendar at most every
   15 s, Dashboard at most once a minute and only watching open jobs.
+
+## v14.9.0 (Dec 21, 2026): Live updates that read only what changed
+- live.js hands the listeners' latest snapshots to the refresh. Firestore listeners only pay for documents that changed, so a
+  change now costs about 1 read per open screen instead of 80-450.
+- Install Calendar: loadData(S) builds from the live snapshots (jobs, shared calendar copy, calendar collection, holds, pencils,
+  time off, pending requests); pipeline links read once per visit. Refresh at most every 5 s.
+- Dashboard: no automatic re-reads. It listens for changes to open jobs, holds and (Anthony) the inbox and shows a
+  "New updates · Refresh" button; one tap re-reads once.

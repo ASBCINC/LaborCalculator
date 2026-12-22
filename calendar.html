@@ -406,10 +406,10 @@ function pendHtml(x, day) {
   return `<div class="aev pend ${x.status === 'failed' ? 'bad' : ''}"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${esc(PST[x.status] || x.status)}</span>${esc(x.kind === 'followup' ? 'Follow-up' : x.name)} · ${esc(x.pname || x.number)}</div>
     <div class="meta">${day}${esc(x.start ? t12(x.start) + '–' + t12(x.end) : '')}${(x.people || []).length ? ' · ' + esc(x.people.join(', ')) : ''} · by ${esc(x.byName || nameOf(x.by))}</div>${x.desc ? `<div class="desc">${esc(x.desc)}</div>` : ''}${x.status === 'failed' && x.result ? `<div class="desc" style="color:var(--tc-bad,#B42318)">${esc(x.result.err || 'Could not schedule')}</div>` : ''}${ME && (ME.access === 'admin' || ME.access === 'lead') ? `<div style="margin-top:6px"><button type="button" class="btn" data-review style="height:28px;font-size:12px">Review</button></div>` : ''}</div></div>`;  // v13.3.0 approve / decline in Schedule job
 }
-async function loadPend() {
+async function loadPend(snap) {  // v14.9.0 snap: live snapshot
   if (!window.asbcDtTasks || !asbcDtTasks.canSend(ME)) { PEND = []; return; }
   try {
-    const L = (await db.collection('dtoolsTasks').where('status', 'in', ['requested', 'approved', 'failed']).get()).docs.map(d => ({ id: d.id, ...d.data() }));
+    const L = (snap || await db.collection('dtoolsTasks').where('status', 'in', ['requested', 'approved', 'failed']).get()).docs.map(d => ({ id: d.id, ...d.data() }));
     PEND = L.filter(x => x.status !== 'done');  // v13.0.0 scheduled entries are jobs on the calendar right away
   } catch (e) { PEND = []; }
 }
@@ -901,18 +901,19 @@ document.getElementById('cal').addEventListener('click', e => {  // v11.73.0 tap
 }, true);
 document.getElementById('cal').addEventListener('click', e => { if (e.target.closest('.ev') && window.innerWidth > 700) { const c = e.target.closest('[data-q],[data-ev]'); if (c) { e.preventDefault(); c.dataset.q ? infoJob(c.dataset.q) : infoEv(c.dataset.ev); } return; } const d = e.target.closest('.day'); if (!d) return; e.preventDefault(); SEL = d.dataset.day === SEL ? null : d.dataset.day; render(); if (SEL) document.getElementById('agenda').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 // v14.5.0 everything the calendar shows, read fresh (first load and every live update)
-async function loadData() {
+async function loadData(S) {  // v14.9.0 S: live snapshots {q, ev, cal, rq, pn, td, pend}; whatever is given is used instead of reading again
+  S = S || {};
   // v11.50.0 the jobs, the D-Tools calendar, the pipeline links and the team-request holds load at the same time (they used to load one after another)
   PURL = {};
-  const qP = (ME.role === 'tech' && !ME.allQuotes && ME.access !== 'lead' && !ME.canSchedule) ? db.collection('quotes').where('schedule.techs', 'array-contains', ME.email).get()  // v14.0.0 leads load every job (they schedule and edit them)
+  const qP = S.q ? Promise.resolve(S.q) : (ME.role === 'tech' && !ME.allQuotes && ME.access !== 'lead' && !ME.canSchedule) ? db.collection('quotes').where('schedule.techs', 'array-contains', ME.email).get()  // v14.0.0 leads load every job (they schedule and edit them)
     // v11.22.0 sales managers see every install (all reps), so they can plan around the crews' schedule
     : db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted', 'closed']).get();
-  const evP = db.collection('config').doc('dtoolsEvents').get().catch(() => null);
-  const calP = db.collection('calendar').get().catch(() => null);  // v14.1.0 one doc per job: always current
-  const pdP = ['admin', 'management', 'director', 'assistant'].includes(ME.access) ? db.collection('pipeline').doc('data').get().catch(() => null) : Promise.resolve(null);
-  const rqP = db.collection('teamRequests').where('status', '==', 'hold').get().catch(() => null);
-  const pnP = db.collection('pencils').where('status', '==', 'active').get().catch(() => null);  // v14.2.0
-  const tdP = db.collection('techDays').where('to', '>=', ymd(new Date(Date.now() - 62 * 864e5))).get().catch(() => null);  // v11.73.0
+  const evP = S.ev ? Promise.resolve(S.ev) : db.collection('config').doc('dtoolsEvents').get().catch(() => null);
+  const calP = S.cal ? Promise.resolve(S.cal) : db.collection('calendar').get().catch(() => null);  // v14.1.0 one doc per job: always current
+  const pdP = !['admin', 'management', 'director', 'assistant'].includes(ME.access) ? Promise.resolve(null) : (window.__pdDoc && S.q) ? Promise.resolve(window.__pdDoc) : db.collection('pipeline').doc('data').get().then(d => (window.__pdDoc = d)).catch(() => null);  // v14.9.0 read once per visit
+  const rqP = S.rq ? Promise.resolve(S.rq) : db.collection('teamRequests').where('status', '==', 'hold').get().catch(() => null);
+  const pnP = S.pn ? Promise.resolve(S.pn) : db.collection('pencils').where('status', '==', 'active').get().catch(() => null);  // v14.2.0
+  const tdP = S.td ? Promise.resolve(S.td) : db.collection('techDays').where('to', '>=', ymd(new Date(Date.now() - 62 * 864e5))).get().catch(() => null);  // v11.73.0
   const docs = (await qP).docs;
   JOBS = docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.jobDeleted && !q.isTemplate && ((q.schedule || {}).dates || []).length);
   // v13.0.0 THE INSTALL CALENDAR IS THE TRUTH: events are built from the jobs scheduled in ASBC Tools; the shared copy (config/dtoolsEvents,
@@ -932,7 +933,7 @@ async function loadData() {
   try { const nowI = new Date().toISOString(); PENS = (await pnP).docs.map(d => ({ _id: d.id, ...d.data() })).filter(p => (p.expires || '') >= nowI); } catch (e) { PENS = []; }  /* v14.2.0 expired ones release themselves */
   try { DAYS = (await tdP).docs.map(d => ({ _id: d.id, ...d.data() })).filter(x => !x.removed); } catch (e) { DAYS = []; }  /* v11.73.0; v11.74.0 removed = waiting for D-Tools cancel */
   if (canDays()) { const b = document.getElementById('daysBtn'); b.style.display = ''; b.onclick = () => { MARK = MARK ? null : { type: 'off', people: ME.role === 'tech' ? [fn1(ME.email)].filter(n => allTechs().includes(n)) : [] }; markBar(); if (MARK) document.getElementById('markBar').scrollIntoView({ block: 'nearest' }); }; }
-  await loadPend();  // v11.68.0
+  await loadPend(S.pend);  // v11.68.0
   try { const at = CALAT; document.getElementById('calStamp').textContent = 'Other crews\' schedule last updated ' + (at ? new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never') + ' · ' + (window.asbcLive ? 'live, updated ' : 'loaded ') + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); } catch (e) {}  // v14.0.0; v14.5.0 live
 }
 firebase.auth().onAuthStateChanged(async u => {
@@ -956,12 +957,15 @@ firebase.auth().onAuthStateChanged(async u => {
     if (q) { const ds = ((q.schedule || {}).dates || []).slice().sort(), d = ds.find(x => x >= ymd(new Date())) || ds[0]; if (d) { VIEW = new Date(d + 'T12:00:00'); SEL = d; render(); } infoJob(jq); } }
   loadWx();
   // v14.5.0 live updates: someone else books, moves, approves, pencils in or holds -> this screen refreshes in a couple of seconds
-  if (window.asbcLive) { const tech = ME.role === 'tech' && !ME.allQuotes && ME.access !== 'lead' && !ME.canSchedule;
+  if (window.asbcLive) { const tech = ME.role === 'tech' && !ME.allQuotes && ME.access !== 'lead' && !ME.canSchedule, sinceTd = ymd(new Date(Date.now() - 62 * 864e5));
+    // v14.9.0 the same queries loadData reads; the listeners' snapshots feed loadData, so a change costs ~1 read per open screen
     asbcLive([tech ? db.collection('quotes').where('schedule.techs', 'array-contains', ME.email) : db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted', 'closed']),
-      db.collection('calendar'), db.collection('pencils').where('status', '==', 'active'), db.collection('teamRequests').where('status', '==', 'hold'),
-      db.collection('techDays').where('to', '>=', ymd(new Date(Date.now() - 62 * 864e5))),
+      db.collection('config').doc('dtoolsEvents'), db.collection('calendar'), db.collection('teamRequests').where('status', '==', 'hold'), db.collection('pencils').where('status', '==', 'active'),
+      db.collection('techDays').where('to', '>=', sinceTd),
       window.asbcDtTasks && asbcDtTasks.canSend(ME) ? db.collection('dtoolsTasks').where('status', 'in', ['requested', 'approved', 'failed']) : null],
-      async () => { const y = scrollY; await loadData(); render(); if (window.asbcDtTasks && asbcDtTasks.canSend(ME)) asbcDtTasks.badge(ME); scrollTo(0, y); }, { minGap: 15000 });  // v14.8.2 at most every 15 s
+      async sn => { const y = scrollY; const [q, ev, cal, rq, pn, td, pend] = sn;
+        if (!q) return;  // listeners not ready yet
+        await loadData({ q, ev, cal, rq, pn, td, pend }); render(); scrollTo(0, y); }, { minGap: 5000 });
   }
   if (ME.access === 'admin' && window.asbcRamp) asbcRamp.sync().then(r => console.log('ramp sync', r)).catch(e => console.warn('ramp sync', e.message));  // v9.6.0 hourly at most
 });
