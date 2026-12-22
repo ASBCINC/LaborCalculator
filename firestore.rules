@@ -28,6 +28,17 @@ service cloud.firestore {
       allow read: if approved();
       allow write: if admin();
     }
+    // v14.2.0 penciled-in dates: a crew held for a deal that isn't won yet. Anyone approved reads; anyone approved (not installers) creates
+    // their own; the creator, admins and leads extend / release / book it.
+    match /pencils/{id} {
+      allow read: if approved();
+      allow create: if approved() && (!installer() || dtLead()) && request.resource.data.by == em() && request.resource.data.status == 'active'
+        && request.resource.data.dates is list && request.resource.data.dates.size() > 0 && request.resource.data.dates.size() <= 31
+        && request.resource.data.expires is string;
+      allow update: if approved() && (admin() || dtLead() || resource.data.by == em())
+        && request.resource.data.status in ['active', 'booked', 'released'];
+      allow delete: if admin();
+    }
     // v14.1.0 the Install Calendar's schedule list: one small doc per job {job, events, at} (dates, times, crew, project; no prices).
     // Everyone approved reads it; admins and leads write it when they schedule; the hourly calendar_mirror.py (service account) is the backup.
     match /calendar/{id} {
@@ -146,7 +157,7 @@ service cloud.firestore {
     match /quotes/{id} {
       allow read: if approved() && (!installer() || dtLead() || em() in resource.data.schedule.techs);  // v13.2.0 leads see every job to schedule
       allow update: if approved() && (!installer() || em() in resource.data.schedule.techs || joinSelf()
-        || (dtLead() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule', 'status', 'updatedAt'])));  // v13.2.0 Schedule job
+        || (dtLead() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule', 'status', 'updatedAt', 'plan', 'staged'])));  // v13.2.0 Schedule job (v14.2.0 + visit plan, staging)
       allow create: if approved() && (!installer() || em() in request.resource.data.schedule.techs
         || (dtLead() && request.resource.data.counted == 'asbc-schedule'));  // v13.2.0 a lead's Schedule job makes the job
       allow delete: if approved() && !installer();

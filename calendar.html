@@ -57,6 +57,8 @@ h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
 .dow { position:sticky; top:0; z-index:3; }
 .ev.cl { border-top-left-radius:0; border-bottom-left-radius:0; margin-left:-7px; padding-left:9px; } .ev.cr { border-top-right-radius:0; border-bottom-right-radius:0; margin-right:-7px; }
 .ev.cl b { opacity:.55; font-weight:600; } .ev.cl b::before { content:'↳ '; }  /* v14.1.0 one job across several days reads as one bar */
+.pent { display:block; font-size:10px; font-weight:700; margin-top:3px; padding:1px 4px; border:1px dashed var(--tc-muted,#6B7280); border-radius:5px; color:var(--tc-muted,#4B5563); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.aev.pen { border:1px dashed var(--tc-muted,#6B7280) !important; background:transparent; }
 .day.dropok { outline:2px dashed var(--tc-accent,#1F6FD1); outline-offset:-2px; } .ev[draggable="true"] { cursor:grab; }
 #qaMenu { position:fixed; z-index:120; min-width:200px; background:var(--tc-card,#FFFFFF); border:1px solid var(--tc-line,#E3E7EE); border-radius:10px; box-shadow:0 12px 30px rgba(0,0,0,.35); padding:4px; }
 #qaMenu button { display:block; width:100%; text-align:left; background:none; border:0; color:inherit; padding:8px 10px; font-size:14px; border-radius:7px; cursor:pointer; } #qaMenu button:hover { background:var(--tc-soft,#F1F4F8); }
@@ -129,11 +131,12 @@ html[data-theme="dark"] .day.offall .offt:not(.block):not(.work) { color:#8B8F98
     <button class="btn" id="today">Today</button>
     <button class="btn" id="crewBtn" title="Who is booked or free each day">Crew / who's free</button>
     <button class="btn" id="olBtn" title="See your installs and store shifts in Outlook" onclick="window.ASBCOutlook && ASBCOutlook.open()">Add to Outlook</button>
+    <button class="btn" id="penBtn" style="border-style:dashed" title="Hold a crew for a deal that isn't won yet">✎ Pencil in</button>
     <button class="btn" id="reqBtn" style="border-color:#F59E0B;color:var(--tc-warn,#92400E)" title="Ask for an installer team on a date">Request Team Scheduling</button>
     <button class="btn" id="daysBtn" style="display:none;border-color:#7E22CE;color:var(--tc-purple,#6B21A8)" title="Mark installers off, or block days so they can't be scheduled">Off / blocked days</button>
     <button class="btn" id="dtBtn" style="display:none;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" title="Put a job or follow-up on the Install Calendar (ASBC Tools is the schedule)">Schedule job</button>
     <select id="teamF" aria-label="Filter by team"><option value="">All teams</option><option value="SF">SF Team</option><option value="LA">LA Team</option></select>
-    <div class="legend"><span><span data-badge="SF"></span> SF Team (Joseph, Eugene)</span><span><span data-badge="LA"></span> LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#FDE68A"></i>Hold request</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><i style="background:#14B8A6"></i>Follow-up</span><span><i style="background:#8B5CF6"></i>Service call</span><span><i style="background:#F59E0B"></i>Programming</span><span><span class="rd"><i class="y"></i><i class="y"></i><i></i></span> Staged · Verified · Report</span><span><b style="color:var(--tc-teal,#0F766E);font-size:10px">Holiday</b></span><span><b style="color:var(--tc-accent-tx,#1F6FD1);font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
+    <div class="legend"><span><span data-badge="SF"></span> SF Team (Joseph, Eugene)</span><span><span data-badge="LA"></span> LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#FDE68A"></i>Hold request</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><span class="pent" style="display:inline-block;margin:0">✎</span> Penciled in <a href="#" id="penHelp" style="color:var(--tc-accent-tx,#1F6FD1)">what's this?</a></span><span><i style="background:#14B8A6"></i>Follow-up</span><span><i style="background:#8B5CF6"></i>Service call</span><span><i style="background:#F59E0B"></i>Programming</span><span><span class="rd"><i class="y"></i><i class="y"></i><i></i></span> Staged · Verified · Report</span><span><b style="color:var(--tc-teal,#0F766E);font-size:10px">Holiday</b></span><span><b style="color:var(--tc-accent-tx,#1F6FD1);font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
   </div>
   <div id="markBar" style="display:none"></div>
   <div id="calStamp"></div>
@@ -163,7 +166,7 @@ let CALAT = '', HOLIDAYS = {}, ALLEV = [], CONF = [], CREW = false, WEEK = null,
 let ME = null, USERS = {}, JOBS = [], EVENTS = [], VIEW = new Date(), SEL = null;
 /* v11.42.0 Request Team Scheduling: open requests (teamRequests, status 'hold') mark their date yellow until the team is scheduled.
    The request goes by Teams to the admin and the team's scheduler (LA Team: Ivan, SF Team: Eugene). */
-let REQS = [], PEND = [];  // v11.68.0 PEND: Send-job-to-D-Tools entries not yet back from the D-Tools calendar
+let PENS = [], REQS = [], PEND = [];  // v14.2.0 PENS: active penciled-in dates  // v11.68.0 PEND: Send-job-to-D-Tools entries not yet back from the D-Tools calendar
 /* v11.73.0 Off days and blocked days (techDays): installers who are off, or working but not to be scheduled. Added and removed
    only by Anthony (admin) and the install teams. Shown on the calendar ("Off: All" when everyone, else the names); the
    Send-job-to-D-Tools form and team requests refuse those people on those days, and the red banner flags anything already
@@ -354,16 +357,18 @@ function render() {
   Object.values(byDay).forEach(l => l.sort((a, b) => String(a._sort).localeCompare(String(b._sort))));
   const holds = {}; REQS.forEach(r => { if (teamF && r.team !== teamF) return; reqDates(r).forEach(d => (holds[d] = holds[d] || []).push(r)); });
   PEND.forEach(x => (x.dates || []).forEach(d => (holds[d] = holds[d] || []).push({ _pend: x })));
+  PENS.forEach(x => { if (teamF && x.team && x.team !== teamF) return; (x.dates || []).forEach(d => (holds[d] = holds[d] || []).push({ _pen: x })); });  // v14.2.0
   const dmap = {}; DAYS.forEach(x => { if (!dayOn(x, teamF)) return; (x.dates || []).forEach(d => { (dmap[d] = dmap[d] || []).push(x); (holds[d] = holds[d] || []).push({ _day: x }); }); });  // v11.73.0
   const today = ymd(new Date());
   let html = '<div class="grid">' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="dow">${d}</div>`).join('');
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d), evs = byDay[k] || [];
     if (i === 35 && d.getMonth() !== m) break;
-    html += `<div class="day ${d.getMonth() !== m ? 'out' : ''} ${k === today ? 'today' : ''} ${k === SEL ? 'sel' : ''} ${holds[k] && holds[k].some(r => !r._pend && !r._day) ? 'hold' : ''} ${(dmap[k] || []).some(x => x.all && x.type === 'off') || offFor(k) ? 'offall' : ''}" data-day="${k}"${offFor(k) ? ` title="${esc(baseOff(k))}: all installers off"` : ''}><span class="num">${d.getDate()}</span>` +
+    html += `<div class="day ${d.getMonth() !== m ? 'out' : ''} ${k === today ? 'today' : ''} ${k === SEL ? 'sel' : ''} ${holds[k] && holds[k].some(r => !r._pend && !r._day && !r._pen) ? 'hold' : ''} ${(dmap[k] || []).some(x => x.all && x.type === 'off') || offFor(k) ? 'offall' : ''}" data-day="${k}"${offFor(k) ? ` title="${esc(baseOff(k))}: all installers off"` : ''}><span class="num">${d.getDate()}</span>` +
       (dmap[k] || []).map(x => `<span class="offt ${x.type}" title="${esc((x.type === 'off' ? 'Off: ' : x.type === 'work' ? 'Working (overrides the weekend / holiday): ' : 'Blocked (not available to schedule): ') + dayWho(x) + (x.note ? ' · ' + x.note : ''))}">${x.type === 'off' ? 'Off' : x.type === 'work' ? '✓ Working' : '⛔ Blocked'}: ${esc(dayWho(x))}</span>`).join('') +
       (holds[k] || []).filter(r => r._pend).map(r => `<span class="pendt" title="${esc(pendTitle(r._pend))}">${r._pend.status === 'failed' ? '⚠' : '⏳'} ${esc(r._pend.kind === 'followup' ? 'Follow-up' : r._pend.name)} · ${esc(r._pend.pname || r._pend.number)}</span>`).join('') +
-      (holds[k] || []).filter(r => !r._pend && !r._day).map(r => `<span class="holdt" title="${esc('Hold request: ' + reqWho(r) + ' · ' + r.type + ' · ' + reqSpan(r) + (r.details ? ' · ' + r.details : ''))}">(hold request) ${esc(r.techs && r.techs.length ? r.techs.join(', ') : r.team)} · ${esc(r.type)}</span>`).join('') +
+      (holds[k] || []).filter(r => r._pen).map(r => `<span class="pent" title="${esc(penTitle(r._pen))}">✎ ${esc(r._pen.name || 'Penciled in')} · ${esc(penWho(r._pen))}</span>`).join('') +
+      (holds[k] || []).filter(r => !r._pend && !r._day && !r._pen).map(r => `<span class="holdt" title="${esc('Hold request: ' + reqWho(r) + ' · ' + r.type + ' · ' + reqSpan(r) + (r.details ? ' · ' + r.details : ''))}">(hold request) ${esc(r.techs && r.techs.length ? r.techs.join(', ') : r.team)} · ${esc(r.type)}</span>`).join('') +
       evs.filter(q => q._hol).map(q => `<span class="hol" title="${esc(q._hol)}">${esc(q._hol)}</span>`).join('') +
       evs.filter(q => !q._hol).slice(0, 4).map(q => q._ev ? `<div class="ev dt ${q._team} ${q._ev.kind === 'event' ? 'cev' : ''} ${/complete/i.test(q._ev.status) || (/installed|completed/i.test(q._ev.stage) && k < today) ? 'done' : ''}" data-ev="${esc(q._ev.id)}" style="cursor:pointer" title="${esc(q._ev.name)} · ${esc(q._win)}${q._ev.desc ? ' · ' + esc(q._ev.desc) : ''}"><b>${teamBadges(q._team, 16)}<span class="dtb">${q._ev.kind === 'event' ? 'EVT' : 'D-T'}</span>${esc(q._ev.name)}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></div>`
         : `<a class="ev ${q._team} ${visitClass(q)} ${spanCls(q, k)} ${['submitted', 'closed'].includes(q.status) ? 'done' : ''}" ${canEditSched() ? `draggable="true" data-from="${k}"` : ''} href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}" title="${esc(label(q))} · ${esc(q._win)}${((q.schedule || {}).notes || []).length ? ' · ' + esc(q.schedule.notes.join(' / ')) : ''}"><b>${teamBadges(q._team, 16)}${CONF.some(c => c.date === k && [c.a, c.b].includes(label(q))) ? '<span class="warn">⚠</span>' : ''}${esc(label(q))}</b><span class="t">${esc(q._win)}${readyDots(q, k)}${wxBadge(q, k)}</span></a>`).join('') +
@@ -384,7 +389,7 @@ function renderAgenda(byDay, holds) {
   const title = SEL ? new Date(SEL + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : 'This month';
   box.innerHTML = `<h3>${esc(title)}${SEL ? ' <button class="btn" style="height:28px;font-size:11px;margin-left:6px" onclick="SEL=null;render()">Show whole month</button>' : ''}</h3>` +
     (days.flatMap(k => (holds[k] || []).map(r => ({ k, r })).concat((byDay[k] || []).map(q => ({ k, q })))).map(({ k, q, r }) => { const day = SEL ? '' : esc(new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ';
-      if (r) return r._pend ? pendHtml(r._pend, day) : r._day ? dayHtml(r._day, day) : holdHtml(r, day);
+      if (r) return r._pend ? pendHtml(r._pend, day) : r._day ? dayHtml(r._day, day) : r._pen ? penHtml(r._pen, day) : holdHtml(r, day);
       if (q._hol) return `<div class="aev holr"><div style="flex:1;min-width:0"><div class="nm" style="color:var(--tc-teal,#0F766E)">${esc(q._hol)}</div><div class="meta">${day}Holiday</div></div></div>`;
       if (q._ev) { const e = q._ev; return `<div class="aev dt ${q._team} ${e.kind === 'event' ? 'cev' : ''}" data-ev="${esc(e.id)}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${e.kind === 'event' ? 'COMPANY EVENT · NO LABOR' : e.legacy || !e.job ? 'FROM D-TOOLS (BEFORE SWITCH)' : 'INSTALL'}</span>${esc(e.name)}</div>
         <div class="meta">${day}${esc(q._win)}${wxBadge(q, k)} · ${esc(e.people.join(', ') || 'Nobody assigned')}${e.client ? ' · ' + esc(e.client) : ''}${e.address ? ' · ' + esc(e.address) : ''}</div>${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>${teamTag(q._team)}</div>`; }
@@ -407,6 +412,72 @@ async function loadPend() {
   } catch (e) { PEND = []; }
 }
 window.asbcPendReload = async () => { await loadPend(); render(); };
+// v14.2.0 PENCILED-IN DATES (collection pencils): a crew held for a deal that isn't won yet. Anyone signed in (except installers) can
+// pencil in; it shows dashed for everyone, warns anyone booking that crew that day, and releases itself on its expiry date unless it is
+// booked (Book it / Request booking -> Schedule job, filled in) or extended. {opp, number, name, client, team, techs: [emails], dates,
+// start, end, note, by, byName, at, expires, status active|booked|released}
+const PEN_HELP = 'A penciled-in date holds a crew for a deal that isn\'t won yet, so nobody else books them by accident.\n\n• Everyone sees it on the Install Calendar as a dashed box.\n• Anyone who schedules that crew on that day gets a warning.\n• It releases itself on its expiry date (3 to 30 days, you choose) unless it\'s booked or extended.\n• When the deal is won, tap Book it (Anthony, Ivan, Eugene) or Request booking (everyone else) to turn it into a real visit.\n\nIt is not a booking: the crew gets no message and nothing goes on their schedule until it\'s booked.';
+const penWho = p => (p.techs || []).length ? p.techs.map(e => String(nameOf(e)).split(' ')[0]).join(', ') : (TEAMS[p.team] || {}).label || 'any crew';
+const penLeft = p => Math.max(0, Math.ceil((Date.parse(p.expires) - Date.now()) / 864e5));
+const penTitle = p => 'Penciled in (not booked): ' + (p.number ? p.number + ' ' : '') + (p.name || '') + ' · ' + penWho(p) + ' · by ' + (p.byName || p.by) + ' · releases in ' + penLeft(p) + ' day(s)' + (p.note ? ' · ' + p.note : '');
+const canPen = () => !!ME && !(ME.role === 'tech' && ME.access !== 'lead');
+const penMine = p => !!ME && (ME.access === 'admin' || ME.access === 'lead' || p.by === ME.email);
+function penHtml(p, day) {
+  const when = p.start ? t12(p.start) + (p.end ? '–' + t12(p.end) : '') : 'Time TBD', ap = window.asbcDtTasks && asbcDtTasks.canApprove(ME);
+  return `<div class="aev pen"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">✎ PENCILED IN · NOT BOOKED</span>${esc((p.number ? p.number + ' ' : '') + (p.name || ''))}</div>
+    <div class="meta">${day}${esc(when)} · ${esc(penWho(p))} · by ${esc(p.byName || nameOf(p.by))} · releases in ${penLeft(p)} day(s)</div>${p.note ? `<div class="desc">${esc(p.note)}</div>` : ''}
+    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${canPen() ? `<button class="btn" style="height:30px;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" data-penbook="${esc(p._id)}">${ap ? 'Book it' : 'Request booking'}</button>` : ''}${penMine(p) ? `<button class="btn" style="height:30px" data-penext="${esc(p._id)}">Hold 7 more days</button><button class="btn" style="height:30px" data-penrel="${esc(p._id)}">Release</button>` : ''}</div></div></div>`;
+}
+function penForm() {
+  document.querySelectorAll('.icbg').forEach(x => x.remove());
+  const bg = document.createElement('div'); bg.className = 'icbg';
+  const today = ymd(new Date()), def = SEL && SEL >= today ? SEL : today;
+  const techs = Object.entries(USERS).filter(([e, u]) => u && u.role === 'tech' && u.name).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Pencil in a date"><div class="ich"><div class="ict">✎ Pencil in a date</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
+    <div style="background:var(--tc-soft,#F1F4F8);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;white-space:pre-line">${esc(PEN_HELP)}</div>
+    <label for="pnProj">Opportunity or project</label><input id="pnProj" list="pnProjL" placeholder="Loading…" autocomplete="off" required><datalist id="pnProjL"></datalist>
+    <label for="pnTeam">Team</label><select id="pnTeam"><option value="">Choose a team</option>${Object.keys(TEAMS).sort().map(t => `<option value="${t}">${TEAMS[t].label}</option>`).join('')}</select>
+    <label>Technicians (optional)</label><div id="pnTechs" style="display:flex;gap:6px;flex-wrap:wrap">${techs.map(([e, u]) => `<label style="display:flex;align-items:center;gap:4px;font-weight:500;border:1px solid var(--tc-line,#E3E7EE);border-radius:8px;padding:4px 8px"><input type="checkbox" value="${esc(e)}" style="width:auto;height:auto">${esc(u.name)}</label>`).join('')}</div>
+    <div class="rqrow"><div><label for="pnD1">First day</label><input type="date" id="pnD1" required min="${today}" value="${def}"></div><div><label for="pnD2">Last day</label><input type="date" id="pnD2" min="${today}" value="${def}"></div></div>
+    <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="pnWk" checked style="width:auto;height:auto"> Weekdays only</label>
+    <div class="rqrow"><div><label for="pnS">Start (optional)</label><input type="time" id="pnS"></div><div><label for="pnE">End (optional)</label><input type="time" id="pnE"></div></div>
+    <label for="pnHold">Release automatically after</label><select id="pnHold"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select>
+    <label for="pnNote">Note (optional)</label><input id="pnNote" maxlength="200" placeholder="e.g. waiting on deposit, client deciding between two dates">
+    <div id="pnErr" style="color:var(--tc-bad,#B42318);font-size:13px;min-height:16px;margin-top:6px"></div>
+    <div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="submit" class="btn" id="pnGo" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF)">Pencil it in</button></div></form>`;
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
+  let OPPS = []; const optOf = o => (o.number ? o.number + ' — ' : '') + o.name;
+  db.collection('opportunities').get().then(s => { OPPS = s.docs.map(x => ({ opp: x.id, ...x.data() })).filter(o => o.name && !/lost/i.test((o.stage || '') + (o.stageGroup || ''))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    bg.querySelector('#pnProjL').innerHTML = OPPS.map(o => `<option value="${esc(optOf(o))}">${esc((o.stage || '') + (o.clientName ? ' · ' + o.clientName : '') + (o.owner ? ' · ' + o.owner : ''))}</option>`).join(''); bg.querySelector('#pnProj').placeholder = 'Type a number, name or client'; }).catch(() => {});
+  bg.querySelector('#pnD1').onchange = e => { const z = bg.querySelector('#pnD2'); if (!z.value || z.value < e.target.value) z.value = e.target.value; };
+  bg.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault(); const v = id => bg.querySelector('#' + id).value.trim(), err = bg.querySelector('#pnErr');
+    const o = OPPS.find(x => optOf(x) === v('pnProj')); if (!o && v('pnProj').length < 3) { err.textContent = 'Pick the opportunity or project.'; return; }
+    const techs = [...bg.querySelectorAll('#pnTechs input:checked')].map(x => x.value), team = v('pnTeam');
+    if (!team && !techs.length) { err.textContent = 'Pick a team or the technicians.'; return; }
+    const a = v('pnD1'), z = v('pnD2') || a, wk = bg.querySelector('#pnWk').checked, dates = [];
+    if (z < a) { err.textContent = 'The last day must be on or after the first day.'; return; }
+    for (let x = a; x <= z && dates.length < 31; x = addDay(x, 1)) { const w = new Date(x + 'T12:00:00').getDay(); if (!wk || (w > 0 && w < 6) || x === a) dates.push(x); }
+    if (v('pnE') && v('pnS') && v('pnE') <= v('pnS')) { err.textContent = 'The end time must be after the start.'; return; }
+    const d = { opp: o ? o.opp : '', number: o ? o.number || '' : '', name: o ? o.name : v('pnProj').slice(0, 120), client: o ? o.clientName || '' : '', team: team || '', techs, dates, start: v('pnS'), end: v('pnE'),
+      note: v('pnNote').slice(0, 200), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString(), expires: new Date(Date.now() + Number(v('pnHold')) * 864e5).toISOString(), status: 'active' };
+    bg.querySelector('#pnGo').disabled = true;
+    try { await db.collection('pencils').add(d); bg.remove(); flash('<b>Penciled in.</b> Everyone can see it; it releases itself in ' + v('pnHold') + ' days unless it\'s booked or extended.', true); setTimeout(() => location.reload(), 900); }
+    catch (x) { bg.querySelector('#pnGo').disabled = false; err.textContent = 'Could not save: ' + (x.code || x.message || x); }
+  });
+  document.body.appendChild(bg);
+}
+// v14.2.0 visit plan on the job card: each step and its days, with "Schedule next step"
+function planRow(q) {
+  const plan = q.plan, box = document.querySelector('.icbg .ic'); if (!plan || !box || !(plan.steps || []).length) return;
+  const today = ymd(new Date()), next = plan.steps.find(s => !(s.dates || []).length);
+  const st = s => !(s.dates || []).length ? '<span style="color:var(--tc-muted,#6B7280)">not scheduled</span>' : s.dates.every(d => d < today) ? '✓ ' + esc(s.dates.map(dayLbl).join(', ')) : 'scheduled ' + esc(dayLbl(s.dates[0])) + (s.dates.length > 1 ? ' +' + (s.dates.length - 1) : '');
+  const row = document.createElement('div'); row.className = 'icr';
+  row.innerHTML = `<div class="ick">Visit plan</div><div class="icv">${plan.steps.map((s, i) => `${i + 1}. <b>${esc(s.name)}</b> · ${st(s)}`).join('<br>')}
+    ${next && window.asbcDtTasks && asbcDtTasks.canSend(ME) ? `<div style="margin-top:6px"><button class="btn" id="planNext" style="height:32px;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)">Schedule next step: ${esc(next.name)}</button></div>` : !next ? '<div style="color:var(--tc-good,#0E7A4D);margin-top:4px">Every step is scheduled.</div>' : ''}</div>`;
+  box.insertBefore(row, box.lastElementChild);
+  const b = row.querySelector('#planNext'); if (b) b.onclick = () => { const p = q.project || {}; asbcDtTasks.form(ME, USERS, null, { project: { opp: p.dtoolsOpportunityId || '', number: p.dtoolsOppNumber || '', name: p.dtoolsProjectName || q.label || '' }, visit: next.name, people: ((q.schedule || {}).techs || []).map(nameOf) }); };
+}
 function holdHtml(r, day) {
   const can = canClear(r), when = r.start ? t12(r.start) + (r.end ? '–' + t12(r.end) : '') : 'Time TBD';
   return `<div class="aev hold"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">HOLD REQUEST</span>${esc(r.type)} · ${esc(reqWho(r))}${r.project ? ' · ' + esc((r.project.number ? r.project.number + ' ' : '') + r.project.name) : ''}</div>
@@ -485,6 +556,17 @@ function reqForm() {
   document.body.appendChild(bg); bg.querySelector(mine ? '#rqType' : '#rqTeam').focus();
 }
 document.getElementById('reqBtn').onclick = () => { if (ME) reqForm(); };
+document.getElementById('penBtn').onclick = () => { if (!ME) return; if (!canPen()) { alert('Installers can\'t pencil in dates. Ask Ivan, Eugene or Anthony.'); return; } penForm(); };  // v14.2.0
+document.getElementById('penHelp').onclick = e => { e.preventDefault(); alert(PEN_HELP); };
+document.getElementById('agenda').addEventListener('click', async e => {  // v14.2.0 penciled-in dates: book, extend, release
+  const bk = e.target.closest('[data-penbook]'), ex = e.target.closest('[data-penext]'), rl = e.target.closest('[data-penrel]'); if (!bk && !ex && !rl) return;
+  e.preventDefault(); e.stopPropagation(); const id = (bk || ex || rl).dataset.penbook || (bk || ex || rl).dataset.penext || (bk || ex || rl).dataset.penrel, p = PENS.find(x => x._id === id); if (!p) return;
+  if (bk) { asbcDtTasks.form(ME, USERS, (p.dates || [])[0], { penId: id, project: { opp: p.opp, number: p.number, name: p.name }, dates: p.dates, people: (p.techs || []).map(nameOf), start: p.start, end: p.end, desc: p.note || '' }); return; }
+  try { const ref = db.collection('pencils').doc(id);
+    if (ex) { const exp = new Date(Math.max(Date.now(), Date.parse(p.expires)) + 7 * 864e5).toISOString(); await ref.update({ expires: exp }); flash('<b>Held 7 more days.</b>', true); }
+    else { if (!confirm('Release this penciled-in date? The crew becomes free to book.')) return; await ref.update({ status: 'released', releasedBy: ME.email, releasedAt: new Date().toISOString() }); flash('<b>Released.</b>', true); }
+    setTimeout(() => location.reload(), 700); } catch (x) { alert('Could not update: ' + (x.code || x.message || x)); }
+}, true);
 // v13.9.0 "Schedule it" on a hold: opens Schedule job filled in from the request; once it's on the calendar the hold clears itself
 document.getElementById('agenda').addEventListener('click', e => { const b = e.target.closest('[data-rqsched]'); if (!b || !window.asbcDtTasks) return; e.preventDefault(); e.stopPropagation();
   const r = REQS.find(x => x._id === b.dataset.rqsched); if (!r) return;
@@ -640,6 +722,7 @@ function infoJob(id) {
     pdf: p.proposalPdf, files: p.files || [], parts: (q.staged || {}).all ? '<span style="color:var(--tc-good,#0E7A4D)">All products staged (marked by ' + esc((q.staged.byName || '').split(' ')[0]) + ')</span>' : partsTxt(q.parts),  /* v13.8.0 */ wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
   clientMailRow(q);  /* v11.47.0 */
   stagedRow(q);  /* v13.8.0 */
+  planRow(q);  /* v14.2.0 */
   schedRow(q);  /* v14.0.0 */
 }
 /* v13.8.0 the job's sales rep (or store leadership / management / admin) confirms all products are staged: quote.staged */
@@ -807,6 +890,7 @@ firebase.auth().onAuthStateChanged(async u => {
   const calP = db.collection('calendar').get().catch(() => null);  // v14.1.0 one doc per job: always current
   const pdP = ['admin', 'management', 'director', 'assistant'].includes(ME.access) ? db.collection('pipeline').doc('data').get().catch(() => null) : Promise.resolve(null);
   const rqP = db.collection('teamRequests').where('status', '==', 'hold').get().catch(() => null);
+  const pnP = db.collection('pencils').where('status', '==', 'active').get().catch(() => null);  // v14.2.0
   const tdP = db.collection('techDays').where('to', '>=', ymd(new Date(Date.now() - 62 * 864e5))).get().catch(() => null);  // v11.73.0
   const docs = (await qP).docs;
   JOBS = docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.jobDeleted && !q.isTemplate && ((q.schedule || {}).dates || []).length);
@@ -824,6 +908,7 @@ firebase.auth().onAuthStateChanged(async u => {
   try { CONF = window.asbcConflicts ? asbcConflicts(ALLEV.filter(e => e.date >= ymd(new Date())), USERS) : []; } catch (e) { CONF = []; }  // v9.3.0
   if (['admin', 'management', 'director', 'assistant'].includes(ME.access)) try { const pd = await pdP; if (!pd) throw 0; PIPE = pd.exists ? (JSON.parse(pd.data().json || '{}').projects || {}) : {}; Object.values(PIPE).forEach(p => { if (p.url) PURL[pfold(p.name)] = p.url; }); } catch (e) {}  // v10.3.0
   try { REQS = (await rqP).docs.map(d => ({ _id: d.id, ...d.data() })); } catch (e) { REQS = []; }  /* v11.42.0 */
+  try { const nowI = new Date().toISOString(); PENS = (await pnP).docs.map(d => ({ _id: d.id, ...d.data() })).filter(p => (p.expires || '') >= nowI); } catch (e) { PENS = []; }  /* v14.2.0 expired ones release themselves */
   try { DAYS = (await tdP).docs.map(d => ({ _id: d.id, ...d.data() })).filter(x => !x.removed); } catch (e) { DAYS = []; }  /* v11.73.0; v11.74.0 removed = waiting for D-Tools cancel */
   if (canDays()) { const b = document.getElementById('daysBtn'); b.style.display = ''; b.onclick = () => { MARK = MARK ? null : { type: 'off', people: ME.role === 'tech' ? [fn1(ME.email)].filter(n => allTechs().includes(n)) : [] }; markBar(); if (MARK) document.getElementById('markBar').scrollIntoView({ block: 'nearest' }); }; }
   await loadPend();  // v11.68.0

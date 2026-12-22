@@ -16,6 +16,10 @@
     { label: 'Trim / finish', name: 'Trim', start: '09:00', end: '17:00' },
     { label: 'Programming', name: 'Programming', start: '09:00', end: '13:00' },
     { label: 'Service call', name: 'Service Call', start: '09:00', end: '12:00' }];
+  // v14.2.0 visit plans: a project's visits in order. quote.plan {name, steps: [{name, dates: []}]}; a step is scheduled once it has days
+  const PLANS = { phased: { label: 'Rough-in → Trim → Programming', steps: ['Rough-In', 'Trim', 'Programming'] },
+    full: { label: 'Rough-in → Trim → Install → Programming', steps: ['Rough-In', 'Trim', 'Install', 'Programming'] },
+    install: { label: 'Install → Programming', steps: ['Install', 'Programming'] } };
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const day = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
   const span = ds => ds.length > 1 ? day(ds[0]) + ' – ' + day(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : day(ds[0]);
@@ -87,6 +91,12 @@
         if (a == null || c == null || (a < f && c < b)) out.push(hit.map(nm).join(', ') + ' already on ' + (e.name || 'a job') + ' · ' + day(d) + (e.start ? ' ' + t12(e.start) + (e.end ? '–' + t12(e.end) : '') : ' (all day)'));
       }
     }
+    try {  // v14.2.0 penciled-in dates (not booked) on the same crew and day
+      const TM = { ivan: 'LA', mina: 'LA', joseph: 'SF', eugene: 'SF' }, teamOf = e => TM[String(((users || {})[e] || {}).name || '').split(' ')[0].toLowerCase()] || '', nowI = new Date().toISOString();
+      for (const d0 of (await db().collection('pencils').where('status', '==', 'active').get()).docs) { const p = d0.data(); if ((p.expires || '') < nowI) continue;
+        const who = (next.techs || []).filter(t => (p.techs || []).length ? p.techs.includes(t) : (p.team && teamOf(t) === p.team));
+        const days = (next.dates || []).filter(d => (p.dates || []).includes(d)); if (who.length && days.length) out.push(who.map(nm).join(', ') + ' penciled in for ' + (p.name || 'a deal') + ' by ' + String(p.byName || '').split(' ')[0] + ' · ' + days.map(day).join(', ')); }
+    } catch (e) {}
     const names = (next.techs || []).map(e => ((users || {})[e] || {}).name).filter(Boolean);
     return [...new Set(out.concat(window.asbcDayConflicts ? asbcDayConflicts(names, next.dates || []) : []))];
   }
@@ -149,6 +159,13 @@
         schedule: { dates, techs, start: x.start || '', end: x.end || '', times, notes: note ? [note] : [], kind: fu ? 'followup' : 'job', visit: x.name || '', native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '',
           history: [{ at: now, by: me, byName: x.byName || me, action: 'scheduled (' + (x.name || 'visit') + ')', before: snap({}), after: snap({ dates, techs, times }) }] } }, { merge: true });
     }
+    if (!fu) try {  // v14.2.0 visit plan: start it (x.plan) and put this visit's days on its step
+      const cur = ((await ref.get()).data() || {}).plan || null, tpl = PLANS[x.plan];
+      let plan = cur || (tpl ? { name: tpl.label, key: x.plan, steps: tpl.steps.map(n => ({ name: n, dates: [] })) } : null);
+      if (plan) { const nm = String(x.name || '').toLowerCase(), st = plan.steps.find(s => s.name.toLowerCase() === nm && !(s.dates || []).length) || plan.steps.find(s => s.name.toLowerCase() === nm);
+        if (st) st.dates = [...new Set((st.dates || []).concat(dates))].sort(); await ref.set({ plan }, { merge: true }); }
+    } catch (e) { console.warn('visit plan', e); }
+    if (x.fromPencil) await db().collection('pencils').doc(x.fromPencil).update({ status: 'booked', bookedAt: now, bookedQuote: ref.id }).catch(() => {});  // v14.2.0
     const st = dates.some(d => d >= ymd(new Date())) && techs.length ? await notify({ kind: 'schedule', quote: ref.id, change }) : '';
     return { ok: true, quote: ref.id, change, notified: st, notFound: others, at: now };
   }
@@ -173,6 +190,8 @@
       <label>What are you scheduling?</label><div style="display:flex;gap:6px;flex-wrap:wrap"><label style="${chip}"><input type="radio" name="dtKind" value="job" checked style="width:auto;height:auto">Job on a project</label><label style="${chip}"><input type="radio" name="dtKind" value="followup" style="width:auto;height:auto">Follow-up on a completed project</label></div>
       <label for="dtProj" id="dtProjLbl">Project (won, in delivery)</label><input id="dtProj" list="dtProjL" placeholder="Loading projects…" autocomplete="off" required><datalist id="dtProjL"></datalist>
       <div id="dtJobOnly">
+      <label for="dtPlan">Visit plan (optional)</label><select id="dtPlan"><option value="">Single visit</option>${Object.entries(PLANS).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('')}</select>
+      <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:2px">A plan lists the project's visits in order. You schedule the first one now; the job card then shows what's next with a <b>Schedule next step</b> button.</div>
       <label for="dtPre">Template</label><select id="dtPre">${PRESETS.map((p, i) => `<option value="${i}">${esc(p.label)}</option>`).join('')}<option value="">Custom</option></select>
       <label for="dtName">What's the visit?</label><input id="dtName" required>
       </div>
@@ -193,6 +212,7 @@
     const $ = id => bg.querySelector('#' + id);
     const pre = () => { const p = PRESETS[$('dtPre').value]; if (!p) return; $('dtName').value = p.name; $('dtS').value = p.start; $('dtE').value = p.end; };
     $('dtPre').onchange = pre; pre();
+    $('dtPlan').onchange = () => { const p = PLANS[$('dtPlan').value]; if (!p) return; const i = PRESETS.findIndex(x => x.name === p.steps[0]); if (i >= 0) { $('dtPre').value = String(i); pre(); } };
     $('dtD1').onchange = e => { if (!$('dtD2').value || $('dtD2').value < e.target.value) $('dtD2').value = e.target.value; };
     let PROJ = [];
     try { PROJ = (await db().collection('opportunities').where('stageGroup', '==', 'In Progress').get()).docs.map(d => ({ opp: d.id, ...d.data() })).filter(p => !/lost|on hold/i.test(p.stage || '')).sort((a, b) => String(a.name).localeCompare(String(b.name))); } catch (e) {}
@@ -220,6 +240,7 @@
       if (hit) $('dtProj').value = optOf(hit); else if (p.name) { bg.querySelector('input[name="dtKind"][value="followup"]').checked = true; await setKind(); $('dtProj').value = (p.number ? p.number + ' — ' : '') + p.name; }
       const ds = (PRE.dates || []).slice().sort(); if (ds[0]) { $('dtD1').value = ds[0]; $('dtD2').value = ds[ds.length - 1]; }
       if (/repair|service/i.test(PRE.type || '')) { $('dtPre').value = '4'; pre(); }
+      if (PRE.visit) { const i = PRESETS.findIndex(p => p.name.toLowerCase() === String(PRE.visit).toLowerCase()); if (i >= 0) { $('dtPre').value = String(i); pre(); } else { $('dtPre').value = ''; $('dtName').value = PRE.visit; } }  // v14.2.0 next plan step
       if (PRE.start) $('dtS').value = PRE.start; if (PRE.end) $('dtE').value = PRE.end; else if (PRE.start) { const [h, m] = PRE.start.split(':').map(Number); $('dtE').value = String(Math.min(h + 4, 23)).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
       bg.querySelectorAll('#dtPeople input').forEach(c => { c.checked = (PRE.people || []).includes(c.value); });
       $('dtDesc').value = String(PRE.desc || '').slice(0, 1000);
@@ -251,9 +272,11 @@
       const d = { kind: fu ? 'followup' : 'job', status: direct ? 'approved' : 'requested', number: p.number || '', pname: p.name || '', opp: p.opp || '', client: p.clientName || '', rep: p.rep || '',
         name: fu ? 'Follow-up' : v('dtName').slice(0, 120), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
       if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }
+      if (!fu && $('dtPlan').value) d.plan = $('dtPlan').value;  // v14.2.0
       $('dtGo').disabled = true; err.textContent = '';
       try {
         if (PRE && PRE.reqId) d.fromRequest = PRE.reqId;
+        if (PRE && PRE.penId) d.fromPencil = PRE.penId;  // v14.2.0
         const ref = await COL().add(d); let msg = 'Sent for approval (Anthony, Ivan or Eugene). It shows as pending on the calendar.';
         if (!direct) notify({ kind: 'schedReq', req: ref.id });
         if (direct) { try { const r = await apply(Object.assign({ id: ref.id }, d), USERS); await ref.set({ status: 'done', result: r }, { merge: true }).catch(() => {}); changed = true;

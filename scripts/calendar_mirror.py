@@ -85,6 +85,39 @@ def main():
         if k not in want and k != '_meta': fs.call('calendar/' + k, 'DELETE'); dl += 1
     fs.call('calendar/_meta', 'PATCH', {'fields': {'at': deep(now), 'by': deep('calendar_mirror.py'), 'docs': deep(len(want))}})
     print(f'calendar collection: {w} written, {dl} removed, {len(want)} docs')
+    try: backup_csv(events, users, quotes, today)
+    except Exception as ex: print('::warning::calendar backup failed:', ex)
+
+def backup_csv(events, users, quotes, today):
+    # v14.2.0 once a day (first run after 8 PM Pacific): the next 90 days (and last 7) as a spreadsheet in SharePoint,
+    # ASBC Projects > Documents > Calendar Backups > calendar-YYYY-MM-DD.csv, through the relay (/spfile -> SP_HOOK)
+    import csv, io, base64, urllib.request
+    lt = datetime.now(timezone.utc).astimezone(PT)
+    if lt.hour < 20 or (get('config/calBackup') or {}).get('sent') == today: return
+    hi = (datetime.fromisoformat(today) + timedelta(days=90)).date().isoformat()
+    qmap = dict(quotes)
+    rows = [['Date', 'Start', 'End', 'Project #', 'Project', 'Client', 'Crew', 'Visit', 'Address', 'Staged', 'Report', 'Notes', 'Source']]
+    for e in sorted(events, key=lambda x: (x.get('date') or '', x.get('start') or '')):
+        if (e.get('date') or '') > hi: continue
+        q = qmap.get(e.get('job')) or {}; sc = q.get('schedule') or {}
+        rows.append([e.get('date'), e.get('start'), e.get('end'), e.get('number'), e.get('name'), e.get('client'), ', '.join(e.get('people') or e.get('crew') or []),
+                     sc.get('visit') or ('Follow-up' if sc.get('kind') == 'followup' else ''), e.get('address'), 'yes' if (q.get('staged') or {}).get('all') else '',
+                     'submitted' if (q.get('job') or {}).get('submittedAt') else '', e.get('desc'), 'older D-Tools event' if e.get('legacy') else 'ASBC Tools'])
+    try:
+        for d in fs.list_docs('pencils'):
+            p = fs.fields(d)
+            if p.get('status') != 'active' or (p.get('expires') or '') < datetime.now(timezone.utc).isoformat(): continue
+            crew = ', '.join((users.get(t) or {}).get('name') or t for t in (p.get('techs') or [])) or (p.get('team') or '') + ' team'
+            for dd in p.get('dates') or []: rows.append([dd, p.get('start'), p.get('end'), p.get('number'), p.get('name'), p.get('client'), crew, 'PENCILED IN (not booked)', '', '', '', p.get('note'), 'penciled by ' + (p.get('byName') or '')])
+    except Exception as ex: print('pencils for backup:', ex)
+    buf = io.StringIO(); csv.writer(buf).writerows([[('' if c is None else str(c)) for c in r] for r in rows])
+    from daily_alerts import token
+    tok = token()
+    body = json.dumps({'folder': 'Calendar Backups', 'name': f'calendar-{today}.csv', 'content': base64.b64encode(buf.getvalue().encode('utf-8-sig')).decode()}).encode()
+    req = urllib.request.Request('https://yellow-cloud-830a.a-ward-612.workers.dev/spfile', method='POST', data=body, headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok, 'User-Agent': 'asbc-cal-backup'})
+    with urllib.request.urlopen(req, timeout=60) as r: res = json.loads(r.read().decode() or '{}')
+    print('calendar backup:', len(rows) - 1, 'rows ->', res)
+    if res.get('ok'): fs.call('config/calBackup', 'PATCH', {'fields': {'sent': deep(today), 'rows': deep(len(rows) - 1)}}, params={'updateMask.fieldPaths': ['sent', 'rows']})
 
 if __name__ == '__main__':
     main()

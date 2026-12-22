@@ -886,3 +886,18 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Drag to reschedule (4): Anthony / Ivan / Eugene drag a job's day onto another day (desktop); same clash check, history, crew message.
 - Quick actions (19): right-click a job (long-press on phone/tablet): open card, edit schedule, move this day to…, history, mark all
   products staged, open job page, directions, copy address.
+
+## v14.2.0 (Dec 21, 2026): Calendar round 3 (visit plans, penciled-in dates, nightly calendar backup)
+- Visit plans (5): Schedule job has "Visit plan": Rough-in → Trim → Programming, Rough-in → Trim → Install → Programming, or
+  Install → Programming. Saved on the job as quote.plan {name, key, steps: [{name, dates}]}; each scheduled visit fills its step. The
+  job card lists the steps (✓ done / scheduled / not scheduled) with "Schedule next step" (Schedule job filled in with the project,
+  visit and last crew).
+- Penciled-in dates (6): "✎ Pencil in" on the calendar (everyone except installers): holds a team or techs for a deal that isn't won
+  yet, with a plain explanation in the form and a "what's this?" link in the legend. Dashed on the calendar for everyone; a warning
+  when anyone books that crew that day (Schedule job, Edit schedule, drag); releases itself after 3/7/14/30 days unless booked or
+  extended. Book it (Anthony / Ivan / Eugene) or Request booking (others) opens Schedule job filled in; once on the calendar the pencil
+  is marked booked. Firestore `pencils` {opp, number, name, client, team, techs, dates, start, end, note, by, byName, at, expires, status}.
+- Nightly calendar backup (13): calendar_mirror.py, first run after 8 PM Pacific each day, saves the last 7 + next 90 days (jobs and
+  penciled-in dates) as "calendar-YYYY-MM-DD.csv" in ASBC Projects > Documents > Calendar Backups, through the relay's new /spfile
+  (service account only) and the SP_HOOK flow. config/calBackup.sent records the day.
+- Rules: pencils; leads may also set a job's plan and staged fields.

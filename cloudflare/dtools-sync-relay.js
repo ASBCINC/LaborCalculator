@@ -1005,6 +1005,16 @@ export default {
       if (request.method === 'POST') return recapRoute(request, env);
       return new Response('Not found', { status: 404 });
     }
+    if (path === '/spfile' && request.method === 'POST') {  // v14.2.0 nightly calendar backup (service account only) -> SP_HOOK, folder "Calendar Backups"
+      const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { 'Content-Type': 'application/json' } });
+      const sa = await saCaller((request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')); if (!sa) return json({ error: 'service account only' }, 403);
+      if (!env.SP_HOOK) return json({ error: 'SP_HOOK not set' }, 500);
+      let b = {}; try { b = await request.json(); } catch (e) {}
+      const folder = String(b.folder || ''), name = String(b.name || ''), content = String(b.content || '');
+      if (!/^Calendar Backups(\/[\w .-]{1,40})?$/.test(folder) || !/^[\w .-]{1,80}\.csv$/.test(name) || !content || content.length > 4e6) return json({ error: 'bad file' }, 400);
+      const r = await fetch(env.SP_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, name, content }) });
+      return json({ ok: r.status < 300, status: r.status });
+    }
     if (path === '/photo') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return photoRoute(request, env);
