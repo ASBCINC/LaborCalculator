@@ -150,6 +150,7 @@
       if (open[0]) { ref = open[0].ref; q = open[0].data(); }
     }
     if (ref) {
+      if (x.rep && !(q.project || {}).salesManagerName) await ref.update({ 'project.salesManagerName': x.rep }).catch(e => console.warn('rep', e));  // v14.7.0
       const sc = q.schedule || {}; change = (sc.dates || []).length ? 'updated' : 'new';
       const nd = [...new Set((sc.dates || []).concat(dates))].sort();
       await ref.set({ status: 'scheduled', schedule: { dates: nd, techs: [...new Set((sc.techs || []).concat(techs))], start: sc.start || x.start || '', end: sc.end || x.end || '',
@@ -217,6 +218,8 @@
         if (s.address || s.phone || s.email) return s; } } catch (e) {}
     return null;
   }
+  // v14.7.0 sales reps (and store leadership) for the Sales rep pickers
+  const repNames = USERS => [...new Set(Object.entries(USERS || {}).filter(([e, u]) => u && u.name && ['manager', 'director', 'assistant'].includes(window.ASBCRoles ? ASBCRoles.accessOf(u, e) : u.access)).map(([e, u]) => u.name))].sort();
   async function form(ME, USERS, SEL, PRE) {  // v13.9.0 PRE: filled in from a team scheduling request {reqId, project, dates, people, start, end, desc, type}
     document.querySelectorAll('.icbg').forEach(x => x.remove());
     const bg = document.createElement('div'); bg.className = 'icbg';
@@ -226,6 +229,8 @@
     bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Schedule job" style="max-height:92vh;overflow:auto"><div class="ich"><div class="ict">Schedule job</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
       <label>What are you scheduling?</label><div style="display:flex;gap:6px;flex-wrap:wrap"><label style="${chip}"><input type="radio" name="dtKind" value="job" checked style="width:auto;height:auto">Job on a project</label><label style="${chip}"><input type="radio" name="dtKind" value="followup" style="width:auto;height:auto">Follow-up on a completed project</label></div>
       <label for="dtProj" id="dtProjLbl">Project (won, in delivery)</label><input id="dtProj" list="dtProjL" placeholder="Loading projects…" autocomplete="off" required><datalist id="dtProjL"></datalist>
+      <label for="dtRep">Sales rep</label><select id="dtRep"><option value="">No sales rep</option>${repNames(USERS).map(n => `<option>${esc(n)}</option>`).join('')}</select>
+      <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:2px">Filled in from the project when we know it. Pick one if it's blank: they get the job updates and are CC'd on the client email.</div>
       <div id="dtJobOnly">
       <label for="dtPlan">Visit plan (optional)</label><select id="dtPlan"><option value="">Single visit</option>${Object.entries(PLANS).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('')}</select>
       <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:2px">A plan lists the project's visits in order. You schedule the first one now; the job card then shows what's next with a <b>Schedule next step</b> button.</div>
@@ -287,7 +292,8 @@
     }
     // v14.6.0 picking a project fills in the address / contact we already have for it
     $('dtProj').addEventListener('change', async () => { const typed = $('dtProj').value.trim(), p = PROJ.find(x => optOf(x) === typed) || ((DONE || []).find(x => optOf(x) === typed));
-      if (!p) return; const s = await siteLookup({ opp: p.opp, number: p.number, name: p.name }); if (s) siteFill(bg, 'dt', s, false); });
+      if (!p) return; const rp = p.owner || p.rep || ''; if (rp && !$('dtRep').value) { const o = [...$('dtRep').options].find(x => x.value && (x.value === rp || fold(x.value) === fold(rp))); if (o) $('dtRep').value = o.value; else { $('dtRep').insertAdjacentHTML('beforeend', `<option>${esc(rp)}</option>`); $('dtRep').value = rp; } }  // v14.7.0
+      const s = await siteLookup({ opp: p.opp, number: p.number, name: p.name }); if (s) siteFill(bg, 'dt', s, false); });
     if (PRE && PRE.project && !PRE.site) siteLookup(PRE.project).then(s => s && siteFill(bg, 'dt', s, false));
     bg.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault(); const err = $('dtErr'), v = id => $(id).value.trim();
@@ -318,6 +324,7 @@
         name: fu ? 'Follow-up' : v('dtName').slice(0, 120), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
       if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }
       if (site) d.site = site;  // v14.6.0
+      if ($('dtRep').value) d.rep = $('dtRep').value;  // v14.7.0 picked or confirmed sales rep
       if (PRE && PRE.reqBy) { d.requestedBy = PRE.reqBy; d.requestedByName = PRE.reqByName || ''; }  // v14.6.3 a team request: the rep who sent it
       if (!fu && $('dtPlan').value) d.plan = $('dtPlan').value;  // v14.2.0
       $('dtGo').disabled = true; err.textContent = '';
@@ -384,10 +391,12 @@
   const canSite = (me, q) => !!me && (['admin', 'management', 'director', 'assistant', 'lead'].includes(me.access) || !!me.canSchedule || (!!me.name && ((q && q.project) || {}).salesManagerName === me.name));
   const siteOf = q => { const p = (q && q.project) || {}, c = p.clientContact || {}, sc = (q && q.schedule) || {}, k = sc.contact || {};
     return { address: sc.address || p.siteAddress || '', name: k.name || c.name || '', phone: k.phone || c.phone || '', email: k.email || c.email || '' }; };
-  function siteEdit(qid, q, ME, done) {
+  function siteEdit(qid, q, ME, done, USERS) {  // v14.7.0 + sales rep
     const bg = document.createElement('div'); bg.className = 'icbg'; bg.style.zIndex = '1001';
-    bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Site and client contact" style="max-width:460px"><div class="ich"><div class="ict">Site &amp; client contact</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
-      <div style="color:var(--tc-muted,#4B5563);font-size:13px">${esc(((q.project || {}).dtoolsProjectName) || q.label || '')}</div>${siteHtml('se', true, false)}
+    bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Site and client contact" style="max-width:460px"><div class="ich"><div class="ict">Sales rep, site &amp; client contact</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
+      <div style="color:var(--tc-muted,#4B5563);font-size:13px">${esc(((q.project || {}).dtoolsProjectName) || q.label || '')}</div>
+      <label for="seRep">Sales rep</label><select id="seRep"><option value="">No sales rep</option>${[...new Set(repNames(USERS || window.__asbcUsers || {}).concat((q.project || {}).salesManagerName ? [q.project.salesManagerName] : []))].sort().map(n => `<option ${n === (q.project || {}).salesManagerName ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      ${siteHtml('se', true, false)}
       <div id="seErr" style="color:var(--tc-bad,#B42318);font-size:13px;min-height:16px;margin-top:6px"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="submit" class="btn" id="seGo" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF)">Save</button></div></form>`;
     bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
@@ -400,9 +409,10 @@
       const contact = {}; ['name', 'phone', 'email'].forEach(k => { if (v[k]) contact[k] = v[k]; });
       bg.querySelector('#seGo').disabled = true;
       try {
-        await db().collection('quotes').doc(qid).update({ 'schedule.address': v.address || '', 'schedule.contact': contact, 'schedule.updatedAt': now, 'schedule.updatedBy': ME.email,  // update: a cleared field really clears
+        const rep = bg.querySelector('#seRep').value, repCh = rep !== ((q.project || {}).salesManagerName || '');
+        await db().collection('quotes').doc(qid).update({ ...(repCh ? { 'project.salesManagerName': rep } : {}), 'schedule.address': v.address || '', 'schedule.contact': contact, 'schedule.updatedAt': now, 'schedule.updatedBy': ME.email,  // update: a cleared field really clears
           'schedule.history': (sc.history || []).concat({ at: now, by: ME.email, byName: ME.name || ME.email, action: 'site / contact updated', before: snap(sc), after: snap(sc) }).slice(-30) });
-        q.schedule = Object.assign({}, sc, { address: v.address || '', contact }); await mirrorAfter(ME, qid);
+        q.schedule = Object.assign({}, sc, { address: v.address || '', contact }); if (repCh) q.project = Object.assign({}, q.project || {}, { salesManagerName: rep }); await mirrorAfter(ME, qid);
         bg.remove(); if (done) done(q);
       } catch (x) { bg.querySelector('#seGo').disabled = false; err.textContent = 'Could not save: ' + (x.code || x.message || x); }
     });

@@ -160,7 +160,9 @@ service cloud.firestore {
     match /quotes/{id} {
       allow read: if approved() && (!installer() || scheduler() || em() in resource.data.schedule.techs);  // v13.2.0 leads see every job to schedule
       allow update: if approved() && (!installer() || em() in resource.data.schedule.techs || joinSelf()
-        || (scheduler() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule', 'status', 'updatedAt', 'plan', 'staged', 'attachments'])));  // v13.2.0 Schedule job (v14.2.0 + visit plan, staging)
+        || (scheduler() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule', 'status', 'updatedAt', 'plan', 'staged', 'attachments']))
+        || (scheduler() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule', 'updatedAt', 'project'])
+            && request.resource.data.project.diff(resource.data.get('project', {})).affectedKeys().hasOnly(['salesManagerName'])));  // v14.7.0 leads / schedulers may set the sales rep  // v13.2.0 Schedule job (v14.2.0 + visit plan, staging)
       allow create: if approved() && (!installer() || em() in request.resource.data.schedule.techs
         || (scheduler() && request.resource.data.counted == 'asbc-schedule'));  // v13.2.0 a lead's Schedule job makes the job
       allow delete: if approved() && !installer();

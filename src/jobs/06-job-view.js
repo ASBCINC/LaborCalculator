@@ -91,12 +91,13 @@ const canStage = q => ['admin', 'management', 'director', 'assistant'].includes(
 // v14.6.1 site address / client contact, editable by the office, leads, schedulers and the job's rep
 function siteCard(q) {
   if (!window.asbcSite || !asbcSite.can(ME, q)) return ''; const s = asbcSite.of(q), has = s.address || s.name || s.phone || s.email;
-  return `<div class="card" id="siteCard"><div class="sect" style="margin-top:0">Site &amp; client contact</div>
+  const rp = (q.project || {}).salesManagerName || '';
+  return `<div class="card" id="siteCard"><div class="sect" style="margin-top:0">Sales rep, site &amp; client contact</div><div class="qmeta"${rp ? '' : ' style="color:var(--tc-bad,#B42318)"'}>${rp ? 'Sales rep: ' + esc(rp) : 'No sales rep'}</div>
     ${has ? `<div class="qmeta">${s.address ? '📍 ' + esc(s.address) : 'No address'}</div><div class="qmeta">${esc([s.name, s.phone, s.email].filter(Boolean).join(' · ') || 'No contact')}</div>` : '<div class="qmeta" style="color:var(--tc-bad,#B42318)">Missing: add the address and client contact.</div>'}
-    <div class="qactions no-print"><button class="qbtn" id="siteJob">Edit address &amp; contact</button></div></div>`;
+    <div class="qactions no-print"><button class="qbtn" id="siteJob">Edit rep, address &amp; contact</button></div></div>`;
 }
 document.addEventListener('click', e => { if (!e.target.closest('#siteJob') || typeof Q === 'undefined' || !Q || !REF || !window.asbcSite) return;
-  asbcSite.edit(REF.id, Q, ME, () => { const el = document.getElementById('siteCard'); if (el) el.outerHTML = siteCard(Q); }); });
+  asbcSite.edit(REF.id, Q, ME, () => { const el = document.getElementById('siteCard'); if (el) el.outerHTML = siteCard(Q); }, typeof USERS !== 'undefined' ? USERS : (window.__asbcUsers || {})); });
 // v14.4.0 backup PDFs (proposal, drawings) and pictures uploaded by the office or the crew lead (attach.js)
 function filesCard(q) {
   if (!window.asbcAttach) return ''; const can = asbcAttach.canUpload(ME, q), body = asbcAttach.html(q); if (!can && !body) return '';

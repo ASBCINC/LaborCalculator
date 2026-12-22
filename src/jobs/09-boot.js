@@ -52,7 +52,7 @@ firebase.auth().onAuthStateChanged(async (u) => {
   const email = (u.email || '').toLowerCase();
   const p = USERS[email] || (email === 'a.ward@asbc.us' ? { name: 'Anthony Ward', role: 'admin' } : null);
   if (!p) { app().innerHTML = '<div class="empty">' + esc(email) + ' is not approved yet. Ask Anthony.</div>'; return; }
-  ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email) };
+  ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email), canSchedule: !!p.canSchedule };  // v14.7.0 canSchedule
   window.ASBCDiag && ASBCDiag.stage('users and catalog loaded');
   if (!ASBCRoles.can(ME.access, 'recaps')) {  // v8.29.0 roles. v11.33.0 sales reps and directors open a job link (Teams alert, Outlook) as the job card on the Install Calendar
     const jq = new URLSearchParams(location.search).get('quote');

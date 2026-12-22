@@ -969,3 +969,10 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   request or "Book it" on a pencil, the rep who sent it).
 - Client appointment email: that rep (when a sales rep / store director / assistant and not already the project's rep) is CC'd,
   named under "Your sales consultant" and in the "contact …" line, and can send the email themselves.
+
+## v14.7.0 (Dec 21, 2026): Sales rep on follow-ups and jobs
+- Schedule job (jobs and follow-ups): "Sales rep" picker (sales reps, store directors and assistants), prefilled from the project
+  when known; saved as project.salesManagerName on the new job, or set on an existing job that has none.
+- After booking: the calendar job card "Rep, site & contact" row and the job page card now also edit the sales rep; missing rep
+  shows in red. Rules: leads / schedulers may change project.salesManagerName only.
+- Requesting-rep check (client email CC) and rep lists use the role defaults (reps without an explicit access are sales reps).

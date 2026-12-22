@@ -480,7 +480,7 @@ async function clientEmail(request, env) {
   const admin = caller === String(env.ADMIN_EMAIL || '-').toLowerCase() || me.role === 'admin' || me.access === 'admin';
   const repEmail = J.repName ? byName(J.repName) : '';
   // v14.6.3 the sales rep who asked for the visit (Schedule job / team request / pencil), if not the project's rep: CC'd and named
-  const ru = J.reqBy && users[J.reqBy], reqRep = ru && ['manager', 'director', 'assistant'].includes(ru.access) && J.reqBy !== repEmail ? J.reqBy : '';
+  const ru = J.reqBy && users[J.reqBy], reqRep = ru && ['manager', 'director', 'assistant'].includes(ru.access || (ru.role === 'tech' || ru.role === 'admin' ? '' : ru.allQuotes ? 'director' : 'manager')) && J.reqBy !== repEmail ? J.reqBy : '';
   if (!(admin || ['management', 'director', 'assistant'].includes(me.access) || (repEmail && caller === repEmail) || (reqRep && caller === reqRep))) return json({ error: 'only admins, store directors or the job\'s sales rep can email the client' }, 403);
   const dates = J.dates;
   if (!dates.length) return json({ error: 'this job has no scheduled dates yet' }, 409);

@@ -472,10 +472,10 @@ function penForm() {
 // v14.6.1 edit the site address / client contact after the job is on the calendar
 function siteRow(q) {
   const box = document.querySelector('.icbg .ic'); if (!box || !window.asbcSite || !asbcSite.can(ME, q)) return;
-  const s = asbcSite.of(q), row = document.createElement('div'); row.className = 'icr';
-  row.innerHTML = `<div class="ick">Site &amp; contact</div><div class="icv">${s.address || s.name || s.phone || s.email ? esc([s.address, [s.name, s.phone, s.email].filter(Boolean).join(' · ')].filter(Boolean).join(' — ')) : '<span style="color:var(--tc-bad,#B42318)">Missing: add the address and client contact</span>'}
-    <div style="margin-top:6px"><button class="btn" id="siteGo" style="height:32px">Edit address &amp; contact</button></div></div>`;
-  row.querySelector('#siteGo').onclick = () => asbcSite.edit(q._id, q, ME, () => { flash('<b>Saved.</b> Address and contact updated.', true); setTimeout(() => location.reload(), 700); });
+  const s = asbcSite.of(q), rp = (q.project || {}).salesManagerName || '', row = document.createElement('div'); row.className = 'icr';
+  row.innerHTML = `<div class="ick">Rep, site &amp; contact</div><div class="icv">${rp ? '<div>Rep: ' + esc(rp) + '</div>' : '<div style="color:var(--tc-bad,#B42318)">No sales rep</div>'}${s.address || s.name || s.phone || s.email ? esc([s.address, [s.name, s.phone, s.email].filter(Boolean).join(' · ')].filter(Boolean).join(' — ')) : '<span style="color:var(--tc-bad,#B42318)">Missing: add the address and client contact</span>'}
+    <div style="margin-top:6px"><button class="btn" id="siteGo" style="height:32px">Edit rep, address &amp; contact</button></div></div>`;
+  row.querySelector('#siteGo').onclick = () => asbcSite.edit(q._id, q, ME, () => { flash('<b>Saved.</b> Sales rep, address and contact updated.', true); setTimeout(() => location.reload(), 700); }, USERS);
   box.insertBefore(row, box.lastElementChild);
 }
 // v14.4.0 backup files: uploaded PDFs (proposal, drawings) and pictures on the job (attach.js)
