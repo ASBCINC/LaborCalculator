@@ -1106,3 +1106,11 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 ## v14.21.1 (Dec 22, 2026): Fix the hourly sync workflow file
 - v14.21.0 put "v14.21.0: changed-only" in a step name; the colon made the workflow file invalid YAML, so "Sync D-Tools
   opportunities" could not start. Fixed; every workflow file is now checked with a YAML parser before release.
+
+## v14.22.0 (Dec 22, 2026): Aluminum & glass look
+- tools.css: Black & gold mode gets the "bold" preview (brushed dark-metal sidebar and top bar with a light sweep, polished metal
+  buttons, polished gold primary buttons, frosted-glass popups and search, glass-edged cards over a dark ground with soft gold and
+  blue glows). Light mode gets "brushed aluminum" (silver sidebar and top bar with dark text, aluminum buttons, anodized-blue primary
+  buttons, milky glass cards and popups over soft grey).
+- Glass blur on cards only on wide screens (phones keep solid cards so scrolling stays smooth); popups blur everywhere. Reduce
+  transparency turns glass into solid panels; printing stays plain white.
