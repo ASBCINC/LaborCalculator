@@ -1004,3 +1004,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - notes.js: quote.jobNotes [{id, at, by, byName, text}] added with arrayUnion (no clashes), newest first, up to 1000 characters
   each. "Job notes" on the Install Calendar job card and the job page, both showing the same notes. Anyone who can open the job adds;
   the writer or an admin can remove. The day list shows a 📝 count. Rules: leads / schedulers may add.
+
+## v14.11.0 (Dec 22, 2026): Clients page
+- clients.html (sidebar: Clients): every job and synced D-Tools opportunity grouped by client, searchable (client, project, address).
+  A client shows contact and site addresses, D-Tools projects/opportunities, every visit (dates, crew, rep, report status, open
+  punch list), installed products by room (from the jobs' parts lists), job and booking notes, photos and files. Read-only: the
+  customer account stays in D-Tools. Admin, management, store leadership and leads see all clients; sales reps see their own.

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>Clients | ASBC Tools</title>
+<link rel="icon" href="./tools-favicon.svg">
+<link rel="manifest" href="./manifest.json">
+<script src="./diag.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="./roles.js"></script>
+<script src="./nav.js" defer></script>
+<script src="./update-check.js" defer></script>
+<style>
+:root { --gold:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--tc-tx,#1F2937); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+.wrap { max-width:1100px; margin:0 auto; padding:14px 14px 60px; }
+header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
+h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
+h2 { font-size:15px; margin:0 0 10px; }
+.intro { color:var(--muted); font-size:13px; margin:0 0 14px; }
+.box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:0 12px; border-radius:9px; border:1px solid var(--tc-line2,#D5DBE4); color:var(--tc-tx,#1F2937); background:var(--tc-card,#FFFFFF); font-size:13px; font-weight:600; cursor:pointer; }
+.btn.green { background:#14945C; border-color:#14945C; color:#fff; } .btn:disabled { opacity:.5; cursor:default; }
+table { width:100%; border-collapse:collapse; font-size:13px; } th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.tbl { overflow-x:auto; } .num { white-space:nowrap; } .muted { color:var(--muted); font-size:12px; }
+.up { color:var(--tc-bad,#B42318); font-weight:700; } .down { color:var(--tc-good,#0E7A4D); font-weight:700; }
+.pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:var(--tc-sel,#E8F1FC); color:var(--tc-accent-tx,#16529C); }
+.pill.done { background:var(--tc-goodbg,#E7F7EE); color:var(--tc-good,#0E7A4D); } .pill.no { background:#F2F4F7; color:var(--tc-muted,#4B5563); }
+details summary { cursor:pointer; font-weight:600; font-size:14px; }
+</style>
+<script>window.ASBC_TOOLS = true;</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./tools.css">
+</head>
+<style>
+.srch { width:100%; height:40px; padding:0 12px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:15px; margin-bottom:10px; }
+.cl { display:flex; justify-content:space-between; gap:10px; padding:10px 4px; border-top:1px solid var(--line); cursor:pointer; text-decoration:none; color:inherit; }
+.cl:first-child { border-top:0; } .cl:hover { background:var(--tc-sel,#E8F1FC); }
+.cl b { font-size:15px; } .sub { color:var(--muted); font-size:12px; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+.vis { border-top:1px solid var(--line); padding:8px 0; font-size:13px; } .vis:first-child { border-top:0; }
+.th { width:64px; height:64px; object-fit:cover; border-radius:8px; margin:2px 4px 2px 0; }
+.tag { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:700; background:#F2F4F7; color:var(--muted); margin-left:4px; }
+.tag.up { background:var(--tc-sel,#E8F1FC); color:var(--tc-accent-tx,#16529C); } .tag.ok { background:var(--tc-goodbg,#E7F7EE); color:var(--tc-good,#0E7A4D); }
+a { color:var(--tc-accent-tx,#1F6FD1); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>ASBC <span>Clients</span></h1><nav id="asbcNav" data-page="clients"></nav></header>
+<a class="btn" id="back" href="./clients.html" style="display:none;margin-bottom:10px">← All clients</a>
+<p class="intro">Each client's history in one place: visits, what's installed, contacts, notes, photos and reports. Read-only, built from D-Tools (customer accounts stay there) and what the crews record in ASBC Tools.</p>
+<div id="app"><div class="box">Loading…</div></div>
+</div>
+<script>
+// v14.11.0 Client page: groups every job and D-Tools opportunity by client. Admin, management, store leadership and leads see
+// all clients; sales reps see the clients on their own jobs / opportunities. Nothing here writes.
+firebase.initializeApp({ apiKey: "AIzaSyCSf560VkBf2esIH5rC-_Vcx349o7iIC-0", authDomain: "asbc-calculator.firebaseapp.com", projectId: "asbc-calculator" });
+const db = firebase.firestore();
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const PHOTO_URL = 'https://yellow-cloud-830a.a-ward-612.workers.dev/photo';
+const today = new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10);
+const dayTxt = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return d; } };
+const when = iso => { try { return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; } };
+const label = q => (q.project && q.project.dtoolsProjectName) || q.label || (q.project && q.project.customerName) || 'Untitled';
+const clientOf = q => { const p = q.project || {}; return String(p.dtoolsClientName || p.customerName || '').trim(); };
+const contactOf = q => Object.assign({}, (q.project || {}).clientContact || {}, (q.schedule || {}).contact || {});
+const addrOf = q => (q.schedule || {}).address || (q.project || {}).siteAddress || '';
+let ME = null, USERS = {}, ACCESS = '', CLIENTS = [];
+const kindOf = q => (q.schedule || {}).kind === 'followup' ? 'Follow-up' : ((q.schedule || {}).visit || 'Install');
+function build(quotes, opps) {
+  const m = new Map(), get = name => { const k = fold(name); if (!k) return null; if (!m.has(k)) m.set(k, { key: k, name, jobs: [], opps: [], reps: new Set() }); return m.get(k); };
+  quotes.forEach(q => { const c = get(clientOf(q)); if (!c) return; c.jobs.push(q); const r = (q.project || {}).salesManagerName; if (r) c.reps.add(r); });
+  opps.forEach(o => { const c = get(o.clientName); if (!c) return; c.opps.push(o); if (o.owner) c.reps.add(o.owner); });
+  const L = [...m.values()].map(c => { const ds = c.jobs.flatMap(q => (q.schedule || {}).dates || []).sort();
+    return Object.assign(c, { last: ds.filter(d => d <= today).pop() || '', next: ds.find(d => d > today) || '', reps: [...c.reps] }); });
+  return L.sort((a, b) => (b.next ? 1 : 0) - (a.next ? 1 : 0) || String(b.last).localeCompare(String(a.last)) || a.name.localeCompare(b.name));
+}
+function list() {
+  document.getElementById('back').style.display = 'none';
+  const app = document.getElementById('app');
+  app.innerHTML = `<div class="box"><input class="srch" id="q" placeholder="Search clients, projects, addresses…" autocomplete="off"><div id="cls"></div></div>`;
+  const draw = () => { const t = fold(document.getElementById('q').value);
+    const L = CLIENTS.filter(c => !t || fold([c.name, c.jobs.map(label).join(' '), c.opps.map(o => o.name + ' ' + (o.number || '')).join(' '), c.jobs.map(addrOf).join(' ')].join(' ')).includes(t));
+    document.getElementById('cls').innerHTML = L.length ? L.slice(0, 300).map(c => `<a class="cl" href="?c=${encodeURIComponent(c.key)}"><div><b>${esc(c.name)}</b><div class="sub">${c.jobs.length} visit record${c.jobs.length === 1 ? '' : 's'} · ${c.opps.length} D-Tools opportunit${c.opps.length === 1 ? 'y' : 'ies'}${c.reps.length ? ' · ' + esc(c.reps.join(', ')) : ''}</div></div>
+      <div class="sub" style="text-align:right;white-space:nowrap">${c.next ? '<span class="tag up">Next ' + esc(dayTxt(c.next).replace(/, \d{4}$/, '')) + '</span>' : ''}${c.last ? '<div>Last visit ' + esc(dayTxt(c.last)) + '</div>' : ''}</div></a>`).join('') : '<div class="sub">No clients match.</div>'; };
+  document.getElementById('q').oninput = draw; draw();
+}
+function detail(c) {
+  document.getElementById('back').style.display = '';
+  const jobs = c.jobs.slice().sort((a, b) => String(((b.schedule || {}).dates || []).slice().sort().pop() || (b.job || {}).submittedAt || '').localeCompare(String(((a.schedule || {}).dates || []).slice().sort().pop() || (a.job || {}).submittedAt || '')));
+  const ct = jobs.map(contactOf).find(x => x.phone || x.email) || {}, addrs = [...new Set(jobs.map(addrOf).filter(Boolean))];
+  const nameOf = e => ((USERS[e] || {}).name || e || '').split(' ')[0];
+  const visits = jobs.map(q => { const sc = q.schedule || {}, ds = (sc.dates || []).slice().sort(), j = q.job || {};
+    const st = j.submittedAt ? '<span class="tag ok">Report ' + esc(j.jobStatus || 'submitted') + '</span>' : ds.some(d => d > today) ? '<span class="tag up">Upcoming</span>' : ds.length ? '<span class="tag">Scheduled</span>' : '';
+    return `<div class="vis"><a href="./jobs.html?quote=${encodeURIComponent(q._id)}"><b>${esc(label(q))}</b></a> <span class="tag">${esc(kindOf(q))}</span>${st}
+      <div class="sub">${ds.length ? esc(ds.length > 1 ? dayTxt(ds[0]) + ' – ' + dayTxt(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : dayTxt(ds[0])) : 'No dates'}${(sc.techs || []).length ? ' · ' + esc(sc.techs.map(nameOf).join(', ')) : ''}${(q.project || {}).salesManagerName ? ' · rep ' + esc(q.project.salesManagerName) : ''}</div>
+      ${(q.punch || []).filter(x => !x.done).length ? `<div class="sub" style="color:var(--tc-bad,#B42318)">Open punch list: ${esc(q.punch.filter(x => !x.done).map(x => x.text || x.item || '').filter(Boolean).slice(0, 4).join(' · '))}</div>` : ''}</div>`; }).join('');
+  const parts = new Map(); jobs.forEach(q => { const items = ((q.parts || {}).items) || (q.dtParts || []); items.forEach(i => { const n = i.name || i.model || ''; if (!n) return; const k = fold(n) + '|' + (i.loc || '');
+    const x = parts.get(k) || { name: n, loc: i.loc || '', qty: 0 }; x.qty += Number(i.qty) || 1; parts.set(k, x); }); });
+  const byRoom = {}; [...parts.values()].forEach(p => (byRoom[p.loc || 'Other'] = byRoom[p.loc || 'Other'] || []).push(p));
+  const notes = jobs.flatMap(q => ((q.jobNotes || []).map(n => Object.assign({ job: label(q) }, n)))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const oldNotes = jobs.flatMap(q => ((q.schedule || {}).notes || []).map(t => ({ job: label(q), text: t })));
+  const photos = jobs.flatMap(q => (((q.job || {}).photos || {}).list || []).filter(p => p.k && (!p.at || Date.now() - Date.parse(p.at) < 548 * 864e5)).map(p => ({ k: p.k, at: p.at, q: q._id }))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const files = jobs.flatMap(q => (((q.project || {}).proposalPdf) ? [{ name: 'Proposal: ' + label(q), url: q.project.proposalPdf }] : []).concat(((q.attachments || []).filter(a => a.kind === 'pdf')).map(a => ({ name: a.name, url: a.url }))));
+  document.getElementById('app').innerHTML = `<div class="box"><h2 style="font-size:20px;margin:0">${esc(c.name)}</h2><div class="sub">${c.reps.length ? 'Sales rep' + (c.reps.length > 1 ? 's' : '') + ': ' + esc(c.reps.join(', ')) : 'No sales rep on file'}</div></div>
+  <div class="grid2">
+    <div class="box"><h2>Contact &amp; site</h2>${ct.name ? '<div>' + esc(ct.name) + '</div>' : ''}${ct.phone ? `<div>📞 <a href="tel:${esc(String(ct.phone).replace(/[^\d+]/g, ''))}">${esc(ct.phone)}</a></div>` : ''}${ct.email ? `<div>✉️ <a href="mailto:${esc(ct.email)}">${esc(ct.email)}</a></div>` : ''}
+      ${addrs.map(a => `<div>📍 <a href="https://maps.google.com/?q=${encodeURIComponent(a)}" target="_blank" rel="noopener">${esc(a)}</a></div>`).join('') || (ct.phone || ct.email ? '' : '<div class="sub">No contact or address saved yet.</div>')}
+      <div class="sub" style="margin-top:6px">Edit them on a job (Rep, site &amp; contact). The customer account itself is in D-Tools.</div></div>
+    <div class="box"><h2>D-Tools projects &amp; opportunities (${c.opps.length})</h2>${c.opps.length ? c.opps.sort((a, b) => String(b.modifiedDate || b.createdDate || '').localeCompare(String(a.modifiedDate || a.createdDate || ''))).map(o => `<div class="vis"><b>${esc(o.name)}</b>${o.number ? ' <span class="sub">' + esc(o.number) + '</span>' : ''}<div class="sub">${esc([o.stage, o.owner].filter(Boolean).join(' · '))}</div></div>`).join('') : '<div class="sub">None in the synced list (only open and recent deals are synced).</div>'}</div>
+  </div>
+  <div class="box"><h2>Visits (${jobs.length})</h2>${visits || '<div class="sub">No visits yet.</div>'}</div>
+  <div class="grid2">
+    <div class="box"><h2>Installed products (${parts.size})</h2>${parts.size ? Object.entries(byRoom).sort().map(([r, L]) => `<div style="margin-top:6px"><b style="font-size:13px">${esc(r)}</b>${L.map(p => `<div class="sub" style="color:var(--tc-tx,#1F2937)">${esc(p.qty > 1 ? p.qty + ' × ' : '')}${esc(p.name)}</div>`).join('')}</div>`).join('') : '<div class="sub">No parts list on these jobs.</div>'}</div>
+    <div class="box"><h2>Notes (${notes.length + oldNotes.length})</h2>${notes.map(n => `<div class="vis"><div class="sub">${esc((n.byName || '').split(' ')[0])} · ${esc(when(n.at))} · ${esc(n.job)}</div><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join('')}${oldNotes.map(n => `<div class="vis"><div class="sub">Booking note · ${esc(n.job)}</div><div>${esc(n.text)}</div></div>`).join('') || (notes.length ? '' : '<div class="sub">No notes yet.</div>')}</div>
+  </div>
+  <div class="box"><h2>Photos (${photos.length})</h2>${photos.length ? photos.slice(0, 60).map(p => `<a href="${PHOTO_URL}/${esc(p.k)}" target="_blank" rel="noopener"><img class="th" src="${PHOTO_URL}/${esc(p.k)}" alt="" loading="lazy"></a>`).join('') : '<div class="sub">No photos yet.</div>'}
+    ${files.length ? '<h2 style="margin-top:12px">Files</h2>' + files.map(f => `<div><a href="${esc(f.url)}" target="_blank" rel="noopener">📄 ${esc(f.name)}</a></div>`).join('') : ''}</div>`;
+}
+firebase.auth().onAuthStateChanged(async u => {
+  if (!u || !u.emailVerified) { location.replace('./index.html'); return; }
+  const email = (u.email || '').toLowerCase();
+  const s = await db.collection('config').doc('users').get().catch(() => null); USERS = (s && s.exists && s.data().users) || {};
+  const p = USERS[email] || {}; ACCESS = ASBCRoles.accessOf(USERS[email], email); ME = { email, name: p.name || '' };
+  if (!ASBCRoles.can(ACCESS, 'clients')) return ASBCRoles.deny('clients', document.getElementById('app'));
+  let quotes = [], opps = [];
+  try { quotes = (await db.collection('quotes').get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
+  try { opps = (await db.collection('opportunities').get()).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) {}
+  if (ACCESS === 'manager') { const me = fold(ME.name); quotes = quotes.filter(q => fold((q.project || {}).salesManagerName) === me); opps = opps.filter(o => fold(o.owner) === me); }  // reps: their own clients
+  CLIENTS = build(quotes, opps);
+  const k = new URLSearchParams(location.search).get('c'), c = k && CLIENTS.find(x => x.key === k);
+  c ? detail(c) : list();
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+</script>
+<script src="./sidebar.js" defer></script>
+</body>
+</html>

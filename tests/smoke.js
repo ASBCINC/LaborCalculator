@@ -35,6 +35,7 @@ const PAGES = [
   ['jobs.html', '#app'],
   ['jobs.html?quote=q2', '#app'],
   ['calendar.html', 'body'],
+  ['clients.html', '#app .box'],
   ['log.html', 'body'],
   ['expenses.html', 'body'],
   ['users.html', '#app'],
