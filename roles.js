@@ -10,7 +10,7 @@
     assistant: { label: 'Assistant Store Director', pages: ['calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge'],          quotes: 'all',  recaps: 'none' },  // v11.25.0 same rights as Store Director
     manager:   { label: 'Sales Manager',  pages: ['calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge'],                                quotes: 'own',  recaps: 'none' },
     lead:      { label: 'Team Lead',      pages: ['calendar', 'clients', 'calculator', 'recaps', 'quotes', 'storecal', 'design', 'knowledge'],                                     quotes: 'all',  recaps: 'assigned' },
-    installer: { label: 'Installer',      pages: ['calendar', 'recaps', 'storecal', 'design', 'knowledge'],                                                             quotes: 'none', recaps: 'assigned' }
+    installer: { label: 'Installer',      pages: ['calendar', 'clients', 'recaps', 'storecal', 'design', 'knowledge'],                                                             quotes: 'none', recaps: 'assigned' }
   };
   const ORDER = ['admin', 'management', 'director', 'assistant', 'manager', 'lead', 'installer'];
   const PAGES = {

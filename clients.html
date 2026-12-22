@@ -14,6 +14,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./roles.js"></script>
 <script src="./nav.js" defer></script>
+<script src="./dtools-tasks.js"></script>
 <script src="./update-check.js" defer></script>
 <style>
 :root { --gold:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; }
@@ -51,6 +52,17 @@ details summary { cursor:pointer; font-weight:600; font-size:14px; }
 .tag { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:700; background:#F2F4F7; color:var(--muted); margin-left:4px; }
 .tag.up { background:var(--tc-sel,#E8F1FC); color:var(--tc-accent-tx,#16529C); } .tag.ok { background:var(--tc-goodbg,#E7F7EE); color:var(--tc-good,#0E7A4D); }
 a { color:var(--tc-accent-tx,#1F6FD1); }
+/* v14.13.0 schedule form (same look as the Install Calendar) */
+.icbg { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:80; display:flex; align-items:center; justify-content:center; padding:16px; }
+.ic { width:min(440px,100%); background:var(--tc-card,#FFFFFF); border:1px solid var(--tc-line,#E3E7EE); border-radius:16px; padding:16px; box-shadow:0 16px 40px rgba(0,0,0,.6); }
+.ic { max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }  /* v13.9.1 long job cards scroll inside the window */
+.ic .ich { position:sticky; top:-16px; z-index:2; background:var(--tc-card,#FFFFFF); margin:-16px -16px 8px; padding:16px 16px 8px; border-radius:16px 16px 0 0; }
+.ich { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px; } .ict { font-size:17px; font-weight:800; margin-bottom:4px; }
+@media (max-width:700px) { .icbg { align-items:flex-end; padding:0; } .ic { border-radius:16px 16px 0 0; padding-bottom:calc(16px + env(safe-area-inset-bottom)); max-height:92vh; max-height:92dvh; } }
+.rqf label { display:block; font-size:12px; font-weight:700; color:var(--tc-muted,#4B5563); margin:10px 0 4px; }
+.rqf select, .rqf input, .rqf textarea { width:100%; border:1px solid var(--line); border-radius:9px; padding:8px 10px; font:inherit; font-size:14px; background:var(--tc-card,#FFFFFF); color:var(--tc-tx,#1F2937); }
+.rqf select, .rqf input { height:38px; } .rqrow { display:flex; gap:8px; flex-wrap:wrap; } .rqrow > div { flex:1 1 110px; }
+.acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
 </style>
 </head>
 <body>
@@ -79,7 +91,7 @@ const label = q => (q.project && q.project.dtoolsProjectName) || q.label || (q.p
 const clientOf = q => { const p = q.project || {}; return String(p.dtoolsClientName || p.customerName || '').trim(); };
 const contactOf = q => Object.assign({}, (q.project || {}).clientContact || {}, (q.schedule || {}).contact || {});
 const addrOf = q => (q.schedule || {}).address || (q.project || {}).siteAddress || '';
-let ME = null, USERS = {}, ACCESS = '', CLIENTS = [];
+let ME = null, USERS = {}, ACCESS = '', CLIENTS = [], CUR = null;
 const kindOf = q => (q.schedule || {}).kind === 'followup' ? 'Follow-up' : ((q.schedule || {}).visit || 'Install');
 function build(quotes, opps) {
   const m = new Map(), get = name => { const k = fold(name); if (!k) return null; if (!m.has(k)) m.set(k, { key: k, name, jobs: [], opps: [], reps: new Set() }); return m.get(k); };
@@ -116,7 +128,11 @@ function detail(c) {
   const oldNotes = jobs.flatMap(q => ((q.schedule || {}).notes || []).map(t => ({ job: label(q), text: t })));
   const photos = jobs.flatMap(q => (((q.job || {}).photos || {}).list || []).filter(p => p.k && (!p.at || Date.now() - Date.parse(p.at) < (p.at >= '2026-12-22' ? 90 : 548) * 864e5))  /* v14.12.0 */.map(p => ({ k: p.k, at: p.at, q: q._id }))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const files = jobs.flatMap(q => (((q.project || {}).proposalPdf) ? [{ name: 'Proposal: ' + label(q), url: q.project.proposalPdf }] : []).concat(((q.attachments || []).filter(a => a.kind === 'pdf')).map(a => ({ name: a.name, url: a.url }))));
-  document.getElementById('app').innerHTML = `<div class="box"><h2 style="font-size:20px;margin:0">${esc(c.name)}</h2><div class="sub">${c.reps.length ? 'Sales rep' + (c.reps.length > 1 ? 's' : '') + ': ' + esc(c.reps.join(', ')) : 'No sales rep on file'}</div></div>
+  CUR = { c, jobs, ct, addrs };
+  const canSched = !!(window.asbcDtTasks && asbcDtTasks.canSend(ME));
+  document.getElementById('app').innerHTML = `<div class="box"><h2 style="font-size:20px;margin:0">${esc(c.name)}</h2><div class="sub">${c.reps.length ? 'Sales rep' + (c.reps.length > 1 ? 's' : '') + ': ' + esc(c.reps.join(', ')) : 'No sales rep on file'}</div>
+    ${canSched ? `<div class="acts"><button class="btn" data-sched="job">+ Schedule job</button><button class="btn" data-sched="repair">+ Schedule repair / service</button><button class="btn" data-sched="followup">+ Schedule follow-up</button></div>
+    <div class="sub" style="margin-top:4px">${asbcDtTasks.canDirect(ME) ? 'Goes straight on the Install Calendar.' : 'Sent to Anthony, Ivan or Eugene to approve; it shows as pending on the Install Calendar.'}</div>` : ''}</div>
   <div class="grid2">
     <div class="box"><h2>Contact &amp; site</h2>${ct.name ? '<div>' + esc(ct.name) + '</div>' : ''}${ct.phone ? `<div>📞 <a href="tel:${esc(String(ct.phone).replace(/[^\d+]/g, ''))}">${esc(ct.phone)}</a></div>` : ''}${ct.email ? `<div>✉️ <a href="mailto:${esc(ct.email)}">${esc(ct.email)}</a></div>` : ''}
       ${addrs.map(a => `<div>📍 <a href="https://maps.google.com/?q=${encodeURIComponent(a)}" target="_blank" rel="noopener">${esc(a)}</a></div>`).join('') || (ct.phone || ct.email ? '' : '<div class="sub">No contact or address saved yet.</div>')}
@@ -132,16 +148,31 @@ function detail(c) {
     ${jobs.some(q => (((q.job || {}).photos || {}).list || []).length) ? `<div class="sub" style="margin-top:6px">Every photo is kept in SharePoint (the app shows the last 90 days): ${jobs.filter(q => (((q.job || {}).photos || {}).list || []).length).map(q => `<a href="https://asbisplc.sharepoint.com/sites/ASBCProjects/Shared%20Documents/Install%20Photos/${encodeURIComponent(spFolder(q))}" target="_blank" rel="noopener">${esc(label(q))}</a>`).join(' · ')}</div>` : ''}
     ${files.length ? '<h2 style="margin-top:12px">Files</h2>' + files.map(f => `<div><a href="${esc(f.url)}" target="_blank" rel="noopener">📄 ${esc(f.name)}</a></div>`).join('') : ''}</div>`;
 }
+// v14.13.0 Schedule job / repair / follow-up from the client page: opens the same Schedule job form as the Install Calendar,
+// filled in with this client's most recent project, sales rep, site address and contact.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sched]'); if (!b || !CUR || !window.asbcDtTasks) return;
+  const kind = b.dataset.sched, { c, jobs, ct, addrs } = CUR;
+  const open = c.opps.filter(o => o.stageGroup === 'In Progress' && !/lost|on hold/i.test(o.stage || '')), o = open[0];
+  const q = jobs[0] || null, pr = (q && q.project) || {};
+  const project = kind === 'job' && o ? { opp: o.id, number: o.number || '', name: o.name, rep: o.owner || '' }
+    : q ? { opp: pr.dtoolsOpportunityId || '', number: pr.dtoolsOppNumber || '', name: pr.dtoolsProjectName || q.label || c.name, rep: pr.salesManagerName || '' }
+    : o ? { opp: o.id, number: o.number || '', name: o.name, rep: o.owner || '' } : { name: c.name, rep: c.reps[0] || '' };
+  const site = { address: addrs[0] || '', name: ct.name || '', phone: ct.phone || '', email: ct.email || '' };
+  asbcDtTasks.form(ME, USERS, null, { project, kind: kind === 'followup' ? 'followup' : 'job', type: kind === 'repair' ? 'repair' : '', site: site.address || site.phone || site.email ? site : null });
+});
 firebase.auth().onAuthStateChanged(async u => {
   if (!u || !u.emailVerified) { location.replace('./index.html'); return; }
   const email = (u.email || '').toLowerCase();
   const s = await db.collection('config').doc('users').get().catch(() => null); USERS = (s && s.exists && s.data().users) || {};
-  const p = USERS[email] || {}; ACCESS = ASBCRoles.accessOf(USERS[email], email); ME = { email, name: p.name || '' };
+  const p = USERS[email] || {}; ACCESS = ASBCRoles.accessOf(USERS[email], email); ME = { email, name: p.name || '', role: p.role || 'rep', access: ACCESS, canSchedule: !!p.canSchedule };
   if (!ASBCRoles.can(ACCESS, 'clients')) return ASBCRoles.deny('clients', document.getElementById('app'));
   let quotes = [], opps = [];
-  try { quotes = (await db.collection('quotes').get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
+  const crewOnly = ACCESS === 'installer' && !p.canSchedule;  // v14.13.0 installers: the clients of the jobs they're on
+  try { quotes = (await (crewOnly ? db.collection('quotes').where('schedule.techs', 'array-contains', email) : db.collection('quotes')).get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
   try { opps = (await db.collection('opportunities').get()).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) {}
   if (ACCESS === 'manager') { const me = fold(ME.name); quotes = quotes.filter(q => fold((q.project || {}).salesManagerName) === me); opps = opps.filter(o => fold(o.owner) === me); }  // reps: their own clients
+  if (crewOnly) { const mine = new Set(quotes.map(q => fold(clientOf(q)))); opps = opps.filter(o => mine.has(fold(o.clientName))); }
   CLIENTS = build(quotes, opps);
   const k = new URLSearchParams(location.search).get('c'), c = k && CLIENTS.find(x => x.key === k);
   c ? detail(c) : list();

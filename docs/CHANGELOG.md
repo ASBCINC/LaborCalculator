@@ -1023,3 +1023,10 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 ## v14.12.1 (Dec 22, 2026): Update button really updates
 - "Update available" re-downloads the page, its scripts and styles bypassing the browser cache before reloading. Right after a
   release the browser could keep serving the old files (~10 minutes), so the button kept coming back.
+
+## v14.13.0 (Dec 22, 2026): Schedule from the Clients page; installers see Clients
+- Client page: "+ Schedule job", "+ Schedule repair / service" and "+ Schedule follow-up" open the Install Calendar's Schedule job
+  form filled in with the client's most recent project (an open D-Tools project for a job), sales rep, site address and contact.
+  Same approval rules: admins, leads and schedulers book directly, everyone else sends it for approval.
+- Schedule job form: PRE.kind 'followup' opens it as a follow-up; PRE.project.rep fills in the sales rep.
+- Installers have the Clients page, showing only the clients of jobs they're on (leads and schedulers see all).

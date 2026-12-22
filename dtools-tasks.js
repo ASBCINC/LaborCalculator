@@ -281,7 +281,8 @@
     bg.querySelectorAll('input[name="dtKind"]').forEach(r => r.onchange = setKind);
     if (PRE) {  // v13.9.0
       const p = PRE.project || {}, hit = PROJ.find(x => (p.opp && x.opp === p.opp) || (p.number && x.number === p.number));
-      if (hit) $('dtProj').value = optOf(hit); else if (p.name) { bg.querySelector('input[name="dtKind"][value="followup"]').checked = true; await setKind(); $('dtProj').value = (p.number ? p.number + ' — ' : '') + p.name; }
+      if (PRE.kind === 'followup') { bg.querySelector('input[name="dtKind"][value="followup"]').checked = true; await setKind(); if (p.name || p.number) $('dtProj').value = (p.number ? p.number + ' — ' : '') + (p.name || ''); }  // v14.13.0 from the Clients page
+      else if (hit) $('dtProj').value = optOf(hit); else if (p.name) { bg.querySelector('input[name="dtKind"][value="followup"]').checked = true; await setKind(); $('dtProj').value = (p.number ? p.number + ' — ' : '') + p.name; }
       const ds = (PRE.dates || []).slice().sort(); if (ds[0]) { $('dtD1').value = ds[0]; $('dtD2').value = ds[ds.length - 1]; }
       if (/repair|service/i.test(PRE.type || '')) { $('dtPre').value = '4'; pre(); }
       if (PRE.visit) { const i = PRESETS.findIndex(p => p.name.toLowerCase() === String(PRE.visit).toLowerCase()); if (i >= 0) { $('dtPre').value = String(i); pre(); } else { $('dtPre').value = ''; $('dtName').value = PRE.visit; } }  // v14.2.0 next plan step
@@ -295,6 +296,7 @@
       if (!p) return; const rp = p.owner || p.rep || ''; if (rp && !$('dtRep').value) { const o = [...$('dtRep').options].find(x => x.value && (x.value === rp || fold(x.value) === fold(rp))); if (o) $('dtRep').value = o.value; else { $('dtRep').insertAdjacentHTML('beforeend', `<option>${esc(rp)}</option>`); $('dtRep').value = rp; } }  // v14.7.0
       const s = await siteLookup({ opp: p.opp, number: p.number, name: p.name }); if (s) siteFill(bg, 'dt', s, false); });
     if (PRE && PRE.project && !PRE.site) siteLookup(PRE.project).then(s => s && siteFill(bg, 'dt', s, false));
+    if (PRE && PRE.project && PRE.project.rep && !$('dtRep').value) { const o = [...$('dtRep').options].find(x => x.value && fold(x.value) === fold(PRE.project.rep)); if (o) $('dtRep').value = o.value; }  // v14.13.0
     bg.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault(); const err = $('dtErr'), v = id => $(id).value.trim();
       const fu = kind() === 'followup', typed = v('dtProj');
