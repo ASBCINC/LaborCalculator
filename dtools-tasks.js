@@ -140,7 +140,7 @@
     const techs = [], others = []; (x.people || []).forEach(n => { const e = byName[fold(n)]; e ? techs.push(e) : others.push(n); });
     const dates = [...new Set(x.dates || [])].sort(), times = {}; dates.forEach(d => { times[d] = { start: x.start || '', end: x.end || '' }; });
     const fu = x.kind === 'followup', now = new Date().toISOString(), me = (firebase.auth().currentUser || {}).email || '';
-    const note = [fu ? 'Follow-up: ' + (x.desc || '') : (x.name && x.name !== 'Install' ? x.name + (x.desc ? ': ' + x.desc : '') : x.desc || ''), others.length ? 'Also: ' + others.join(', ') : ''].filter(Boolean).join(' · ');
+    const note = [fu ? 'Warranty repair: ' + (x.desc || '') : (x.name && x.name !== 'Install' ? x.name + (x.desc ? ': ' + x.desc : '') : x.desc || ''), others.length ? 'Also: ' + others.join(', ') : ''].filter(Boolean).join(' · ');
     let ref = null, q = null, change = 'new';
     if (!fu) {  // the project's open job: its labor quote (or a job made earlier), matched by D-Tools id, number or name
       const all = (await db().collection('quotes').get()).docs.filter(d => { const v = d.data(); return !v.isTemplate && !v.jobDeleted && !v.mergedInto; });
@@ -160,7 +160,7 @@
     } else {
       const id = (fu ? 'job-fu-' : 'job-asbc-') + String(x.id || Date.now().toString(36)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
       ref = db().collection('quotes').doc(id);
-      await ref.set({ id, label: (fu ? 'Follow-up · ' : '') + (x.pname || x.number || 'Job'), noQuote: true, status: 'scheduled', items: [], isTemplate: false, counted: 'asbc-schedule', updatedAt: new Date(),
+      await ref.set({ id, label: (fu ? 'Warranty repair · ' : '') + (x.pname || x.number || 'Job'), noQuote: true, status: 'scheduled', items: [], isTemplate: false, counted: 'asbc-schedule', updatedAt: new Date(),
         project: { customerName: x.pname || '', dtoolsProjectName: x.pname || '', dtoolsOpportunityId: x.opp || null, dtoolsOppNumber: x.number || '', dtoolsClientName: x.client || '', salesManagerName: x.rep || '' },
         schedule: { dates, techs, start: x.start || '', end: x.end || '', times, notes: note ? [note] : [], kind: fu ? 'followup' : 'job', visit: x.name || '', native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '', ...siteSet(x.site, x),
           history: [{ at: now, by: me, byName: x.byName || me, action: 'scheduled (' + (x.name || 'visit') + ')', before: snap({}), after: snap({ dates, techs, times }) }] } }, { merge: true });
@@ -227,7 +227,7 @@
     const techs = Object.entries(USERS || {}).filter(([e, u]) => u && u.role === 'tech' && u.name).map(([e, u]) => u.name).sort();
     const chip = 'display:flex;align-items:center;gap:6px;font-weight:600;border:1px solid var(--tc-line,#E3E7EE);border-radius:8px;padding:6px 10px';
     bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Schedule job" style="max-height:92vh;overflow:auto"><div class="ich"><div class="ict">Schedule job</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
-      <label>What are you scheduling?</label><div style="display:flex;gap:6px;flex-wrap:wrap"><label style="${chip}"><input type="radio" name="dtKind" value="job" checked style="width:auto;height:auto">Job on a project</label><label style="${chip}"><input type="radio" name="dtKind" value="followup" style="width:auto;height:auto">Follow-up on a completed project</label></div>
+      <label>What are you scheduling?</label><div style="display:flex;gap:6px;flex-wrap:wrap"><label style="${chip}"><input type="radio" name="dtKind" value="job" checked style="width:auto;height:auto">Job on a project</label><label style="${chip}"><input type="radio" name="dtKind" value="followup" style="width:auto;height:auto">Warranty repair on a completed project</label></div>
       <label for="dtProj" id="dtProjLbl">Project (won, in delivery)</label><input id="dtProj" list="dtProjL" placeholder="Loading projects…" autocomplete="off" required><datalist id="dtProjL"></datalist>
       <label for="dtRep">Sales rep</label><select id="dtRep"><option value="">No sales rep</option>${repNames(USERS).map(n => `<option>${esc(n)}</option>`).join('')}</select>
       <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:2px">Filled in from the project when we know it. Pick one if it's blank: they get the job updates and are CC'd on the client email.</div>
@@ -272,9 +272,9 @@
     const setKind = async () => { const fu = kind() === 'followup';
       $('dtJobOnly').style.display = fu ? 'none' : '';
       $('dtProjLbl').textContent = fu ? 'Project (completed or any; type the number or name if it is not listed)' : 'Project (won, in delivery)';
-      $('dtDescLbl').textContent = fu ? 'What is the follow-up for?' : 'Notes for the crew';
+      $('dtDescLbl').textContent = fu ? 'What needs repairing?' : 'Notes for the crew';
       if (fu) $('dtSite').open = true;  // v14.6.0
-      $('dtGo').textContent = fu ? (direct ? 'Put follow-up on the calendar' : 'Send follow-up for approval') : (direct ? 'Put on the calendar' : 'Send for approval');
+      $('dtGo').textContent = fu ? (direct ? 'Put warranty repair on the calendar' : 'Send warranty repair for approval') : (direct ? 'Put on the calendar' : 'Send for approval');
       const L = fu ? (await loadDone()).concat(PROJ.map(p => ({ number: p.number, name: p.name, client: p.clientName || '' }))) : PROJ.map(p => ({ number: p.number, name: p.name, client: p.clientName || '' }));
       $('dtProjL').innerHTML = L.map(p => `<option value="${esc(optOf(p))}">${esc(p.client || '')}</option>`).join('');
       if (fu) { $('dtS').value = $('dtS').value || '10:00'; $('dtE').value = $('dtE').value || '11:00'; } };
@@ -305,7 +305,7 @@
       if (!p && fu) { const L = await loadDone(), q = L.find(x => optOf(x) === typed) || L.find(x => x.number && x.number === typed);
         p = q ? { number: q.number, name: q.name, clientName: q.client, opp: q.opp || '', rep: q.rep || '' } : (typed.length >= 3 ? { number: /^[A-Z]{1,4}-?P?-?\d/i.test(typed) && !/\s/.test(typed) ? typed : '', name: typed, clientName: '', opp: '', rep: '' } : null); }
       if (!p) { err.textContent = fu ? 'Type the project number or name (at least 3 characters).' : 'Pick the project from the list.'; return; }
-      if (fu && !v('dtDesc')) { err.textContent = 'Say what the follow-up is for.'; return; }
+      if (fu && !v('dtDesc')) { err.textContent = 'Say what needs repairing.'; return; }
       const site = siteRead(bg, 'dt'); if (site && site.error) { err.textContent = site.error; $('dtSite').open = true; return; }  // v14.6.0
       const a = v('dtD1'), z = v('dtD2') || a, wk = $('dtWk').checked, dates = [];
       if (z < a) { err.textContent = 'The last day must be on or after the first day.'; return; }
@@ -323,7 +323,7 @@
         try { const c = await clashes(null, { dates, techs: em, times, start: v('dtS'), end: v('dtE') }, USERS); if (c.length && !confirm('Heads up:\n• ' + c.slice(0, 6).join('\n• ') + '\n\nBook it anyway?')) return; } catch (x) {}
       }
       const d = { kind: fu ? 'followup' : 'job', status: direct ? 'approved' : 'requested', number: p.number || '', pname: p.name || '', opp: p.opp || '', client: p.clientName || '', rep: p.rep || '',
-        name: fu ? 'Follow-up' : v('dtName').slice(0, 120), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
+        name: fu ? 'Warranty repair' : v('dtName').slice(0, 120), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
       if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }
       if (site) d.site = site;  // v14.6.0
       if ($('dtRep').value) d.rep = $('dtRep').value;  // v14.7.0 picked or confirmed sales rep
@@ -351,7 +351,7 @@
       const recent = L.filter(x => ['done', 'declined'].includes(x.status)).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 5);
       const badgeOf = s => ({ requested: '<span style="color:var(--tc-warn,#92400E)">NEEDS APPROVAL</span>', approved: '<span style="color:var(--tc-accent-tx,#1F6FD1)">APPROVED</span>', failed: '<span style="color:var(--tc-bad,#B42318)">FAILED</span>', done: '<span style="color:var(--tc-good,#0E7A4D)">ON THE CALENDAR</span>', declined: '<span style="color:var(--tc-muted,#4B5563)">DECLINED</span>' }[s] || esc(s));
       const row = x => `<div style="border:1px solid var(--tc-line,#E3E7EE);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">
-        <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.kind === 'followup' ? 'Follow-up' : x.name)} · ${esc(x.pname || x.number)}</b><span style="font-size:11px;font-weight:700">${badgeOf(x.status)}</span></div>
+        <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.kind === 'followup' ? 'Warranty repair' : x.name)} · ${esc(x.pname || x.number)}</b><span style="font-size:11px;font-weight:700">${badgeOf(x.status)}</span></div>
         <div style="color:var(--tc-muted,#4B5563)">${esc(span(x.dates || []))} · ${esc(t12(x.start))}–${esc(t12(x.end))}${(x.people || []).length ? ' · ' + esc(x.people.join(', ')) : ''} · by ${esc(x.byName || x.by)}</div>
         ${x.result && x.result.err ? `<div style="color:var(--tc-bad,#B42318)">${esc(x.result.err)}</div>` : ''}${x.status === 'declined' && x.reply ? `<div style="color:var(--tc-muted,#4B5563)">Declined: ${esc(x.reply)}</div>` : ''}
         ${!canApprove(ME) && x.status === 'requested' ? `<div style="margin-top:6px"><button type="button" class="btn" style="height:28px" data-dq="${esc(x.id)}" data-st="del">Withdraw</button></div>` : ''}

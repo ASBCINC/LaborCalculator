@@ -45,7 +45,7 @@
       const fut = q.jobDeleted || q.jobHidden ? [] : cur.d.filter(d => d >= t), gone = base ? base.d.filter(d => d >= t && !fut.includes(d)) : [];
       const same = base && JSON.stringify(base.d.filter(d => d >= t)) === JSON.stringify(fut) && JSON.stringify(base.t) === JSON.stringify(cur.t) && (!base.w || JSON.stringify(base.w) === JSON.stringify(cur.w));
       if (!same && (fut.length || gone.length) && ['won', 'scheduled', 'submitted', 'closed'].includes(q.status)) {
-        const crew = cur.t.map(nameOf).join(', ') || 'no crew', what = sc.kind === 'followup' ? 'Follow-up' : 'Install task';
+        const crew = cur.t.map(nameOf).join(', ') || 'no crew', what = sc.kind === 'followup' ? 'Warranty repair' : 'Install task';
         const add = base ? fut.filter(d => !base.d.includes(d)) : fut;
         const txt = !fut.length ? `Remove ${what.toLowerCase()} on ${range(gone)}` : !base ? `Add ${what.toLowerCase()} · ${when(sc, fut)} · ${crew}` : `Update ${what.toLowerCase()} · ${when(sc, fut)} · ${crew}` + (add.length ? ' · new: ' + range(add) : '') + (gone.length ? ' · removed: ' + range(gone) : '');
         group(q).items.push({ id: 'sch:' + id, kind: 'schedule', text: txt, detail: (sc.notes || []).slice(-2).join(' · '), copy: `${label(q)} · ${txt}${(sc.notes || []).length ? ' · Notes: ' + sc.notes.slice(-2).join(' / ') : ''}${sc.address ? ' · ' + sc.address : ''}`,

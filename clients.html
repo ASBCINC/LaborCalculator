@@ -92,7 +92,7 @@ const clientOf = q => { const p = q.project || {}; return String(p.dtoolsClientN
 const contactOf = q => Object.assign({}, (q.project || {}).clientContact || {}, (q.schedule || {}).contact || {});
 const addrOf = q => (q.schedule || {}).address || (q.project || {}).siteAddress || '';
 let ME = null, USERS = {}, ACCESS = '', CLIENTS = [], CUR = null;
-const kindOf = q => (q.schedule || {}).kind === 'followup' ? 'Follow-up' : ((q.schedule || {}).visit || 'Install');
+const kindOf = q => (q.schedule || {}).kind === 'followup' ? 'Warranty repair' : ((q.schedule || {}).visit || 'Install');
 function build(quotes, opps) {
   const m = new Map(), get = name => { const k = fold(name); if (!k) return null; if (!m.has(k)) m.set(k, { key: k, name, jobs: [], opps: [], reps: new Set() }); return m.get(k); };
   quotes.forEach(q => { const c = get(clientOf(q)); if (!c) return; c.jobs.push(q); const r = (q.project || {}).salesManagerName; if (r) c.reps.add(r); });
@@ -131,7 +131,7 @@ function detail(c) {
   CUR = { c, jobs, ct, addrs };
   const canSched = !!(window.asbcDtTasks && asbcDtTasks.canSend(ME));
   document.getElementById('app').innerHTML = `<div class="box"><h2 style="font-size:20px;margin:0">${esc(c.name)}</h2><div class="sub">${c.reps.length ? 'Sales rep' + (c.reps.length > 1 ? 's' : '') + ': ' + esc(c.reps.join(', ')) : 'No sales rep on file'}</div>
-    ${canSched ? `<div class="acts"><button class="btn" data-sched="job">+ Schedule job</button><button class="btn" data-sched="repair">+ Schedule repair / service</button><button class="btn" data-sched="followup">+ Schedule follow-up</button></div>
+    ${canSched ? `<div class="acts"><button class="btn" data-sched="job">+ Schedule job</button><button class="btn" data-sched="followup">+ Schedule warranty repair</button></div>
     <div class="sub" style="margin-top:4px">${asbcDtTasks.canDirect(ME) ? 'Goes straight on the Install Calendar.' : 'Sent to Anthony, Ivan or Eugene to approve; it shows as pending on the Install Calendar.'}</div>` : ''}</div>
   <div class="grid2">
     <div class="box"><h2>Contact &amp; site</h2>${ct.name ? '<div>' + esc(ct.name) + '</div>' : ''}${ct.phone ? `<div>📞 <a href="tel:${esc(String(ct.phone).replace(/[^\d+]/g, ''))}">${esc(ct.phone)}</a></div>` : ''}${ct.email ? `<div>✉️ <a href="mailto:${esc(ct.email)}">${esc(ct.email)}</a></div>` : ''}

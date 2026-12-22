@@ -334,7 +334,7 @@ function srCard(title, facts, text, date) {
 function srFacts(r, users) {
   const ds = (Array.isArray(r.dates) ? r.dates : []).slice().sort();
   const when = (ds.length > 1 ? dayTxt(ds[0]) + ' – ' + dayTxt(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : dayTxt(ds[0] || '')) + (r.start ? ' · ' + t12(r.start) + (r.end ? '–' + t12(r.end) : '') : '');
-  return [{ title: 'Project', value: clip((r.number ? r.number + ' — ' : '') + (r.pname || ''), 120) }, { title: 'Visit', value: clip(r.kind === 'followup' ? 'Follow-up' : r.name || 'Job', 80) },
+  return [{ title: 'Project', value: clip((r.number ? r.number + ' — ' : '') + (r.pname || ''), 120) }, { title: 'Visit', value: clip(r.kind === 'followup' ? 'Warranty repair' : r.name || 'Job', 80) },
     { title: 'When', value: clip(when, 200) }, { title: 'Technicians', value: clip((r.people || []).join(', ') || 'Not picked', 120) }, { title: 'Requested by', value: clip((users[r.by] || {}).name || r.byName || r.by, 80) }];
 }
 async function notifySchedReq(token, b, env, json, done) {

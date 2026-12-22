@@ -101,7 +101,7 @@ def backup_csv(events, users, quotes, today):
         if (e.get('date') or '') > hi: continue
         q = qmap.get(e.get('job')) or {}; sc = q.get('schedule') or {}
         rows.append([e.get('date'), e.get('start'), e.get('end'), e.get('number'), e.get('name'), e.get('client'), ', '.join(e.get('people') or e.get('crew') or []),
-                     sc.get('visit') or ('Follow-up' if sc.get('kind') == 'followup' else ''), e.get('address'), 'yes' if (q.get('staged') or {}).get('all') else '',
+                     sc.get('visit') or ('Warranty repair' if sc.get('kind') == 'followup' else ''), e.get('address'), 'yes' if (q.get('staged') or {}).get('all') else '',
                      'submitted' if (q.get('job') or {}).get('submittedAt') else '', e.get('desc'), 'older D-Tools event' if e.get('legacy') else 'ASBC Tools'])
     try:
         for d in fs.list_docs('pencils'):

@@ -1030,3 +1030,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   Same approval rules: admins, leads and schedulers book directly, everyone else sends it for approval.
 - Schedule job form: PRE.kind 'followup' opens it as a follow-up; PRE.project.rep fills in the sales rep.
 - Installers have the Clients page, showing only the clients of jobs they're on (leads and schedulers see all).
+
+## v14.13.1 (Dec 22, 2026): "Follow-up" is now "Warranty repair"
+- Schedule job form, calendar legend, pending entries, job cards, D-Tools to update, Teams request cards, the calendar backup CSV
+  and the Clients page say "Warranty repair" (internal kind stays 'followup'; jobs booked earlier keep their old label).
+- Clients page: two buttons, "+ Schedule job" and "+ Schedule warranty repair" (the separate repair / service button is gone).
