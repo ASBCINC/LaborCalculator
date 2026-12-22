@@ -4,7 +4,7 @@
 // If a newer version is live, a gold button appears at the top; tapping it saves any open recap and reloads.
 // ASBC_VERSION is kept in step by `python3 scripts/release.py bump X.Y.Z`.
 (function () {
-  const ASBC_VERSION = '14.12.0'; window.ASBC_VERSION = ASBC_VERSION;  // v10.8.0 read by diag.js
+  const ASBC_VERSION = '14.12.1'; window.ASBC_VERSION = ASBC_VERSION;  // v10.8.0 read by diag.js
   const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
   let shown = false, last = 0;
   function show(v) {
@@ -18,6 +18,10 @@
       try { if (typeof window.asbcBeforeUpdate === 'function') await window.asbcBeforeUpdate(); } catch (e) {}
       try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
       try { if (window.caches) { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); } } catch (e) {}
+      // v14.12.1 the browser's own cache can keep the old page and scripts for ~10 minutes after a release (GitHub Pages), which made the
+      // button come back after every reload. Re-download this page and its scripts first, bypassing that cache.
+      try { const own = [location.href].concat([...document.scripts].map(x => x.src), [...document.querySelectorAll('link[rel=stylesheet]')].map(x => x.href))
+          .filter(u => u && u.startsWith(location.origin)); await Promise.all(own.map(u => fetch(u, { cache: 'reload' }).catch(() => {}))); } catch (e) {}
       location.reload();
     };
     document.body.appendChild(b);

@@ -1019,3 +1019,7 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   page, and the Monday weekly check lists any still missing.
 - Job page: "N older photos are only in SharePoint now" with the folder link. Clients page: last 90 days shown, links to each job's
   SharePoint photo folder.
+
+## v14.12.1 (Dec 22, 2026): Update button really updates
+- "Update available" re-downloads the page, its scripts and styles bypassing the browser cache before reloading. Right after a
+  release the browser could keep serving the old files (~10 minutes), so the button kept coming back.
