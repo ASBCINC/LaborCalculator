@@ -1051,3 +1051,11 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   ASBC Tools knows (a job or a synced opportunity). Address from Clients/GetClient, 25 lookups a day. Writes only changes.
 - Clients page: uses the D-Tools contact and address when the jobs have none ("From the D-Tools client record"); the list marks
   clients with "no contact". Rules: clients readable by office roles, leads and schedulers; written only by the service account.
+
+## v14.16.0 (Dec 22, 2026): Edit client info on the Clients page
+- "Edit client info" (office roles, leads, schedulers, and the client's own sales rep): contact person, phone, email, address and
+  client notes (gate / access codes, parking, pets, preferences). Saved in clientInfo/{client}; shown first on the client page
+  ("Edited in ASBC Tools by …"), ahead of the jobs' contacts and the D-Tools record. D-Tools is not changed.
+- "Also update the N upcoming visits" (on by default) copies the contact and address onto those jobs (schedule.contact / address), so
+  the crew, the appointment email and the day-before reminder use them.
+- Rules: clientInfo readable and writable by office roles, leads and schedulers.

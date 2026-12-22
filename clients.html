@@ -91,7 +91,7 @@ const label = q => (q.project && q.project.dtoolsProjectName) || q.label || (q.p
 const clientOf = q => { const p = q.project || {}; return String(p.dtoolsClientName || p.customerName || '').trim(); };
 const contactOf = q => Object.assign({}, (q.project || {}).clientContact || {}, (q.schedule || {}).contact || {});
 const addrOf = q => (q.schedule || {}).address || (q.project || {}).siteAddress || '';
-let ME = null, USERS = {}, ACCESS = '', CLIENTS = [], CUR = null, DT = {};  // DT: D-Tools client contacts by folded name
+let ME = null, USERS = {}, ACCESS = '', CLIENTS = [], CUR = null, DT = {}, INFO = {};  // INFO: details edited here (clientInfo), by folded name  // DT: D-Tools client contacts by folded name
 const kindOf = q => (q.schedule || {}).kind === 'followup' ? 'Warranty repair' : ((q.schedule || {}).visit || 'Install');
 function build(quotes, opps) {
   const m = new Map(), get = name => { const k = fold(name); if (!k) return null; if (!m.has(k)) m.set(k, { key: k, name, jobs: [], opps: [], reps: new Set() }); return m.get(k); };
@@ -101,7 +101,7 @@ function build(quotes, opps) {
     return Object.assign(c, { last: ds.filter(d => d <= today).pop() || '', next: ds.find(d => d > today) || '', reps: [...c.reps] }); });
   return L.sort((a, b) => (b.next ? 1 : 0) - (a.next ? 1 : 0) || String(b.last).localeCompare(String(a.last)) || a.name.localeCompare(b.name));
 }
-const hasContact = c => c.jobs.some(q => { const x = contactOf(q); return x.phone || x.email; }) || !!(DT[fold(c.name)] && (DT[fold(c.name)].phone || DT[fold(c.name)].email));
+const hasContact = c => !!(INFO[fold(c.name)] && (INFO[fold(c.name)].phone || INFO[fold(c.name)].email)) || c.jobs.some(q => { const x = contactOf(q); return x.phone || x.email; }) || !!(DT[fold(c.name)] && (DT[fold(c.name)].phone || DT[fold(c.name)].email));
 function list() {
   document.getElementById('back').style.display = 'none';
   const app = document.getElementById('app');
@@ -116,8 +116,10 @@ function detail(c) {
   document.getElementById('back').style.display = '';
   const jobs = c.jobs.slice().sort((a, b) => String(((b.schedule || {}).dates || []).slice().sort().pop() || (b.job || {}).submittedAt || '').localeCompare(String(((a.schedule || {}).dates || []).slice().sort().pop() || (a.job || {}).submittedAt || '')));
   const dt = DT[fold(c.name)] || null;  // v14.15.0 the D-Tools client record fills in what the jobs don't have
-  const ct = jobs.map(contactOf).find(x => x.phone || x.email) || (dt && (dt.phone || dt.email) ? { name: dt.contactName || '', phone: dt.phone || '', email: dt.email || '', fromDt: true } : {});
-  const addrs = [...new Set(jobs.map(addrOf).concat(dt && dt.address ? [dt.address] : []).filter(Boolean))];
+  const inf = INFO[fold(c.name)] || null;  // v14.16.0 edited on this page: wins over jobs and D-Tools
+  const ct = inf && (inf.phone || inf.email || inf.contactName) ? { name: inf.contactName || '', phone: inf.phone || '', email: inf.email || '', fromInfo: true }
+    : jobs.map(contactOf).find(x => x.phone || x.email) || (dt && (dt.phone || dt.email) ? { name: dt.contactName || '', phone: dt.phone || '', email: dt.email || '', fromDt: true } : {});
+  const addrs = [...new Set((inf && inf.address ? [inf.address] : []).concat(jobs.map(addrOf), dt && dt.address ? [dt.address] : []).filter(Boolean))];
   const nameOf = e => ((USERS[e] || {}).name || e || '').split(' ')[0];
   const visits = jobs.map(q => { const sc = q.schedule || {}, ds = (sc.dates || []).slice().sort(), j = q.job || {};
     const st = j.submittedAt ? '<span class="tag ok">Report ' + esc(j.jobStatus || 'submitted') + '</span>' : ds.some(d => d > today) ? '<span class="tag up">Upcoming</span>' : ds.length ? '<span class="tag">Scheduled</span>' : '';
@@ -131,7 +133,7 @@ function detail(c) {
   const oldNotes = jobs.flatMap(q => ((q.schedule || {}).notes || []).map(t => ({ job: label(q), text: t })));
   const photos = jobs.flatMap(q => (((q.job || {}).photos || {}).list || []).filter(p => p.k && (!p.at || Date.now() - Date.parse(p.at) < (p.at >= '2026-12-22' ? 90 : 548) * 864e5))  /* v14.12.0 */.map(p => ({ k: p.k, at: p.at, q: q._id }))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const files = jobs.flatMap(q => (((q.project || {}).proposalPdf) ? [{ name: 'Proposal: ' + label(q), url: q.project.proposalPdf }] : []).concat(((q.attachments || []).filter(a => a.kind === 'pdf')).map(a => ({ name: a.name, url: a.url }))));
-  CUR = { c, jobs, ct, addrs };
+  CUR = { c, jobs, ct, addrs, inf };
   const canSched = !!(window.asbcDtTasks && asbcDtTasks.canSend(ME));
   document.getElementById('app').innerHTML = `<div class="box"><h2 style="font-size:20px;margin:0">${esc(c.name)}</h2><div class="sub">${c.reps.length ? 'Sales rep' + (c.reps.length > 1 ? 's' : '') + ': ' + esc(c.reps.join(', ')) : 'No sales rep on file'}</div>
     ${canSched ? `<div class="acts"><button class="btn" data-sched="job">+ Schedule job</button><button class="btn" data-sched="followup">+ Schedule warranty repair</button></div>
@@ -139,7 +141,9 @@ function detail(c) {
   <div class="grid2">
     <div class="box"><h2>Contact &amp; site</h2>${ct.name ? '<div>' + esc(ct.name) + '</div>' : ''}${ct.phone ? `<div>📞 <a href="tel:${esc(String(ct.phone).replace(/[^\d+]/g, ''))}">${esc(ct.phone)}</a></div>` : ''}${ct.email ? `<div>✉️ <a href="mailto:${esc(ct.email)}">${esc(ct.email)}</a></div>` : ''}
       ${addrs.map(a => `<div>📍 <a href="https://maps.google.com/?q=${encodeURIComponent(a)}" target="_blank" rel="noopener">${esc(a)}</a></div>`).join('') || (ct.phone || ct.email ? '' : '<div class="sub">No contact or address saved yet.</div>')}
-      <div class="sub" style="margin-top:6px">${ct.fromDt ? 'From the D-Tools client record (updated nightly). ' : ''}Edit them on a job (Rep, site &amp; contact), or in D-Tools for the customer account.</div></div>
+      ${inf && inf.notes ? `<div style="margin-top:6px;white-space:pre-wrap;background:var(--tc-sel,#E8F1FC);border-radius:8px;padding:6px 8px;font-size:13px"><b>Client notes:</b> ${esc(inf.notes)}</div>` : ''}
+      <div class="sub" style="margin-top:6px">${ct.fromInfo ? 'Edited in ASBC Tools by ' + esc((inf.byName || '').split(' ')[0]) + ' · ' + esc(when(inf.at)) + '. ' : ct.fromDt ? 'From the D-Tools client record (updated nightly). ' : ''}The customer account itself stays in D-Tools.</div>
+      ${canEditClient(c) ? '<div class="acts"><button class="btn" id="ciEdit">Edit client info</button></div>' : ''}</div>
     <div class="box"><h2>D-Tools projects &amp; opportunities (${c.opps.length})</h2>${c.opps.length ? c.opps.sort((a, b) => String(b.modifiedDate || b.createdDate || '').localeCompare(String(a.modifiedDate || a.createdDate || ''))).map(o => `<div class="vis"><b>${esc(o.name)}</b>${o.number ? ' <span class="sub">' + esc(o.number) + '</span>' : ''}<div class="sub">${esc([o.stage, o.owner].filter(Boolean).join(' · '))}</div></div>`).join('') : '<div class="sub">None in the synced list (only open and recent deals are synced).</div>'}</div>
   </div>
   <div class="box"><h2>Visits (${jobs.length})</h2>${visits || '<div class="sub">No visits yet.</div>'}</div>
@@ -151,6 +155,44 @@ function detail(c) {
     ${jobs.some(q => (((q.job || {}).photos || {}).list || []).length) ? `<div class="sub" style="margin-top:6px">Every photo is kept in SharePoint (the app shows the last 90 days): ${jobs.filter(q => (((q.job || {}).photos || {}).list || []).length).map(q => `<a href="https://asbisplc.sharepoint.com/sites/ASBCProjects/Shared%20Documents/Install%20Photos/${encodeURIComponent(spFolder(q))}" target="_blank" rel="noopener">${esc(label(q))}</a>`).join(' · ')}</div>` : ''}
     ${files.length ? '<h2 style="margin-top:12px">Files</h2>' + files.map(f => `<div><a href="${esc(f.url)}" target="_blank" rel="noopener">📄 ${esc(f.name)}</a></div>`).join('') : ''}</div>`;
 }
+// v14.16.0 edit the client's contact, address and notes here (clientInfo/{key}); optionally copied onto upcoming visits
+const canEditClient = c => !!ME && (['admin', 'management', 'director', 'assistant', 'lead'].includes(ACCESS) || ME.canSchedule || (ACCESS === 'manager' && c.reps.some(r => fold(r) === fold(ME.name))));
+const infoId = c => fold(c.name).replace(/ /g, '-').slice(0, 120) || 'client';
+document.addEventListener('click', e => {
+  if (!e.target.closest('#ciEdit') || !CUR) return;
+  const { c, jobs, ct, addrs, inf } = CUR, today = new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10);
+  const up = jobs.filter(q => ((q.schedule || {}).dates || []).some(d => d >= today) && !(q.job || {}).submittedAt);
+  const bg = document.createElement('div'); bg.className = 'icbg';
+  const f = (id, lbl, val, type) => `<label for="${id}">${lbl}</label><input id="${id}" type="${type || 'text'}" value="${esc(val || '')}" maxlength="200">`;
+  bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Edit client info"><div class="ich"><div class="ict">Edit client info · ${esc(c.name)}</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
+    ${f('ciName', 'Contact person', ct.name)}<div class="rqrow"><div>${f('ciPhone', 'Phone', ct.phone, 'tel')}</div><div>${f('ciEmail', 'Email', ct.email, 'email')}</div></div>
+    ${f('ciAddr', 'Address', addrs[0])}
+    <label for="ciNotes">Client notes (gate / access codes, parking, pets, preferences)</label><textarea id="ciNotes" rows="3" maxlength="1000">${esc((inf && inf.notes) || '')}</textarea>
+    ${up.length ? `<label style="display:flex;align-items:center;gap:8px;font-weight:600;color:var(--tc-tx,#1F2937)"><input type="checkbox" id="ciJobs" checked style="width:auto;height:auto"> Also update the ${up.length} upcoming visit${up.length > 1 ? 's' : ''} (crew info and client emails)</label>` : ''}
+    <div class="sub" style="margin-top:6px">Saved in ASBC Tools for everyone here. It doesn't change D-Tools; update the customer account there too if it changed for good.</div>
+    <div id="ciErr" style="color:var(--tc-bad,#B42318);font-size:13px;min-height:16px;margin-top:6px"></div>
+    <div class="acts" style="justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="submit" class="btn" id="ciGo" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:#fff">Save</button></div></form>`;
+  bg.addEventListener('click', x => { if (x.target === bg || x.target.closest('[data-x]')) bg.remove(); });
+  document.body.appendChild(bg);
+  bg.querySelector('form').addEventListener('submit', async x => {
+    x.preventDefault(); const v = id => (bg.querySelector('#' + id) || {}).value || '', err = bg.querySelector('#ciErr');
+    const d = { key: fold(c.name), name: c.name, contactName: v('ciName').trim().slice(0, 80), phone: v('ciPhone').trim().slice(0, 40), email: v('ciEmail').trim().toLowerCase().slice(0, 120),
+      address: v('ciAddr').trim().slice(0, 200), notes: v('ciNotes').trim().slice(0, 1000), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
+    if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return err.textContent = 'That email doesn\'t look right.';
+    if (d.phone && d.phone.replace(/\D/g, '').length < 7) return err.textContent = 'That phone number looks too short.';
+    bg.querySelector('#ciGo').disabled = true;
+    try {
+      await db.collection('clientInfo').doc(infoId(c)).set(d); INFO[d.key] = d;
+      const box = bg.querySelector('#ciJobs'); let n = 0;
+      if (box && box.checked) { const contact = {}; ['name', 'phone', 'email'].forEach(k => { const val = k === 'name' ? d.contactName : d[k]; if (val) contact[k] = val; });
+        for (const q of up) { const upd = {}; if (d.address) upd['schedule.address'] = d.address; if (Object.keys(contact).length) upd['schedule.contact'] = contact;
+          if (Object.keys(upd).length) { try { await db.collection('quotes').doc(q._id).update(upd); Object.assign(q.schedule = q.schedule || {}, { address: d.address || q.schedule.address, contact: Object.keys(contact).length ? contact : q.schedule.contact }); n++; } catch (e2) { console.warn('visit update', e2); } } } }
+      bg.remove(); detail(c);
+      const ok = document.createElement('div'); ok.className = 'box'; ok.style.cssText = 'border-color:#14945C;color:#0E7A4D;font-weight:600'; ok.textContent = 'Saved.' + (n ? ' ' + n + ' upcoming visit' + (n > 1 ? 's' : '') + ' updated.' : '');
+      document.getElementById('app').prepend(ok); setTimeout(() => ok.remove(), 4000);
+    } catch (e2) { bg.querySelector('#ciGo').disabled = false; err.textContent = 'Could not save: ' + (e2.code || e2.message); }
+  });
+});
 // v14.13.0 Schedule job / repair / follow-up from the client page: opens the same Schedule job form as the Install Calendar,
 // filled in with this client's most recent project, sales rep, site address and contact.
 document.addEventListener('click', e => {
@@ -175,6 +217,7 @@ firebase.auth().onAuthStateChanged(async u => {
   try { quotes = (await (crewOnly ? db.collection('quotes').where('schedule.techs', 'array-contains', email) : db.collection('quotes')).get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
   try { opps = (await db.collection('opportunities').get()).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) {}
   try { (await db.collection('clients').get()).docs.forEach(d => { const x = d.data(); if (x.key) DT[x.key] = x; }); } catch (e) {}  // v14.15.0 D-Tools contacts
+  try { (await db.collection('clientInfo').get()).docs.forEach(d => { const x = d.data(); if (x.key) INFO[x.key] = x; }); } catch (e) {}  // v14.16.0 edited here
   if (ACCESS === 'manager') { const me = fold(ME.name); quotes = quotes.filter(q => fold((q.project || {}).salesManagerName) === me); opps = opps.filter(o => fold(o.owner) === me); }  // reps: their own clients
   if (crewOnly) { const mine = new Set(quotes.map(q => fold(clientOf(q)))); opps = opps.filter(o => mine.has(fold(o.clientName))); }
   CLIENTS = build(quotes, opps);
