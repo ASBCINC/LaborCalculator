@@ -65,6 +65,53 @@
   }
   const mirrorAfter = (ME, id) => (ME && ME.access === 'admin' ? mirrorSave() : mirrorPatch(id)).catch(e => console.warn('calendar copy', e));
 
+  // ---- v14.0.0 every schedule change goes through saveSchedule: clash check at the moment of saving, a change history on the job
+  // (schedule.history, last 30: {at, by, byName, action, before, after}) and undo. Used by the job card editor, drag to reschedule and undo.
+  const snap = sc => ({ dates: [...new Set((sc && sc.dates) || [])].sort(), techs: [...new Set((sc && sc.techs) || [])].sort(), start: (sc && sc.start) || '', end: (sc && sc.end) || '', times: (sc && sc.times) || {} });
+  const mins = v => { if (!v) return null; const [h, m] = String(v).split(':').map(Number); return h * 60 + (m || 0); };
+  async function clashes(id, next, users) {
+    const ev = ((await db().collection('config').doc('dtoolsEvents').get()).data() || {}).events || [], out = [];
+    const nm = e => String(((users || {})[e] || {}).name || e).split(' ')[0];
+    for (const d of next.dates || []) {
+      const w = (next.times || {})[d] || {}, a = mins(w.start || next.start), b = mins(w.end || next.end) || (a != null ? a + 120 : null);
+      for (const e of ev) {
+        if (e.date !== d || (id && e.job === id)) continue;
+        const hit = (e.techs || []).filter(t => (next.techs || []).includes(t)); if (!hit.length) continue;
+        const c = mins(e.start), f = mins(e.end) || (c != null ? c + 120 : null);
+        if (a == null || c == null || (a < f && c < b)) out.push(hit.map(nm).join(', ') + ' already on ' + (e.name || 'a job') + ' · ' + day(d) + (e.start ? ' ' + t12(e.start) + (e.end ? '–' + t12(e.end) : '') : ' (all day)'));
+      }
+    }
+    const names = (next.techs || []).map(e => ((users || {})[e] || {}).name).filter(Boolean);
+    return [...new Set(out.concat(window.asbcDayConflicts ? asbcDayConflicts(names, next.dates || []) : []))];
+  }
+  async function saveSchedule(id, next, action, ME, opt) {
+    opt = opt || {};
+    const users = opt.users || ((await db().collection('config').doc('users').get()).data() || {}).users || {};
+    if (!opt.force) { const c = await clashes(id, next, users); if (c.length) { const e = new Error(c.slice(0, 4).join(' · ')); e.clash = c; throw e; } }
+    const ref = db().collection('quotes').doc(id), now = new Date().toISOString(); let before = null, after = null, removed = [], techs = [];
+    await db().runTransaction(async tx => {
+      const s = await tx.get(ref), q = s.data() || {}, sc = q.schedule || {};
+      before = snap(sc); after = snap(Object.assign({}, sc, next)); removed = before.dates.filter(d => !after.dates.includes(d)); techs = before.techs;
+      const h = (sc.history || []).concat({ at: now, by: ME.email, byName: ME.name || ME.email, action, before, after }).slice(-30);
+      const upd = { 'schedule.dates': after.dates, 'schedule.techs': after.techs, 'schedule.start': after.start, 'schedule.end': after.end, 'schedule.times': after.times,
+        'schedule.history': h, 'schedule.native': true, 'schedule.updatedAt': now, 'schedule.updatedBy': ME.email };
+      if (next.notes) upd['schedule.notes'] = next.notes;
+      if (!after.dates.length && q.status === 'scheduled' && !(q.job || {}).submittedAt) upd.status = 'won';
+      else if (after.dates.length && ['won', 'draft'].includes(q.status)) upd.status = 'scheduled';
+      tx.update(ref, upd);
+    });
+    const today = ymd(new Date());
+    if (after.dates.some(d => d >= today) && after.techs.length) notify({ kind: 'schedule', quote: id, change: before.dates.length ? 'updated' : 'new' });
+    else if (!after.dates.length && removed.some(d => d >= today) && techs.length) notify({ kind: 'schedule', quote: id, change: 'cancelled', removed });
+    await mirrorAfter(ME, id);
+    return { before, after };
+  }
+  async function undoLast(id, ME) {
+    const q = (await db().collection('quotes').doc(id).get()).data() || {}, h = (q.schedule || {}).history || [], last = h[h.length - 1];
+    if (!last) throw new Error('No change to undo');
+    return saveSchedule(id, last.before, 'undo (' + last.action + ')', ME);
+  }
+
   // ---- put an approved entry on the calendar ----
   async function apply(x, USERS) {
     const users = USERS || ((await db().collection('config').doc('users').get()).data() || {}).users || {};
@@ -86,13 +133,15 @@
       const nd = [...new Set((sc.dates || []).concat(dates))].sort();
       await ref.set({ status: 'scheduled', schedule: { dates: nd, techs: [...new Set((sc.techs || []).concat(techs))], start: sc.start || x.start || '', end: sc.end || x.end || '',
         times: Object.assign({}, sc.times || {}, times), notes: note ? (sc.notes || []).concat(dates.length > 1 ? note : day(dates[0]) + ': ' + note).slice(-12) : (sc.notes || []),
-        native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '' } }, { merge: true });
+        native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '', visit: x.name || '', kind: sc.kind || (fu ? 'followup' : 'job'),
+        history: (sc.history || []).concat({ at: now, by: me, byName: x.byName || me, action: 'scheduled (' + (x.name || 'visit') + ')', before: snap(sc), after: snap({ dates: nd, techs: [...new Set((sc.techs || []).concat(techs))], times: Object.assign({}, sc.times || {}, times) }) }).slice(-30) } }, { merge: true });
     } else {
       const id = (fu ? 'job-fu-' : 'job-asbc-') + String(x.id || Date.now().toString(36)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
       ref = db().collection('quotes').doc(id);
       await ref.set({ id, label: (fu ? 'Follow-up · ' : '') + (x.pname || x.number || 'Job'), noQuote: true, status: 'scheduled', items: [], isTemplate: false, counted: 'asbc-schedule', updatedAt: new Date(),
         project: { customerName: x.pname || '', dtoolsProjectName: x.pname || '', dtoolsOpportunityId: x.opp || null, dtoolsOppNumber: x.number || '', dtoolsClientName: x.client || '', salesManagerName: x.rep || '' },
-        schedule: { dates, techs, start: x.start || '', end: x.end || '', times, notes: note ? [note] : [], kind: fu ? 'followup' : 'job', native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '' } }, { merge: true });
+        schedule: { dates, techs, start: x.start || '', end: x.end || '', times, notes: note ? [note] : [], kind: fu ? 'followup' : 'job', visit: x.name || '', native: true, updatedAt: now, updatedBy: me, scheduledVia: x.id || '',
+          history: [{ at: now, by: me, byName: x.byName || me, action: 'scheduled (' + (x.name || 'visit') + ')', before: snap({}), after: snap({ dates, techs, times }) }] } }, { merge: true });
     }
     const st = dates.some(d => d >= ymd(new Date())) && techs.length ? await notify({ kind: 'schedule', quote: ref.id, change }) : '';
     return { ok: true, quote: ref.id, change, notified: st, notFound: others, at: now };
@@ -188,6 +237,11 @@
         if (hit.length) { err.textContent = [...new Set(hit)].slice(0, 4).join(' · ') + '. Pick other people or days.'; return; } }
       { const base = window.asbcBaseOff ? asbcBaseOff(dates, people) : [];  // v11.74.0 weekends and major holidays are off for everyone by default
         if (base.length && !confirm('All installers are off on ' + base.join(', ') + '. Schedule anyway?')) return; }
+      if (direct) {  // v14.0.0 double booking check at the moment of saving
+        const byN = {}; Object.entries(USERS || {}).forEach(([e, u]) => { if (u && u.name) byN[fold(u.name)] = e; });
+        const em = people.map(n => byN[fold(n)]).filter(Boolean), times = {}; dates.forEach(x => { times[x] = { start: v('dtS'), end: v('dtE') }; });
+        try { const c = await clashes(null, { dates, techs: em, times, start: v('dtS'), end: v('dtE') }, USERS); if (c.length && !confirm('Heads up:\n• ' + c.slice(0, 6).join('\n• ') + '\n\nBook it anyway?')) return; } catch (x) {}
+      }
       const d = { kind: fu ? 'followup' : 'job', status: direct ? 'approved' : 'requested', number: p.number || '', pname: p.name || '', opp: p.opp || '', client: p.clientName || '', rep: p.rep || '',
         name: fu ? 'Follow-up' : v('dtName').slice(0, 120), people, dates, start: v('dtS'), end: v('dtE'), desc: v('dtDesc').slice(0, 1000), by: ME.email, byName: ME.name || ME.email, at: new Date().toISOString() };
       if (direct) { d.approvedBy = ME.email; d.approvedAt = d.at; }
@@ -238,5 +292,5 @@
   window.asbcMirrorEvents = mirrorEvents;
   window.asbcMirrorSave = mirrorSave;
   window.asbcMirrorPatch = mirrorPatch;
-  window.asbcDtTasks = { form, badge, canSend, canApprove, apply, applyApproved };
+  window.asbcDtTasks = { form, badge, canSend, canApprove, apply, applyApproved, saveSchedule, undoLast, clashes, snap };
 })();

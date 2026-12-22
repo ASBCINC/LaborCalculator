@@ -861,3 +861,16 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 ## v13.9.1 (Dec 21, 2026)
 - Install Calendar pop-ups (job card, event card, request forms) are capped at the window height and scroll inside; the title and ✕ stay
   at the top while scrolling. Long cards (many days, files, staging, client email) no longer run off the screen on a PC.
+
+## v14.0.0 (Dec 21, 2026): Calendar round 1 (won jobs, edit/cancel/undo, history, clash check, readiness, visit colors)
+- Home dashboards: "Won jobs to schedule" (won-jobs.js): D-Tools opportunities in a WON stage with no visit on the Install Calendar.
+  Reps see their own, store leadership their store's reps, Anthony / management / leads all. "Schedule" opens Schedule job on the
+  calendar filled in (calendar.html?schedule=<opportunity id>); straight on for Anthony and the leads, a request for everyone else.
+- Job card on the calendar: "Edit schedule" (Anthony, Ivan, Eugene): change days, per-day times and crew, remove days, or Cancel visit;
+  "History" lists every change (who, when, before/after) with Undo of the last one. All of it goes through asbcDtTasks.saveSchedule:
+  double-booking + off-day check at the moment of saving (Save anyway allowed), a Firestore transaction, schedule.history (last 30),
+  crew Teams message (relay kind schedule, change new / updated / cancelled), and the shared calendar copy updated.
+- Schedule job also checks double bookings before booking. Leads now load every job on the calendar so they can edit them.
+- Calendar entries: colored stripe by visit type (follow-up teal, service call purple, programming amber) and three readiness dots
+  (staged · verified "Good to go" · job report; red when a past day has no report). Legend updated.
+- "Other crews' schedule last updated …" stamp; weekday header stays put while scrolling; keyboard T = today, ← → = month.

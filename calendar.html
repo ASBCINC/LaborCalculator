@@ -52,6 +52,11 @@ h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
 .crew { width:100%; border-collapse:collapse; font-size:12px; } .crew th, .crew td { border:1px solid var(--tc-line,#E3E7EE); padding:6px; vertical-align:top; text-align:left; } .crew th { color:var(--tc-muted,#4B5563); font-size:11px; background:var(--tc-card,#FFFFFF); } .crew td.c { background:var(--tc-badbg,#FDECEC); } .crew .h { color:var(--tc-accent-tx,#1F6FD1); font-weight:700; } .crew .j { display:block; margin-top:2px; } .crewwrap { overflow-x:auto; }
 .icbg { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:80; display:flex; align-items:center; justify-content:center; padding:16px; }
 .ic { width:min(440px,100%); background:var(--tc-card,#FFFFFF); border:1px solid var(--tc-line,#E3E7EE); border-radius:16px; padding:16px; box-shadow:0 16px 40px rgba(0,0,0,.6); }
+.ev.fu { box-shadow:inset 3px 0 0 #14B8A6; } .ev.svc { box-shadow:inset 3px 0 0 #8B5CF6; } .ev.prog { box-shadow:inset 3px 0 0 #F59E0B; }  /* v14.0.0 visit type */
+.rd { display:inline-flex; gap:2px; margin-left:4px; vertical-align:middle; } .rd i { width:6px; height:6px; border-radius:50%; background:#9CA3AF; display:inline-block; } .rd i.y { background:#10B981; } .rd i.n { background:#EF4444; }
+.dow { position:sticky; top:0; z-index:3; }
+#calStamp { font-size:11px; color:var(--tc-muted,#4B5563); margin:2px 0 6px; }
+.hx { font-size:13px; border-top:1px solid var(--tc-line,#E3E7EE); padding:6px 0; } .hx b { font-weight:700; }
 .ic { max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }  /* v13.9.1 long job cards scroll inside the window */
 .ic .ich { position:sticky; top:-16px; z-index:2; background:var(--tc-card,#FFFFFF); margin:-16px -16px 8px; padding:16px 16px 8px; border-radius:16px 16px 0 0; }
 .ich { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px; } .ict { font-size:17px; font-weight:800; margin-bottom:4px; }
@@ -123,9 +128,10 @@ html[data-theme="dark"] .day.offall .offt:not(.block):not(.work) { color:#8B8F98
     <button class="btn" id="daysBtn" style="display:none;border-color:#7E22CE;color:var(--tc-purple,#6B21A8)" title="Mark installers off, or block days so they can't be scheduled">Off / blocked days</button>
     <button class="btn" id="dtBtn" style="display:none;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)" title="Put a job or follow-up on the Install Calendar (ASBC Tools is the schedule)">Schedule job</button>
     <select id="teamF" aria-label="Filter by team"><option value="">All teams</option><option value="SF">SF Team</option><option value="LA">LA Team</option></select>
-    <div class="legend"><span><span data-badge="SF"></span> SF Team (Joseph, Eugene)</span><span><span data-badge="LA"></span> LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#FDE68A"></i>Hold request</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><b style="color:var(--tc-teal,#0F766E);font-size:10px">Holiday</b></span><span><b style="color:var(--tc-accent-tx,#1F6FD1);font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
+    <div class="legend"><span><span data-badge="SF"></span> SF Team (Joseph, Eugene)</span><span><span data-badge="LA"></span> LA Team (Ivan, Mina)</span><span><i style="background:var(--none)"></i>Other / not assigned</span><span><i style="background:#FDE68A"></i>Hold request</span><span><i style="background:#a78bfa"></i>Company event (no labor, calendar only)</span><span><i style="background:#14B8A6"></i>Follow-up</span><span><i style="background:#8B5CF6"></i>Service call</span><span><i style="background:#F59E0B"></i>Programming</span><span><span class="rd"><i class="y"></i><i class="y"></i><i></i></span> Staged · Verified · Report</span><span><b style="color:var(--tc-teal,#0F766E);font-size:10px">Holiday</b></span><span><b style="color:var(--tc-accent-tx,#1F6FD1);font-size:10px">EVT</b> D-Tools scheduled event (store work, pickups, holds)</span></div>
   </div>
   <div id="markBar" style="display:none"></div>
+  <div id="calStamp"></div>
   <div id="conf"></div>
   <div id="cal"><div class="empty">Loading…</div></div>
   <div class="agenda" id="agenda"></div>
@@ -355,7 +361,7 @@ function render() {
       (holds[k] || []).filter(r => !r._pend && !r._day).map(r => `<span class="holdt" title="${esc('Hold request: ' + reqWho(r) + ' · ' + r.type + ' · ' + reqSpan(r) + (r.details ? ' · ' + r.details : ''))}">(hold request) ${esc(r.techs && r.techs.length ? r.techs.join(', ') : r.team)} · ${esc(r.type)}</span>`).join('') +
       evs.filter(q => q._hol).map(q => `<span class="hol" title="${esc(q._hol)}">${esc(q._hol)}</span>`).join('') +
       evs.filter(q => !q._hol).slice(0, 4).map(q => q._ev ? `<div class="ev dt ${q._team} ${q._ev.kind === 'event' ? 'cev' : ''} ${/complete/i.test(q._ev.status) || (/installed|completed/i.test(q._ev.stage) && k < today) ? 'done' : ''}" data-ev="${esc(q._ev.id)}" style="cursor:pointer" title="${esc(q._ev.name)} · ${esc(q._win)}${q._ev.desc ? ' · ' + esc(q._ev.desc) : ''}"><b>${teamBadges(q._team, 16)}<span class="dtb">${q._ev.kind === 'event' ? 'EVT' : 'D-T'}</span>${esc(q._ev.name)}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></div>`
-        : `<a class="ev ${q._team} ${['submitted', 'closed'].includes(q.status) ? 'done' : ''}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}" title="${esc(label(q))} · ${esc(q._win)}${((q.schedule || {}).notes || []).length ? ' · ' + esc(q.schedule.notes.join(' / ')) : ''}"><b>${teamBadges(q._team, 16)}${CONF.some(c => c.date === k && [c.a, c.b].includes(label(q))) ? '<span class="warn">⚠</span>' : ''}${esc(label(q))}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></a>`).join('') +
+        : `<a class="ev ${q._team} ${visitClass(q)} ${['submitted', 'closed'].includes(q.status) ? 'done' : ''}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}" title="${esc(label(q))} · ${esc(q._win)}${((q.schedule || {}).notes || []).length ? ' · ' + esc(q.schedule.notes.join(' / ')) : ''}"><b>${teamBadges(q._team, 16)}${CONF.some(c => c.date === k && [c.a, c.b].includes(label(q))) ? '<span class="warn">⚠</span>' : ''}${esc(label(q))}</b><span class="t">${esc(q._win)}${readyDots(q, k)}${wxBadge(q, k)}</span></a>`).join('') +
       (evs.filter(q => !q._hol).length > 4 ? `<div class="more">+${evs.filter(q => !q._hol).length - 4} more</div>` : '') + '</div>';
   }
   document.getElementById('cal').innerHTML = html + '</div>';
@@ -514,6 +520,79 @@ function infoCard({ title, client, contact, address, when, crew, team, rep, note
   document.body.appendChild(bg);
 }
 const dayLbl = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+// v14.0.0 visit type (color stripe) and readiness dots: staged (rep confirmed or D-Tools all staged), verified (Good to go on Anthony's card), report submitted
+function visitClass(q) { const sc = q.schedule || {}, v = String(sc.visit || '') + ' ' + String(q.label || '');
+  return sc.kind === 'followup' || /follow-?up/i.test(v) ? 'fu' : /service/i.test(v) ? 'svc' : /program/i.test(v) ? 'prog' : ''; }
+const rsig = sc => JSON.stringify({ d: [...new Set(sc.dates || [])].sort(), t: [...new Set(sc.techs || [])].sort(), w: [...new Set(sc.dates || [])].sort().map(d => { const w = (sc.times || {})[d] || {}; return (w.start || sc.start || '') + '-' + (w.end || sc.end || ''); }) });
+function readyDots(q, k) {
+  const sc = q.schedule || {}, pt = q.parts || {}, today = ymd(new Date());
+  const staged = (q.staged || {}).all || (pt.total && pt.ready >= pt.total), verified = sc.readyAck && sc.readyAck === rsig(sc), rep = !!(q.job || {}).submittedAt;
+  const st = c => c ? 'y' : (k <= today ? 'n' : '');
+  return `<span class="rd" title="${esc((staged ? '✓' : '✗') + ' staged · ' + (verified ? '✓' : '✗') + ' verified · ' + (rep ? '✓' : '✗') + ' job report')}"><i class="${staged ? 'y' : ''}"></i><i class="${verified ? 'y' : ''}"></i><i class="${st(rep)}"></i></span>`;
+}
+// v14.0.0 edit, cancel and undo a job's schedule from its card (Anthony, Ivan, Eugene). Every change is checked for double bookings and
+// off days, saved with who/when in the job's change history, and the crew is told.
+const canEditSched = () => !!(ME && window.asbcDtTasks && asbcDtTasks.canApprove(ME));
+function schedRow(q) {
+  const box = document.querySelector('.icbg .ic'); if (!box) return;
+  const h = ((q.schedule || {}).history || []).slice().reverse(), row = document.createElement('div'); row.className = 'icr';
+  row.innerHTML = `<div class="ick">Schedule</div><div class="icv">${h[0] ? 'Last change: ' + esc(h[0].action) + ' by ' + esc(String(h[0].byName || '').split(' ')[0]) + ' · ' + esc(new Date(h[0].at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : 'No changes recorded yet'}
+    <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${canEditSched() ? `<button class="btn" id="seEdit" style="height:32px;border-color:var(--tc-accent,#1F6FD1);color:var(--tc-accent-tx,#1F6FD1)">Edit schedule</button>` : ''}${h.length ? '<button class="btn" id="seHist" style="height:32px">History</button>' : ''}</div></div>`;
+  box.insertBefore(row, box.lastElementChild);
+  const e = row.querySelector('#seEdit'); if (e) e.onclick = () => schedEditor(q);
+  const hh = row.querySelector('#seHist'); if (hh) hh.onclick = () => schedHistory(q);
+}
+const techList = () => Object.entries(USERS).filter(([e, u]) => u && u.role === 'tech' && u.name).map(([e, u]) => ({ e, n: u.name })).sort((a, b) => a.n.localeCompare(b.n));
+function schedEditor(q) {
+  const sc = q.schedule || {}; let ds = [...new Set(sc.dates || [])].sort(); const tm = Object.assign({}, sc.times || {});
+  document.querySelectorAll('.icbg').forEach(x => x.remove());
+  const bg = document.createElement('div'); bg.className = 'icbg';
+  const draw = () => {
+    bg.innerHTML = `<form class="ic rqf" role="dialog" aria-label="Edit schedule"><div class="ich"><div class="ict">Edit schedule · ${esc(label(q))}</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
+      <label>Days and times</label>${ds.map(d => { const w = tm[d] || {}; return `<div class="rqrow" style="align-items:end"><div style="flex:1.4"><div style="font-weight:600;font-size:14px;padding:8px 0">${esc(dayLbl(d))}</div></div><div><input type="time" data-st="${d}" value="${esc(w.start || sc.start || '')}"></div><div><input type="time" data-en="${d}" value="${esc(w.end || sc.end || '')}"></div><div style="flex:0 0 auto"><button type="button" class="btn" data-rm="${d}" style="height:36px" title="Remove this day">✕</button></div></div>`; }).join('') || '<div style="color:var(--tc-muted,#4B5563);font-size:13px">No days left: saving cancels the visit.</div>'}
+      <div class="rqrow" style="align-items:end"><div><label for="seAdd">Add a day</label><input type="date" id="seAdd"></div><div style="flex:0 0 auto"><button type="button" class="btn" id="seAddGo" style="height:36px">Add</button></div></div>
+      <label>Crew</label><div style="display:flex;gap:6px;flex-wrap:wrap">${techList().map(t => `<label style="display:flex;align-items:center;gap:4px;font-weight:500;border:1px solid var(--tc-line,#E3E7EE);border-radius:8px;padding:4px 8px"><input type="checkbox" class="seT" value="${esc(t.e)}" ${(sc.techs || []).includes(t.e) ? 'checked' : ''} style="width:auto;height:auto">${esc(t.n)}</label>`).join('')}</div>
+      <div id="seErr" style="color:var(--tc-bad,#B42318);font-size:13px;min-height:16px;margin-top:6px"></div>
+      <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn" id="seCancel" style="color:var(--tc-bad,#B42318)">Cancel visit</button>
+        <span style="display:flex;gap:8px"><button type="button" class="btn" data-x>Close</button><button type="submit" class="btn" id="seGo" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF)">Save</button></span></div>
+      <div style="color:var(--tc-muted,#4B5563);font-size:12px;margin-top:8px">The crew gets a Teams message about the change, and it's saved in the job's history (with Undo).</div></form>`;
+  };
+  const grab = () => { bg.querySelectorAll('[data-st]').forEach(i => { tm[i.dataset.st] = Object.assign({}, tm[i.dataset.st] || {}, { start: i.value }); }); bg.querySelectorAll('[data-en]').forEach(i => { tm[i.dataset.en] = Object.assign({}, tm[i.dataset.en] || {}, { end: i.value }); }); };
+  const go = async (force, cancelAll) => {
+    grab(); const err = bg.querySelector('#seErr'), b = bg.querySelector('#seGo'); err.textContent = '';
+    const days = cancelAll ? [] : ds, times = {}; days.forEach(d => { if (tm[d] && (tm[d].start || tm[d].end)) times[d] = { start: tm[d].start || '', end: tm[d].end || '' }; });
+    if (days.some(d => times[d] && times[d].end && times[d].start && times[d].end <= times[d].start)) { err.textContent = 'An end time is before its start time.'; return; }
+    const techs = cancelAll ? (sc.techs || []) : [...bg.querySelectorAll('.seT:checked')].map(x => x.value);
+    const first = days[0] && times[days[0]] ? times[days[0]] : { start: sc.start || '', end: sc.end || '' };
+    b.disabled = true; b.textContent = 'Saving…';
+    try { await asbcDtTasks.saveSchedule(q._id, { dates: days, techs, times, start: first.start, end: first.end }, cancelAll ? 'cancelled visit' : 'edited schedule', ME, { users: USERS, force });
+      bg.remove(); flash(cancelAll ? '<b>Visit cancelled.</b> The crew was told.' : '<b>Schedule saved.</b> The crew was told.', true); setTimeout(() => location.reload(), 900); }
+    catch (x) { b.disabled = false; b.textContent = 'Save';
+      if (x.clash) { err.innerHTML = '<b>Double booked / off:</b> ' + esc(x.clash.slice(0, 5).join(' · ')) + ' <button type="button" class="btn" id="seForce" style="height:28px;margin-left:6px">Save anyway</button>'; bg.querySelector('#seForce').onclick = () => go(true, cancelAll); }
+      else err.textContent = 'Could not save: ' + (x.code || x.message || x); }
+  };
+  bg.addEventListener('click', e => {
+    if (e.target === bg || e.target.closest('[data-x]')) { bg.remove(); return; }
+    const rm = e.target.closest('[data-rm]'); if (rm) { grab(); ds = ds.filter(d => d !== rm.dataset.rm); draw(); return; }
+    if (e.target.closest('#seAddGo')) { grab(); const v = bg.querySelector('#seAdd').value; if (/^\d{4}-\d{2}-\d{2}$/.test(v) && !ds.includes(v)) { ds = ds.concat(v).sort(); tm[v] = tm[v] || { start: sc.start || '09:00', end: sc.end || '17:00' }; } draw(); return; }
+    if (e.target.closest('#seCancel')) { if (confirm('Cancel this visit? It comes off the Install Calendar and the crew is told. You can undo it from History.')) go(true, true); }
+  });
+  bg.addEventListener('submit', e => { e.preventDefault(); go(false, false); });
+  draw(); document.body.appendChild(bg);
+}
+function schedHistory(q) {
+  const h = ((q.schedule || {}).history || []).slice().reverse();
+  document.querySelectorAll('.icbg').forEach(x => x.remove());
+  const bg = document.createElement('div'); bg.className = 'icbg';
+  const sum = s => s && (s.dates || []).length ? (s.dates || []).map(dayLbl).join(', ') + ' · ' + (s.techs || []).map(e => String(nameOf(e)).split(' ')[0]).join(', ') : 'Not scheduled';
+  bg.innerHTML = `<div class="ic" role="dialog" aria-label="Schedule history"><div class="ich"><div class="ict">Schedule history · ${esc(label(q))}</div><button type="button" class="btn" data-x aria-label="Close">✕</button></div>
+    ${h.map((x, i) => `<div class="hx"><b>${esc(x.action)}</b> · ${esc(x.byName || x.by)} · ${esc(new Date(x.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}<div style="color:var(--tc-muted,#4B5563)">Before: ${esc(sum(x.before))}<br>After: ${esc(sum(x.after))}</div>${i === 0 && canEditSched() ? '<button class="btn" id="hxUndo" style="height:28px;margin-top:4px">Undo this change</button>' : ''}</div>`).join('') || '<div>No changes recorded yet.</div>'}</div>`;
+  bg.addEventListener('click', async e => { if (e.target === bg || e.target.closest('[data-x]')) { bg.remove(); return; }
+    const u = e.target.closest('#hxUndo'); if (!u) return; if (!confirm('Undo the last change? The schedule goes back to how it was before it, and the crew is told.')) return; u.disabled = true;
+    try { await asbcDtTasks.undoLast(q._id, ME); bg.remove(); flash('<b>Undone.</b>', true); setTimeout(() => location.reload(), 900); }
+    catch (x) { u.disabled = false; alert(x.clash ? 'Undo would double book: ' + x.clash.slice(0, 3).join(' · ') : 'Could not undo: ' + (x.message || x)); } });
+  document.body.appendChild(bg);
+}
 function infoJob(id) {
   const q = JOBS.find(x => x._id === id); if (!q) return; const sc = q.schedule || {}, p = q.project || {};
   infoCard({ title: label(q), client: p.dtoolsClientName || p.customerName || q.label, contact: p.clientContact, address: sc.address, when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
@@ -521,6 +600,7 @@ function infoJob(id) {
     pdf: p.proposalPdf, files: p.files || [], parts: (q.staged || {}).all ? '<span style="color:var(--tc-good,#0E7A4D)">All products staged (marked by ' + esc((q.staged.byName || '').split(' ')[0]) + ')</span>' : partsTxt(q.parts),  /* v13.8.0 */ wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
   clientMailRow(q);  /* v11.47.0 */
   stagedRow(q);  /* v13.8.0 */
+  schedRow(q);  /* v14.0.0 */
 }
 /* v13.8.0 the job's sales rep (or store leadership / management / admin) confirms all products are staged: quote.staged */
 function stagedRow(q) {
@@ -648,6 +728,10 @@ document.getElementById('crewBtn').textContent = "Crew / who's free";
 document.getElementById('prev').onclick = () => { VIEW.setMonth(VIEW.getMonth() - 1); SEL = null; render(); };
 document.getElementById('next').onclick = () => { VIEW.setMonth(VIEW.getMonth() + 1); SEL = null; render(); };
 document.getElementById('agenda').addEventListener('click', e => { if (e.target.closest('[data-review]') && window.asbcDtTasks) asbcDtTasks.form(ME, USERS, SEL); });  // v13.3.0
+document.addEventListener('keydown', e => {  // v14.0.0 T = today, ← → = month
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.icbg') || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+  if (e.key === 't' || e.key === 'T') document.getElementById('today').click(); else if (e.key === 'ArrowLeft') document.getElementById('prev').click(); else if (e.key === 'ArrowRight') document.getElementById('next').click();
+});
 document.getElementById('today').onclick = () => { VIEW = new Date(); VIEW.setDate(1); SEL = ymd(new Date()); render(); };
 document.getElementById('teamF').onchange = render;
 document.getElementById('cal').addEventListener('click', e => {  // v11.73.0 tap-to-mark off / blocked days
@@ -665,7 +749,7 @@ firebase.auth().onAuthStateChanged(async u => {
   ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email) };
   if (!ASBCRoles.can(ME.access, 'calendar')) return ASBCRoles.deny('calendar', document.getElementById('cal'));
   // v11.50.0 the jobs, the D-Tools calendar, the pipeline links and the team-request holds load at the same time (they used to load one after another)
-  const qP = (ME.role === 'tech' && !ME.allQuotes) ? db.collection('quotes').where('schedule.techs', 'array-contains', ME.email).get()
+  const qP = (ME.role === 'tech' && !ME.allQuotes && ME.access !== 'lead') ? db.collection('quotes').where('schedule.techs', 'array-contains', ME.email).get()  // v14.0.0 leads load every job (they schedule and edit them)
     // v11.22.0 sales managers see every install (all reps), so they can plan around the crews' schedule
     : db.collection('quotes').where('status', 'in', ['won', 'scheduled', 'submitted', 'closed']).get();
   const evP = db.collection('config').doc('dtoolsEvents').get().catch(() => null);
@@ -688,6 +772,9 @@ firebase.auth().onAuthStateChanged(async u => {
   try { DAYS = (await tdP).docs.map(d => ({ _id: d.id, ...d.data() })).filter(x => !x.removed); } catch (e) { DAYS = []; }  /* v11.73.0; v11.74.0 removed = waiting for D-Tools cancel */
   if (canDays()) { const b = document.getElementById('daysBtn'); b.style.display = ''; b.onclick = () => { MARK = MARK ? null : { type: 'off', people: ME.role === 'tech' ? [fn1(ME.email)].filter(n => allTechs().includes(n)) : [] }; markBar(); if (MARK) document.getElementById('markBar').scrollIntoView({ block: 'nearest' }); }; }
   await loadPend();  // v11.68.0
+  try { const ev = await evP; const at = ev && ev.exists && ev.data().at; document.getElementById('calStamp').textContent = 'Other crews\' schedule last updated ' + (at ? new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never') + ' · loaded ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); } catch (e) {}  // v14.0.0
+  { const so = new URLSearchParams(location.search).get('schedule'); if (so && window.asbcDtTasks && asbcDtTasks.canSend(ME)) { const o = await db.collection('opportunities').doc(so).get().catch(() => null);  // v14.0.0 Schedule button on the dashboards
+      if (o && o.exists) setTimeout(() => asbcDtTasks.form(ME, USERS, null, { project: { opp: so, number: o.data().number || '', name: o.data().name || '' } }), 300); } }
   if (ME.access === 'admin' && window.asbcDtTasks) asbcDtTasks.applyApproved(USERS).then(l => { if (l.length) location.reload(); }).catch(e => console.warn('apply approved', e));  // v13.0.0
   { const qd = new URLSearchParams(location.search).get('date'); if (/^\d{4}-\d{2}-\d{2}$/.test(qd || '')) { VIEW = new Date(qd + 'T12:00:00'); VIEW.setDate(1); SEL = qd; } }
   if (window.asbcDtTasks && asbcDtTasks.canSend(ME)) { const b = document.getElementById('dtBtn'); b.style.display = ''; b.onclick = () => asbcDtTasks.form(ME, USERS, SEL); asbcDtTasks.badge(ME); }  // v11.65.0
