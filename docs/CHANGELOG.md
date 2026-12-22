@@ -919,3 +919,12 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Jobs with their own labor quote never got the D-Tools files / proposal link (only placeholder jobs did, and the retired calendar import
   used to copy them). Now jobs_parts() copies files, proposalPdf and the D-Tools project name from Anthony's projects onto every open job,
   and refresh_contacts.py adds files + proposal PDF (official API GetProject) for every job in the next 3 weeks.
+
+## v14.4.0 (Dec 21, 2026): Backup upload of the proposal PDF and pictures
+- Job card on the Install Calendar and the job page: "Upload PDF or pictures" (admins, management, store leadership, leads and
+  schedulers, and the job's own sales rep). attach.js; saved as quote.attachments [{kind, name, url, k, proposal, at, by, byName}].
+- PDFs (10 MB max) go to the job's SharePoint folder, ASBC Projects > Install Photos > <job> > Documents, through the new relay route
+  /docfile (signed-in, approved, can read the job) and the SP_HOOK flow; the link opens the SharePoint file. Pictures go through the
+  photo store (/photo) and are copied to the same job folder.
+- A single PDF can be marked as the proposal; it shows as "Open proposal PDF" on the card and job page whenever D-Tools has none.
+- Rules: leads / schedulers may also add attachments.

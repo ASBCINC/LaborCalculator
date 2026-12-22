@@ -17,6 +17,7 @@
 <script src="./nav.js" defer></script>
 <script src="./dtools-schedule.js"></script>
 <script src="./dtools-tasks.js"></script>
+<script src="./attach.js"></script>
 <script src="./health.js"></script>
 <script src="./ramp.js"></script>
 <script src="./update-check.js" defer></script>
@@ -467,6 +468,16 @@ function penForm() {
   });
   document.body.appendChild(bg);
 }
+// v14.4.0 backup files: uploaded PDFs (proposal, drawings) and pictures on the job (attach.js)
+function filesRow(q) {
+  const box = document.querySelector('.icbg .ic'); if (!box || !window.asbcAttach) return;
+  const can = asbcAttach.canUpload(ME, q), has = asbcAttach.list(q).length; if (!can && !has) return;
+  const row = document.createElement('div'); row.className = 'icr';
+  const draw = msg => { row.innerHTML = `<div class="ick">Uploaded files</div><div class="icv">${asbcAttach.html(q) || '<span style="color:var(--tc-muted,#6B7280)">None. Use this if D-Tools is missing the proposal or pictures.</span>'}
+    ${can ? `<div style="margin-top:6px"><button class="btn" id="atGo" style="height:32px">Upload PDF or pictures</button></div>` : ''}<div id="atMsg" style="font-size:12px;color:var(--tc-muted,#4B5563);margin-top:4px">${esc(msg || '')}</div></div>`;
+    const b = row.querySelector('#atGo'); if (b) b.onclick = () => asbcAttach.pick(q._id, q, ME, () => draw(''), t => { const m = row.querySelector('#atMsg'); if (m) m.textContent = t; }); };
+  draw(); box.insertBefore(row, box.lastElementChild);
+}
 // v14.2.0 visit plan on the job card: each step and its days, with "Schedule next step"
 function planRow(q) {
   const plan = q.plan, box = document.querySelector('.icbg .ic'); if (!plan || !box || !(plan.steps || []).length) return;
@@ -719,9 +730,10 @@ function infoJob(id) {
   const q = JOBS.find(x => x._id === id); if (!q) return; const sc = q.schedule || {}, p = q.project || {};
   infoCard({ title: label(q), client: p.dtoolsClientName || p.customerName || q.label, contact: p.clientContact, address: sc.address, when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
     crew: (sc.techs || []).map(nameOf).join(', '), team: teamOf(sc.techs), rep: p.salesManagerName, notes: (sc.notes || []).join(' · '), href: './jobs.html?quote=' + encodeURIComponent(id),
-    pdf: p.proposalPdf, files: p.files || [], parts: (q.staged || {}).all ? '<span style="color:var(--tc-good,#0E7A4D)">All products staged (marked by ' + esc((q.staged.byName || '').split(' ')[0]) + ')</span>' : partsTxt(q.parts),  /* v13.8.0 */ wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
+    pdf: window.asbcAttach ? asbcAttach.proposal(q) : p.proposalPdf, files: p.files || [],  /* v14.4.0 uploaded proposal when D-Tools has none */ parts: (q.staged || {}).all ? '<span style="color:var(--tc-good,#0E7A4D)">All products staged (marked by ' + esc((q.staged.byName || '').split(' ')[0]) + ')</span>' : partsTxt(q.parts),  /* v13.8.0 */ wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
   clientMailRow(q);  /* v11.47.0 */
   stagedRow(q);  /* v13.8.0 */
+  filesRow(q);  /* v14.4.0 */
   planRow(q);  /* v14.2.0 */
   schedRow(q);  /* v14.0.0 */
 }

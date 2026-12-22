@@ -1005,6 +1005,25 @@ export default {
       if (request.method === 'POST') return recapRoute(request, env);
       return new Response('Not found', { status: 404 });
     }
+    if (path === '/docfile') {  // v14.4.0 backup upload of a PDF (proposal, drawings) to the job's SharePoint folder: Install Photos/<job>/Documents
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      if (request.method !== 'POST') return json({ error: 'POST only' }, 405);
+      if (!env.SP_HOOK) return json({ error: 'SharePoint is not set up' }, 500);
+      const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''); if (!token) return json({ error: 'sign in first' }, 401);
+      let b = {}; try { b = await request.json(); } catch (e) { return json({ error: 'bad request' }, 400); }
+      const id = String(b.quote || ''); if (!/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad job id' }, 400);
+      let users = {}, q = null; try { users = (await getDoc('config/users', token)).users || {}; q = await getDoc('quotes/' + encodeURIComponent(id), token); } catch (e) { return json({ error: 'you cannot add files to that job' }, 403); }
+      if (!users[jwtEmail(token)] && jwtEmail(token) !== String(env.ADMIN_EMAIL || '-').toLowerCase()) return json({ error: 'not approved' }, 403);
+      const m = /^data:application\/pdf;base64,(.+)$/.exec(String(b.content || '')); if (!m) return json({ error: 'not a PDF' }, 400);
+      if (m[1].length > 14e6) return json({ error: 'PDF too big (10 MB max)' }, 413);
+      const name = String(b.name || 'document.pdf').replace(/["*:<>?\/\\|#%~&{}]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90).replace(/\.pdf$/i, '') + '.pdf';
+      const folder = 'Install Photos/' + photoFolder(q, id) + '/Documents';
+      const r = await fetch(env.SP_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, name, content: m[1] }) });
+      console.log('docfile', id, name, r.status);
+      if (r.status >= 300) return json({ error: 'SharePoint said ' + r.status }, 502);
+      return json({ ok: true, name, url: 'https://asbisplc.sharepoint.com/sites/ASBCProjects/Shared%20Documents/' + folder.split('/').map(encodeURIComponent).join('/') + '/' + encodeURIComponent(name) });
+    }
     if (path === '/spfile' && request.method === 'POST') {  // v14.2.0 nightly calendar backup (service account only) -> SP_HOOK, folder "Calendar Backups"
       const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { 'Content-Type': 'application/json' } });
       const sa = await saCaller((request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')); if (!sa) return json({ error: 'service account only' }, 403);
