@@ -20,7 +20,7 @@
               }
           });
 
-        const APP_VERSION = '14.23.0';
+        const APP_VERSION = '14.23.1';
         const BUILD_DATE = '2026-12-22';
         let HOURLY_RATE = 200;
 

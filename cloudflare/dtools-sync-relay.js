@@ -1018,7 +1018,11 @@ export default {
     }
     if (path === '/recap') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-      if (request.method === 'POST') return recapRoute(request, env);
+      if (request.method === 'POST') {  // v14.23.1 FIX: since v11.69.0 every POST went to the PDF route, so "report submitted" Teams messages were refused ("service account only")
+        if (/^application\/pdf/.test(request.headers.get('Content-Type') || '')) return recapRoute(request, env);
+        let pb = {}; try { pb = await request.clone().json(); } catch (e) {}
+        return pb.action ? recapRoute(request, env) : recap(request, env);  // no action = the Teams message for a submitted report
+      }
       return new Response('Not found', { status: 404 });
     }
     if (path === '/mailjob' && request.method === 'POST') {  // v14.14.0 Power Automate "ASBC email to job" -> mail-to-job.yml

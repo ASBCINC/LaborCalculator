@@ -1125,3 +1125,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Dashboard: every job is read once per load (roles.js asbcAllQuotes, 20 s) instead of five times; Anthony's dashboard no longer
   runs the hidden Needs attention checks (health, app log).
 - Search keeps its list for 10 minutes per browser tab instead of re-reading every job and deal on each page.
+
+## v14.23.1 (Dec 22, 2026): FIX "report submitted" Teams messages
+- Relay: since v11.69.0 every POST /recap was routed to the PDF-parking route, which refused the app's request ("service account
+  only"), so no Teams message went out when a job report was submitted. POST /recap without an action goes to the Teams recap again.
+- The app marks a message that didn't go (quote.recapPending) and says so instead of "were notified"; the sync re-sends it every
+  run (daily_alerts.py recap_retry, service account) and clears the mark. Gives up after 3 days.

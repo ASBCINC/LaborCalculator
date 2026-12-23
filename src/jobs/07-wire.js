@@ -89,9 +89,10 @@ function wire() {
     await save(REF, data);
     if (act && job.jobStatus === 'Complete' && !Q.accScored) { try { await ASBCBoard.recordAccuracy(db, (Q.project || {}).salesManagerName, act.totalEstHours, act.totalActualHours); await REF.set({ accScored: { at: new Date().toISOString(), est: act.totalEstHours, act: act.totalActualHours } }, { merge: true }); } catch (err) { console.warn('accuracy tally', err); } }  // v10.2.0 scored once, when the job is marked Complete (all days logged)
     EDIT = false;
-    notifyRecap(qid);
+    const sentP = notifyRecap(qid);
     STEP = 1; await showJob(qid);
-    flash(job.revision > 1 ? 'Report resubmitted (rev ' + job.revision + '). Anthony and the sales rep were notified.' : 'Report submitted. Anthony and the sales rep were notified.');
+    const nr = await Promise.race([sentP, new Promise(r => setTimeout(() => r({ wait: true }), 8000))]);  // v14.23.1 say what really happened
+    flash((job.revision > 1 ? 'Report resubmitted (rev ' + job.revision + '). ' : 'Report submitted. ') + (nr && nr.ok ? 'Anthony and the sales rep were notified.' : nr && nr.wait ? 'The Teams message is on its way.' : 'Saved. The Teams message didn\'t go yet; it will be sent automatically within the hour.'));
   });
   on('approveJob', async () => {
     const j = Q.job || {}; const lines = [];

@@ -247,6 +247,26 @@ def client_reminders(tok, today):
         except Exception as e: print('  reminder log', e)
         print('  client reminder sent', name)
 
+def recap_retry(tok):
+    """v14.23.1 "report submitted" Teams messages that didn't go (quote.recapPending, set by the app) are sent again through the
+    relay /recap with the service account; cleared when the relay answers ok. Gives up after 3 days."""
+    url = RELAY.rsplit('/', 1)[0] + '/recap'
+    cut = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
+    for d in fs.list_docs('quotes'):
+        q = fs.fields(d); rp = q.get('recapPending'); qid = fs.doc_id(d)
+        if not isinstance(rp, dict) or not (q.get('job') or {}).get('submittedAt'): continue
+        name = (q.get('project') or {}).get('dtoolsProjectName') or q.get('label')
+        if str(rp.get('at') or '') < cut: print('  recap too old, dropped:', name); ok = True
+        else:
+            req = urllib.request.Request(url, method='POST', data=json.dumps({'quote': qid}).encode(),
+                headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok, 'User-Agent': 'asbc-daily-alerts'})
+            try:
+                with urllib.request.urlopen(req, timeout=90) as r: ok = bool(json.loads(r.read().decode() or '{}').get('ok'))
+            except urllib.error.HTTPError as e: print('  recap resend failed', name, e.code, e.read().decode('utf-8', 'replace')[:160]); ok = False
+            except Exception as e: print('  recap resend error', name, e); ok = False
+            if ok: print('  recap message re-sent:', name)
+        if ok: fs.call('quotes/' + qid, 'PATCH', {'fields': {}}, params={'updateMask.fieldPaths': 'recapPending'})
+
 def main():
     if not os.environ.get('FIREBASE_SA'): print('FIREBASE_SA not set: skipped'); return
     now = datetime.now(timezone.utc); lt = now.astimezone(PT); today, wd, hr = lt.date().isoformat(), lt.weekday(), lt.hour
@@ -255,7 +275,10 @@ def main():
     if only in ('', 'holds'):
         try: print('team request holds'); holds(tok)
         except Exception as e: print('::warning::holds failed:', e)
-    if only == 'holds': return
+    if only in ('', 'holds', 'recap'):   # every run, quick calendar runs too
+        try: print('recap resend'); recap_retry(tok)
+        except Exception as e: print('::warning::recap resend failed:', e)
+    if only in ('holds', 'recap'): return
     if only in ('', 'geo'):
         try: print('job site locations'); geocode_jobs(today)
         except Exception as e: print('::warning::geocode failed:', e)
