@@ -379,8 +379,8 @@ function render() {
       (holds[k] || []).filter(r => r._pen).map(r => `<span class="pent" title="${esc(penTitle(r._pen))}">✎ ${esc(r._pen.name || 'Penciled in')} · ${esc(penWho(r._pen))}</span>`).join('') +
       (holds[k] || []).filter(r => !r._pend && !r._day && !r._pen).map(r => `<span class="holdt" title="${esc('Hold request: ' + reqWho(r) + ' · ' + r.type + ' · ' + reqSpan(r) + (r.details ? ' · ' + r.details : ''))}">(hold request) ${esc(r.techs && r.techs.length ? r.techs.join(', ') : r.team)} · ${esc(r.type)}</span>`).join('') +
       evs.filter(q => q._hol).map(q => `<span class="hol" title="${esc(q._hol)}">${esc(q._hol)}</span>`).join('') +
-      evs.filter(q => !q._hol).slice(0, 4).map(q => q._ev ? `<div class="ev dt ${q._team} ${q._ev.kind === 'event' ? 'cev' : ''} ${/complete/i.test(q._ev.status) || (/installed|completed/i.test(q._ev.stage) && k < today) ? 'done' : ''}" data-ev="${esc(q._ev.id)}" style="cursor:pointer" title="${esc(q._ev.name)} · ${esc(q._win)}${q._ev.desc ? ' · ' + esc(q._ev.desc) : ''}"><b>${teamBadges(q._team, 16)}<span class="dtb">${q._ev.kind === 'event' ? 'EVT' : 'D-T'}</span>${esc(q._ev.name)}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></div>`
-        : `<a class="ev ${q._team} ${visitClass(q)} ${spanCls(q, k)} ${['submitted', 'closed'].includes(q.status) ? 'done' : ''}" ${canEditSched() ? `draggable="true" data-from="${k}"` : ''} href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}" title="${esc(label(q))} · ${esc(q._win)}${((q.schedule || {}).notes || []).length ? ' · ' + esc(q.schedule.notes.join(' / ')) : ''}"><b>${teamBadges(q._team, 16)}${CONF.some(c => c.date === k && [c.a, c.b].includes(label(q))) ? '<span class="warn">⚠</span>' : ''}${esc(label(q))}</b><span class="t">${esc(q._win)}${readyDots(q, k)}${wxBadge(q, k)}</span></a>`).join('') +
+      evs.filter(q => !q._hol).slice(0, 4).map(q => q._ev ? `<div class="ev dt ${q._team} ${q._ev.kind === 'event' ? 'cev' : ''} ${/complete/i.test(q._ev.status) || (/installed|completed/i.test(q._ev.stage) && k < today) ? 'done' : ''}" data-ev="${esc(q._ev.id)}" style="cursor:pointer" title="${esc(q._ev.name)} · ${esc(q._win)}${q._ev.desc ? ' · ' + esc(q._ev.desc) : ''}"><b>${teamBadges(q._team, 16)}<span class="dtb">${q._ev.kind === 'event' ? 'EVT' : 'D-T'}</span>${esc(evName(q._ev))}</b><span class="t">${esc(q._win)}${wxBadge(q, k)}</span></div>`
+        : `<a class="ev ${q._team} ${visitClass(q)} ${spanCls(q, k)} ${['submitted', 'closed'].includes(q.status) ? 'done' : ''}" ${canEditSched() ? `draggable="true" data-from="${k}"` : ''} href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}" title="${esc(label(q))} · ${esc(q._win)}${((q.schedule || {}).notes || []).length ? ' · ' + esc(q.schedule.notes.join(' / ')) : ''}"><b>${teamBadges(q._team, 16)}${CONF.some(c => c.date === k && [c.a, c.b].includes(label(q))) ? '<span class="warn">⚠</span>' : ''}${esc(calName(q))}</b><span class="t">${esc(q._win)}${readyDots(q, k)}${wxBadge(q, k)}</span></a>`).join('') +
       (evs.filter(q => !q._hol).length > 4 ? `<div class="more">+${evs.filter(q => !q._hol).length - 4} more</div>` : '') + '</div>';
   }
   document.getElementById('cal').innerHTML = html + '</div>';
@@ -402,10 +402,10 @@ function renderAgenda(byDay, holds) {
     (days.flatMap(k => (holds[k] || []).map(r => ({ k, r })).concat((byDay[k] || []).map(q => ({ k, q })))).map(({ k, q, r }) => { const day = SEL ? '' : esc(new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ';
       if (r) return r._pend ? pendHtml(r._pend, day) : r._day ? dayHtml(r._day, day) : r._pen ? penHtml(r._pen, day) : holdHtml(r, day);
       if (q._hol) return `<div class="aev holr"><div style="flex:1;min-width:0"><div class="nm" style="color:var(--tc-teal,#0F766E)">${esc(q._hol)}</div><div class="meta">${day}Holiday</div></div></div>`;
-      if (q._ev) { const e = q._ev; return `<div class="aev dt ${q._team} ${e.kind === 'event' ? 'cev' : ''}" data-ev="${esc(e.id)}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${e.kind === 'event' ? 'COMPANY EVENT · NO LABOR' : e.legacy || !e.job ? 'FROM D-TOOLS (BEFORE SWITCH)' : 'INSTALL'}</span>${esc(e.name)}</div>
+      if (q._ev) { const e = q._ev; return `<div class="aev dt ${q._team} ${e.kind === 'event' ? 'cev' : ''}" data-ev="${esc(e.id)}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="nm"><span class="dtb">${e.kind === 'event' ? 'COMPANY EVENT · NO LABOR' : e.legacy || !e.job ? 'FROM D-TOOLS (BEFORE SWITCH)' : 'INSTALL'}</span>${esc(evName(e))}</div>
         <div class="meta">${day}${esc(q._win)}${wxBadge(q, k)} · ${esc(e.people.join(', ') || 'Nobody assigned')}${e.client ? ' · ' + esc(e.client) : ''}${e.address ? ' · ' + esc(e.address) : ''}</div>${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>${teamTag(q._team)}</div>`; }
       const sc = q.schedule || {};
-      return `<a class="aev ${q._team}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}"><div style="flex:1;min-width:0"><div class="nm">${esc(label(q))}${(q.project || {}).dtoolsOppNumber ? ` <span style="font-size:12px;font-weight:600;color:var(--tc-muted,#4B5563)">${esc(q.project.dtoolsOppNumber)}</span>` : ''}${(q.jobNotes || []).length ? ` <span title="Job notes" style="font-size:12px;font-weight:600;color:var(--tc-muted,#4B5563)">📝 ${q.jobNotes.length}</span>` : ''}${crewChip(q, k)}</div>
+      return `<a class="aev ${q._team}" href="./jobs.html?quote=${encodeURIComponent(q._id)}" data-q="${esc(q._id)}"><div style="flex:1;min-width:0"><div class="nm">${esc(calName(q))}${(q.project || {}).dtoolsOppNumber ? ` <span style="font-size:12px;font-weight:600;color:var(--tc-muted,#4B5563)">${esc(q.project.dtoolsOppNumber)}</span>` : ''}${(q.jobNotes || []).length ? ` <span title="Job notes" style="font-size:12px;font-weight:600;color:var(--tc-muted,#4B5563)">📝 ${q.jobNotes.length}</span>` : ''}${crewChip(q, k)}</div>
       <div class="meta">${day}${esc(q._win)}${wxBadge(q, k)} · ${esc((sc.techs || []).map(nameOf).join(', ') || 'No techs')}${(q.project || {}).dtoolsClientName ? ' · ' + esc(q.project.dtoolsClientName) : ''}${sc.address ? ' · ' + esc(sc.address) : ''}</div>${(sc.notes || []).length ? `<div class="desc">${esc(sc.notes.join('\n'))}</div>` : ''}</div>${teamTag(q._team)}</a>`; }).join('') || '<div class="empty" style="padding:14px 0">Nothing scheduled.</div>');
 }
 // v11.68.0 Schedule-job requests waiting for Anthony's approval (v13.0.0: approved ones become jobs on the calendar at once)
@@ -479,6 +479,9 @@ function penForm() {
   document.body.appendChild(bg);
 }
 // v14.18.0 crew status for a day (My day buttons): On the way / Arrived / Done with the time
+// v14.29.0 the calendar shows the CLIENT's name (project title only where there is no client: store work, holds, company events)
+const calName = q => { const p = (q && q.project) || {}; return String(p.dtoolsClientName || '').trim() || label(q); };
+const evName = e => String((e && e.client) || '').trim() || (e && e.name) || '';
 function crewChip(q, d) {
   const st = ((q && q.crewStatus) || {})[d]; if (!st) return '';
   const k = st.done ? ['✅ Done', st.done] : st.arrived ? ['📍 Arrived', st.arrived] : st.omw ? ['🚐 On the way', st.omw] : null; if (!k) return '';
@@ -636,12 +639,12 @@ document.getElementById('agenda').addEventListener('click', async e => {
 // v9.2.0 tapping a job opens a customer card (name, address, appointment days and times, crew, sales rep) instead of the full job page
 document.getElementById('agenda').addEventListener('click', e => { const c = e.target.closest('[data-q],[data-ev]'); if (!c) return; e.preventDefault(); c.dataset.q ? infoJob(c.dataset.q) : infoEv(c.dataset.ev); });
 const pfold = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-function infoCard({ title, client, contact, address, when, crew, team, rep, notes, href, pdf, files, parts, dt, wx }) {
+function infoCard({ project, title, client, contact, address, when, crew, team, rep, notes, href, pdf, files, parts, dt, wx }) {
   document.querySelectorAll('.icbg').forEach(x => x.remove());
   const bg = document.createElement('div'); bg.className = 'icbg';
   const row = (k, v) => v ? `<div class="icr"><div class="ick">${k}</div><div class="icv">${v}</div></div>` : '';
   bg.innerHTML = `<div class="ic" role="dialog" aria-label="${esc(title)}"><div class="ich"><div><div class="ict">${esc(title)}</div>${team ? teamTag(team) : ''}</div><button class="btn" data-x aria-label="Close">✕</button></div>
-    ${row('Customer', esc(client || '—'))}
+    ${row('Customer', esc(client || '—'))}${project && project !== client ? row('Project', esc(project)) : ''}
     ${contact && contact.phone ? row('Client phone', `${contact.name ? esc(contact.name) + ' · ' : ''}<a href="tel:${esc(String(contact.phone).replace(/[^\d+]/g, ''))}">${esc(contact.phone)}</a>`) : ''}
     ${contact && contact.email ? row('Client email', `${!contact.phone && contact.name ? esc(contact.name) + ' · ' : ''}<a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a>`) : ''}
     ${row('Address', address ? `<a href="https://maps.google.com/?q=${encodeURIComponent(address)}" target="_blank" rel="noopener">${esc(address)}</a>` : '—')}
@@ -768,7 +771,7 @@ function schedHistory(q) {
 }
 function infoJob(id) {
   const q = JOBS.find(x => x._id === id); if (!q) return; const sc = q.schedule || {}, p = q.project || {};
-  infoCard({ title: label(q) + (p.dtoolsOppNumber ? ' · ' + p.dtoolsOppNumber : ''),  /* v14.28.0 project number */ client: p.dtoolsClientName || p.customerName || q.label, contact: Object.assign({}, p.clientContact || {}, sc.contact || {}),  /* v14.6.2 the job's own contact wins */ address: sc.address || p.siteAddress,  /* v14.6.0 contact entered on the request when D-Tools has none */ when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
+  infoCard({ title: calName(q) + (p.dtoolsOppNumber ? ' · ' + p.dtoolsOppNumber : ''),  /* v14.29.0 client name + project number */ client: p.dtoolsClientName || p.customerName || q.label, project: label(q), contact: Object.assign({}, p.clientContact || {}, sc.contact || {}),  /* v14.6.2 the job's own contact wins */ address: sc.address || p.siteAddress,  /* v14.6.0 contact entered on the request when D-Tools has none */ when: (sc.dates || []).map(d => dayLbl(d) + ' · ' + windowOf(sc, d)),
     crew: (sc.techs || []).map(nameOf).join(', '), team: teamOf(sc.techs), rep: p.salesManagerName, notes: (sc.notes || []).join(' · '), href: './jobs.html?quote=' + encodeURIComponent(id),
     pdf: window.asbcAttach ? asbcAttach.proposal(q) : p.proposalPdf, files: p.files || [],  /* v14.4.0 uploaded proposal when D-Tools has none */ parts: (q.staged || {}).all ? '<span style="color:var(--tc-good,#0E7A4D)">All products staged (marked by ' + esc((q.staged.byName || '').split(' ')[0]) + ')</span>' : partsTxt(q.parts),  /* v13.8.0 */ wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
   clientMailRow(q);  /* v11.47.0 */
