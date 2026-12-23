@@ -160,7 +160,7 @@ service cloud.firestore {
         && b.get('selfAdded', []).toSet().difference(a.get('selfAdded', []).toSet()).hasOnly([em()]);
     }
     match /quotes/{id} {
-      allow read: if approved() && (!installer() || scheduler() || em() in resource.data.schedule.techs);  // v13.2.0 leads see every job to schedule
+      allow read: if approved();  // v14.27.0 installers read every job too (Clients page: Mina and Joseph do installs alone); writes stay limited to their own jobs
       allow update: if approved() && (!installer() || em() in resource.data.schedule.techs || joinSelf()
         || (scheduler() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule', 'status', 'updatedAt', 'plan', 'staged', 'attachments', 'jobNotes', 'crewStatus']))
         || (scheduler() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schedule', 'updatedAt', 'project'])
@@ -187,11 +187,11 @@ service cloud.firestore {
       allow read, write: if approved() && (!installer() || scheduler());
     }
     match /clientInfo/{id} {
-      allow read: if approved() && (!installer() || scheduler());
+      allow read: if approved();  // v14.27.0 installers see client info and notes (gate codes, parking)
       allow write: if approved() && (!installer() || scheduler());
     }
     match /clients/{id} {
-      allow read: if approved() && (!installer() || scheduler());
+      allow read: if approved();  // v14.27.0
       allow write: if false;
     }
     match /opportunities/{id} {

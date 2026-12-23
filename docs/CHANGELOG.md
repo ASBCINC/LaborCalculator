@@ -1146,3 +1146,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 ## v14.26.0 (Dec 23, 2026): Every sales rep can send the client appointment email
 - Calendar job card "Email client appointment" and relay /clientEmail: sales reps (access manager) may send for any job, not only
   jobs where they are the project's rep or the requester. The job's rep is still CC'd and gets the replies.
+
+## v14.27.0 (Dec 23, 2026): Installers see every client
+- Clients page and Search: installers see all clients and jobs, not only the ones they're assigned to (Mina and Joseph do installs
+  alone). Rules: installers may read every job, the D-Tools client contacts and client info / notes; they still write only to their
+  own jobs and can't edit client info.

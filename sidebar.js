@@ -3,7 +3,7 @@
 // The old top-menu links (nav.js / the calculator header) are hidden by tools.css; buttons marked data-keep stay in the page header.
 (function () {
   if (window.ASBCSidebar) return;
-  const APP_VER = '14.26.0', APP_DATE = '2026-12-23';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
+  const APP_VER = '14.27.0', APP_DATE = '2026-12-23';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
   const LINKS = [
     ['home', 'Dashboard', './home.html?dash=1', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
     ['myday', 'My day', './myday.html', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],  // v14.18.0
@@ -83,7 +83,7 @@
   let FIND = null;
   const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   async function findData() {
-    if (FIND) return FIND; const db = firebase.firestore(), email = (ME_P || {}).email || '', crew = ACC === 'installer' && !(ME_P || {}).canSchedule, out = [];
+    if (FIND) return FIND; const db = firebase.firestore(), email = (ME_P || {}).email || '', crew = false /* v14.27.0 installers search every job and client */, out = [];
     const CK = 'asbcFind:' + email + ':' + ACC;  // v14.23.0 reuse this tab's search list for 10 minutes (saves reading every job and deal on each page)
     try { const c = JSON.parse(sessionStorage.getItem(CK) || 'null'); if (c && Date.now() - c.at < 600000 && Array.isArray(c.list)) return (FIND = c.list); } catch (e) {}
     const jobHref = id => ASBCRoles.can(ACC, 'recaps') ? './jobs.html?quote=' + encodeURIComponent(id) : './calendar.html?job=' + encodeURIComponent(id);

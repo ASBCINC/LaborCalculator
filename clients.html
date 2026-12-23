@@ -213,7 +213,7 @@ firebase.auth().onAuthStateChanged(async u => {
   const p = USERS[email] || {}; ACCESS = ASBCRoles.accessOf(USERS[email], email); ME = { email, name: p.name || '', role: p.role || 'rep', access: ACCESS, canSchedule: !!p.canSchedule };
   if (!ASBCRoles.can(ACCESS, 'clients')) return ASBCRoles.deny('clients', document.getElementById('app'));
   let quotes = [], opps = [];
-  const crewOnly = ACCESS === 'installer' && !p.canSchedule;  // v14.13.0 installers: the clients of the jobs they're on
+  const crewOnly = false;  // v14.27.0 installers see every client (they do installs alone); they still can't edit client info
   try { quotes = (await (crewOnly ? db.collection('quotes').where('schedule.techs', 'array-contains', email) : db.collection('quotes')).get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
   try { opps = (await (window.asbcCol ? asbcCol('opportunities', 'updatedAt', 'ts') : db.collection('opportunities').get())).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) {}
   try { (await (window.asbcCol ? asbcCol('clients', 'at', 'iso') : db.collection('clients').get())).docs.forEach(d => { const x = d.data(); if (x.key) DT[x.key] = x; }); } catch (e) {}  // v14.15.0 D-Tools contacts
