@@ -3,7 +3,7 @@
 // The old top-menu links (nav.js / the calculator header) are hidden by tools.css; buttons marked data-keep stay in the page header.
 (function () {
   if (window.ASBCSidebar) return;
-  const APP_VER = '14.24.0', APP_DATE = '2026-12-23';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
+  const APP_VER = '14.25.0', APP_DATE = '2026-12-23';  // v11.15.0 shown under the logo; kept in step by scripts/release.py bump
   const LINKS = [
     ['home', 'Dashboard', './home.html?dash=1', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
     ['myday', 'My day', './myday.html', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],  // v14.18.0
@@ -93,7 +93,7 @@
         const t = p.dtoolsProjectName || q.label || p.customerName || d.id, cl = p.dtoolsClientName || p.customerName || '', ds = (sc.dates || []).slice().sort();
         out.push({ kind: 'Job', t, sub: [p.dtoolsOppNumber, cl, ds.length ? ds[ds.length - 1] : '', q.status].filter(Boolean).join(' · '), h: jobHref(d.id), x: [sc.address, p.siteAddress, (sc.contact || {}).email].join(' ') });
         if (cl && !crew && ASBCRoles.can(ACC, 'clients') && !seen.has(fold(cl))) { seen.add(fold(cl)); out.push({ kind: 'Client', t: cl, sub: '', h: './clients.html?c=' + encodeURIComponent(fold(cl)) }); } });
-      if (!crew) { const os = await db.collection('opportunities').get();
+      if (!crew) { const os = await (window.asbcCol ? asbcCol('opportunities', 'updatedAt', 'ts') : db.collection('opportunities').get());
         os.docs.forEach(d => { const o = d.data(); if (!o.name) return; out.push({ kind: /in progress/i.test(o.stageGroup || '') ? 'Project' : 'Opportunity', t: o.name, sub: [o.number, o.clientName, o.stage, o.owner].filter(Boolean).join(' · '),
           h: o.clientName && ASBCRoles.can(ACC, 'clients') ? './clients.html?c=' + encodeURIComponent(fold(o.clientName)) : './calendar.html' });
           if (o.clientName && ASBCRoles.can(ACC, 'clients') && !seen.has(fold(o.clientName))) { seen.add(fold(o.clientName)); out.push({ kind: 'Client', t: o.clientName, sub: '', h: './clients.html?c=' + encodeURIComponent(fold(o.clientName)) }); } }); } }

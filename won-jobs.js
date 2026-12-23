@@ -11,7 +11,7 @@
   const money = n => n ? '$' + Math.round(Number(n)).toLocaleString('en-US') : '';
   async function list(me) {
     const db = firebase.firestore();
-    const [os, qs] = await Promise.all([db.collection('opportunities').where('stageGroup', '==', 'In Progress').get(), window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get()]);
+    const [os, qs] = await Promise.all([window.asbcCol ? asbcCol('opportunities', 'updatedAt', 'ts', o => o.stageGroup === 'In Progress') : db.collection('opportunities').where('stageGroup', '==', 'In Progress').get(), window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get()]);
     const sched = new Set(), names = new Set();
     qs.docs.forEach(d => { const q = d.data(), p = q.project || {}; if (q.isTemplate || q.jobDeleted || !((q.schedule || {}).dates || []).length) return;
       if (p.dtoolsOpportunityId) sched.add(p.dtoolsOpportunityId); names.add(fold(p.dtoolsProjectName || q.label)); });

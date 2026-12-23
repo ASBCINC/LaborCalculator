@@ -2,7 +2,7 @@ name: Sync D-Tools opportunities
 
 on:
   schedule:
-    - cron: '7 * * * *'
+    - cron: '7 14-23,0-4,7,10,13 * * *'   # v14.25.0 hourly 6 AM-8 PM Pacific, every 3 h overnight (UTC hours)
   workflow_dispatch:
     inputs:
       mode:

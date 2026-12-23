@@ -1136,3 +1136,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - At Anthony's request: the nightly database backup has no schedule any more (manual start only) and the sync no longer starts or
   checks it (that step failed the 8:25 AM run); the nightly calendar CSV to SharePoint is no longer sent. Photos are still copied
   to SharePoint when taken (that is their permanent home, not a backup).
+
+## v14.25.0 (Dec 23, 2026): Fewer database reads, part 2
+- Sync schedule: hourly 6 AM-8 PM Pacific, overnight only at 8 PM, 11 PM, 2 AM and 5 AM (relay cron guard + the GitHub cron).
+- roles.js asbcCol: a per-person device copy of opportunities (311) and D-Tools clients (304). First visit of a day reads all; after
+  that only documents changed since the last look (opportunities.updatedAt / clients.at); full re-read every 24 h for deletions.
+  Used by the Clients page, Search, Schedule job, Request Team Scheduling, Pencil in and Won jobs.

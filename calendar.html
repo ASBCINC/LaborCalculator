@@ -458,7 +458,7 @@ function penForm() {
     <div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button type="submit" class="btn" id="pnGo" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF)">Pencil it in</button></div></form>`;
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
   let OPPS = []; const optOf = o => (o.number ? o.number + ' — ' : '') + o.name;
-  db.collection('opportunities').get().then(s => { OPPS = s.docs.map(x => ({ opp: x.id, ...x.data() })).filter(o => o.name && !/lost/i.test((o.stage || '') + (o.stageGroup || ''))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  (window.asbcCol ? asbcCol('opportunities', 'updatedAt', 'ts') : db.collection('opportunities').get()).then(s => { OPPS = s.docs.map(x => ({ opp: x.id, ...x.data() })).filter(o => o.name && !/lost/i.test((o.stage || '') + (o.stageGroup || ''))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     bg.querySelector('#pnProjL').innerHTML = OPPS.map(o => `<option value="${esc(optOf(o))}">${esc((o.stage || '') + (o.clientName ? ' · ' + o.clientName : '') + (o.owner ? ' · ' + o.owner : ''))}</option>`).join(''); bg.querySelector('#pnProj').placeholder = 'Type a number, name or client'; }).catch(() => {});
   bg.querySelector('#pnD1').onchange = e => { const z = bg.querySelector('#pnD2'); if (!z.value || z.value < e.target.value) z.value = e.target.value; };
   bg.querySelector('form').addEventListener('submit', async e => {
@@ -567,7 +567,7 @@ function reqForm() {
   bg.querySelector('#rqTeam').onchange = fillTechs; fillTechs();
   // v13.9.0 pick the D-Tools project (won, in delivery) or open opportunity the request is for
   let OPPS = []; const optOf = o => (o.number ? o.number + ' — ' : '') + o.name;
-  db.collection('opportunities').get().then(s => { OPPS = s.docs.map(x => ({ opp: x.id, ...x.data() })).filter(o => o.name && !/lost|on hold/i.test(o.stage || '') && !/lost/i.test(o.stageGroup || ''))
+  (window.asbcCol ? asbcCol('opportunities', 'updatedAt', 'ts') : db.collection('opportunities').get()).then(s => { OPPS = s.docs.map(x => ({ opp: x.id, ...x.data() })).filter(o => o.name && !/lost|on hold/i.test(o.stage || '') && !/lost/i.test(o.stageGroup || ''))
       .map(o => Object.assign(o, { kind: o.stageGroup === 'In Progress' ? 'project' : 'opportunity' })).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'project' ? -1 : 1) || String(a.name).localeCompare(String(b.name)));
     const el = bg.querySelector('#rqProjL'); if (el) el.innerHTML = OPPS.map(o => `<option value="${esc(optOf(o))}">${esc((o.kind === 'project' ? 'Project' : 'Opportunity') + ' · ' + (o.stage || '') + (o.clientName ? ' · ' + o.clientName : ''))}</option>`).join('');
     const i = bg.querySelector('#rqProj'); if (i) i.placeholder = OPPS.length ? 'Type a number, name or client' : 'Could not load the list (type it in)'; }).catch(() => {});

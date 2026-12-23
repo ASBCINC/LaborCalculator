@@ -258,7 +258,7 @@
     $('dtPlan').onchange = () => { const p = PLANS[$('dtPlan').value]; if (!p) return; const i = PRESETS.findIndex(x => x.name === p.steps[0]); if (i >= 0) { $('dtPre').value = String(i); pre(); } };
     $('dtD1').onchange = e => { if (!$('dtD2').value || $('dtD2').value < e.target.value) $('dtD2').value = e.target.value; };
     let PROJ = [];
-    try { PROJ = (await db().collection('opportunities').where('stageGroup', '==', 'In Progress').get()).docs.map(d => ({ opp: d.id, ...d.data() })).filter(p => !/lost|on hold/i.test(p.stage || '')).sort((a, b) => String(a.name).localeCompare(String(b.name))); } catch (e) {}
+    try { PROJ = (await (window.asbcCol ? asbcCol('opportunities', 'updatedAt', 'ts', o => o.stageGroup === 'In Progress') : db().collection('opportunities').where('stageGroup', '==', 'In Progress').get())).docs.map(d => ({ opp: d.id, ...d.data() })).filter(p => !/lost|on hold/i.test(p.stage || '')).sort((a, b) => String(a.name).localeCompare(String(b.name))); } catch (e) {}
     $('dtProjL').innerHTML = PROJ.map(p => `<option value="${esc(p.number + ' — ' + p.name)}">${esc((p.clientName || '') + ' · ' + (p.stage || ''))}</option>`).join('');
     $('dtProj').placeholder = PROJ.length ? 'Type a project number, name or client' : 'Could not load projects';
     // follow-ups on completed projects: suggestions from finished job reports (free text allowed)

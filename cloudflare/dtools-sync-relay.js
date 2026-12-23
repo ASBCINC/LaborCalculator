@@ -1115,7 +1115,9 @@ export default {
     return new Response(status === 204 ? 'ok: calendar sync started' : `GitHub said ${status}`, { status: status === 204 ? 200 : 502 });
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(startSync(env, 'cron'));
+    // v14.25.0 hourly 6 AM-8 PM Pacific; overnight only at 8 PM, 11 PM, 2 AM and 5 AM (fewer database reads)
+    const h = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hour12: false })) % 24;
+    if ((h >= 6 && h < 20) || h % 3 === 2) ctx.waitUntil(startSync(env, 'cron')); else console.log('cron: overnight, sync skipped at', h);
     ctx.waitUntil(rampScan(env).catch(e => console.log('ramp scan', e.message)));  // v11.52.0
   }
 };

@@ -215,8 +215,8 @@ firebase.auth().onAuthStateChanged(async u => {
   let quotes = [], opps = [];
   const crewOnly = ACCESS === 'installer' && !p.canSchedule;  // v14.13.0 installers: the clients of the jobs they're on
   try { quotes = (await (crewOnly ? db.collection('quotes').where('schedule.techs', 'array-contains', email) : db.collection('quotes')).get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
-  try { opps = (await db.collection('opportunities').get()).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) {}
-  try { (await db.collection('clients').get()).docs.forEach(d => { const x = d.data(); if (x.key) DT[x.key] = x; }); } catch (e) {}  // v14.15.0 D-Tools contacts
+  try { opps = (await (window.asbcCol ? asbcCol('opportunities', 'updatedAt', 'ts') : db.collection('opportunities').get())).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) {}
+  try { (await (window.asbcCol ? asbcCol('clients', 'at', 'iso') : db.collection('clients').get())).docs.forEach(d => { const x = d.data(); if (x.key) DT[x.key] = x; }); } catch (e) {}  // v14.15.0 D-Tools contacts
   try { (await db.collection('clientInfo').get()).docs.forEach(d => { const x = d.data(); if (x.key) INFO[x.key] = x; }); } catch (e) {}  // v14.16.0 edited here
   if (ACCESS === 'manager') { const me = fold(ME.name); quotes = quotes.filter(q => fold((q.project || {}).salesManagerName) === me); opps = opps.filter(o => fold(o.owner) === me); }  // reps: their own clients
   if (crewOnly) { const mine = new Set(quotes.map(q => fold(clientOf(q)))); opps = opps.filter(o => mine.has(fold(o.clientName))); }

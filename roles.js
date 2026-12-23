@@ -51,6 +51,24 @@
   // v14.23.0 one read of every job per page load (the Dashboard read them 5 times: alerts, health, D-Tools to update, won jobs x2)
   let _qP = null, _qAt = 0;
   window.asbcAllQuotes = function () { if (!_qP || Date.now() - _qAt > 20000) { _qAt = Date.now(); _qP = firebase.firestore().collection('quotes').get(); _qP.catch(() => { _qP = null; }); } return _qP; };
+  // v14.25.0 device copy of a big, slow-changing collection (opportunities: 311 docs, clients: 304). The first visit of a day reads
+  // it all; after that only documents changed since the last look are read (field = the collection's "last changed" field, kind
+  // 'ts' for a Firestore timestamp, 'iso' for an ISO string). Kept per signed-in person in localStorage; a full re-read every 24 h
+  // picks up deletions. Returns a snapshot-like { docs: [{ id, data() }], size, empty }. Falls back to a plain read on any problem.
+  window.asbcCol = async function (name, field, kind, where) {
+    const db = firebase.firestore(), u = firebase.auth().currentUser, key = 'asbcCol:' + name + ':' + ((u && u.email) || '').toLowerCase();
+    const wrap = docs => { const L = Object.entries(docs).filter(([, d]) => !where || where(d)).map(([id, d]) => ({ id, data: () => d })); return { docs: L, size: L.length, empty: !L.length, forEach: f => L.forEach(f) }; };
+    const plain = async () => { const o = {}; (await db.collection(name).get()).docs.forEach(d => { o[d.id] = d.data(); }); return o; };
+    try {
+      let st = null; try { st = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+      const started = new Date(Date.now() - 5 * 60000).toISOString();  // 5 min overlap for clock differences
+      if (!st || !st.docs || Date.now() - (st.full || 0) > 24 * 3600e3) st = { full: Date.now(), last: started, docs: await plain() };
+      else { const since = kind === 'ts' ? firebase.firestore.Timestamp.fromDate(new Date(st.last)) : st.last;
+        (await db.collection(name).where(field, '>', since).get()).docs.forEach(d => { st.docs[d.id] = d.data(); }); st.last = started; }
+      try { localStorage.setItem(key, JSON.stringify(st)); } catch (e) { try { localStorage.removeItem(key); } catch (e2) {} }
+      return wrap(JSON.parse(JSON.stringify(st.docs)));
+    } catch (e) { console.warn('asbcCol', name, e); return wrap(await plain()); }
+  };
   window.ASBCRoles = { DEFS, ORDER, PAGES, LEGACY, OWNER, accessOf, can, deny, isDirector };
   // v8.33.0 install teams by the assigned techs' first names: SF Team = Joseph, Eugene (orange); LA Team = Ivan, Mina (blue)
   const TEAMS = { SF: ['joseph', 'eugene'], LA: ['ivan', 'mina'] };
