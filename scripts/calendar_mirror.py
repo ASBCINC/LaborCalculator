@@ -85,8 +85,7 @@ def main():
         if k not in want and k != '_meta': fs.call('calendar/' + k, 'DELETE'); dl += 1
     fs.call('calendar/_meta', 'PATCH', {'fields': {'at': deep(now), 'by': deep('calendar_mirror.py'), 'docs': deep(len(want))}})
     print(f'calendar collection: {w} written, {dl} removed, {len(want)} docs')
-    try: backup_csv(events, users, quotes, today)
-    except Exception as ex: print('::warning::calendar backup failed:', ex)
+    # v14.24.0 the nightly calendar CSV to SharePoint is stopped at Anthony's request (backup_csv is kept, not called)
 
 def backup_csv(events, users, quotes, today):
     # v14.2.0 once a day (first run after 8 PM Pacific): the next 90 days (and last 7) as a spreadsheet in SharePoint,

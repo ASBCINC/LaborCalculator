@@ -1,8 +1,8 @@
 name: Nightly backup
 
+# v14.24.0 STOPPED at Anthony's request (Dec 23, 2026): no schedule any more. It can still be started by hand
+# (Actions > Nightly backup > Run workflow) once a working BACKUP_TOKEN exists.
 on:
-  schedule:
-    - cron: '17 11 * * *'   # ~3:17 AM Pacific (GitHub may run it a bit late)
   workflow_dispatch: {}
 
 permissions:

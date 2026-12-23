@@ -1131,3 +1131,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   only"), so no Teams message went out when a job report was submitted. POST /recap without an action goes to the Teams recap again.
 - The app marks a message that didn't go (quote.recapPending) and says so instead of "were notified"; the sync re-sends it every
   run (daily_alerts.py recap_retry, service account) and clears the mark. Gives up after 3 days.
+
+## v14.24.0 (Dec 23, 2026): Backups stopped
+- At Anthony's request: the nightly database backup has no schedule any more (manual start only) and the sync no longer starts or
+  checks it (that step failed the 8:25 AM run); the nightly calendar CSV to SharePoint is no longer sent. Photos are still copied
+  to SharePoint when taken (that is their permanent home, not a backup).
