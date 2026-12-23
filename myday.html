@@ -97,7 +97,7 @@ function card(q) {
   const next = !st.omw ? ['omw', 'On my way'] : !st.arrived ? ['arrived', 'Arrived'] : !st.done ? ['done', 'Done for the day'] : null;
   const canAct = mine || ['admin', 'lead'].includes(ACCESS) || ME.canSchedule;
   return `<div class="job" data-q="${esc(q._id)}">
-    <h2>${esc(label(q))}</h2><div class="when">${w.start ? esc(t12(w.start) + (w.end ? ' – ' + t12(w.end) : '')) : 'Time not set'}${sc.visit ? ' · ' + esc(sc.visit) : ''}</div>
+    <h2>${esc(label(q))}${(q.project || {}).dtoolsOppNumber ? ` <span style="font-size:12px;font-weight:600;color:var(--tc-muted,#4B5563)">${esc(q.project.dtoolsOppNumber)}</span>` : ''}</h2><div class="when">${w.start ? esc(t12(w.start) + (w.end ? ' – ' + t12(w.end) : '')) : 'Time not set'}${sc.visit ? ' · ' + esc(sc.visit) : ''}</div>
     ${crew.length ? `<div class="sub">With ${esc(crew.join(', '))}</div>` : ''}
     <div class="steps">${step('omw', '🚐 On the way')}${step('arrived', '📍 Arrived')}${step('done', '✅ Done')}</div>
     ${canAct ? `<div class="big">${next ? `<button class="btn go" data-step="${next[0]}">${next[1]}</button>` : `<a class="btn ok" href="./jobs.html?quote=${encodeURIComponent(q._id)}">Write the job report</a>`}${st.omw ? '<button class="btn" data-undo="1" style="flex:0 0 auto">Undo</button>' : ''}</div>` : ''}

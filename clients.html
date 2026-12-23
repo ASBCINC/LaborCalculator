@@ -123,7 +123,7 @@ function detail(c) {
   const nameOf = e => ((USERS[e] || {}).name || e || '').split(' ')[0];
   const visits = jobs.map(q => { const sc = q.schedule || {}, ds = (sc.dates || []).slice().sort(), j = q.job || {};
     const st = j.submittedAt ? '<span class="tag ok">Report ' + esc(j.jobStatus || 'submitted') + '</span>' : ds.some(d => d > today) ? '<span class="tag up">Upcoming</span>' : ds.length ? '<span class="tag">Scheduled</span>' : '';
-    return `<div class="vis"><a href="./jobs.html?quote=${encodeURIComponent(q._id)}"><b>${esc(label(q))}</b></a> <span class="tag">${esc(kindOf(q))}</span>${st}
+    return `<div class="vis"><a href="./jobs.html?quote=${encodeURIComponent(q._id)}"><b>${esc(label(q))}</b></a>${(q.project || {}).dtoolsOppNumber ? ` <span style="font-size:12px;font-weight:600;color:var(--tc-muted,#4B5563)">${esc(q.project.dtoolsOppNumber)}</span>` : ''} <span class="tag">${esc(kindOf(q))}</span>${st}
       <div class="sub">${ds.length ? esc(ds.length > 1 ? dayTxt(ds[0]) + ' – ' + dayTxt(ds[ds.length - 1]) + ' (' + ds.length + ' days)' : dayTxt(ds[0])) : 'No dates'}${(sc.techs || []).length ? ' · ' + esc(sc.techs.map(nameOf).join(', ')) : ''}${(q.project || {}).salesManagerName ? ' · rep ' + esc(q.project.salesManagerName) : ''}</div>
       ${(q.punch || []).filter(x => !x.done).length ? `<div class="sub" style="color:var(--tc-bad,#B42318)">Open punch list: ${esc(q.punch.filter(x => !x.done).map(x => x.text || x.item || '').filter(Boolean).slice(0, 4).join(' · '))}</div>` : ''}</div>`; }).join('');
   const parts = new Map(); jobs.forEach(q => { const items = ((q.parts || {}).items) || (q.dtParts || []); items.forEach(i => { const n = i.name || i.model || ''; if (!n) return; const k = fold(n) + '|' + (i.loc || '');

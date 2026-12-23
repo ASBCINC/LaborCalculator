@@ -1151,3 +1151,7 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Clients page and Search: installers see all clients and jobs, not only the ones they're assigned to (Mina and Joseph do installs
   alone). Rules: installers may read every job, the D-Tools client contacts and client info / notes; they still write only to their
   own jobs and can't edit client info.
+
+## v14.28.0 (Dec 23, 2026): Project numbers shown with jobs
+- The D-Tools project number (e.g. P-487, JM-P-497-01868) shows next to the job name on the Install Calendar day list and job card,
+  My day, and the Clients page visits. (Opportunity lists, Search, Won jobs and the Jobs list already showed it.)
