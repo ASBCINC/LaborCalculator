@@ -797,7 +797,7 @@ function stagedRow(q) {
 }
 /* v11.47.0 client appointment email: preview, then send from the shared mailbox (relay /clientEmail -> Power Automate).
    Admins, management, store directors/assistants and the job's own sales rep. Each send is logged in clientEmails. */
-const canMailClient = q => !!ME && (['admin', 'management', 'director', 'assistant'].includes(ME.access) || (!q._evMail && (q.project || {}).salesManagerName && (q.project || {}).salesManagerName === ME.name) || (!q._evMail && (q.schedule || {}).requestedBy === ME.email && ME.access === 'manager'));  // v14.6.3 the rep who asked for the visit
+const canMailClient = q => !!ME && (['admin', 'management', 'director', 'assistant', 'manager'].includes(ME.access) ||  /* v14.26.0 + every sales rep */ (!q._evMail && (q.project || {}).salesManagerName && (q.project || {}).salesManagerName === ME.name) || (!q._evMail && (q.schedule || {}).requestedBy === ME.email && ME.access === 'manager'));  // v14.6.3 the rep who asked for the visit
 /* v11.47.3 the same email for D-Tools calendar events with no calculator job: q = {_id: 'ev:' + project name, _evMail: event id, _label} */
 const mailKey = q => q._evMail ? { event: q._evMail } : { quote: q._id };
 async function relayPost(path, body) {

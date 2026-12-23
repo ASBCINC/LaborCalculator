@@ -1142,3 +1142,7 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - roles.js asbcCol: a per-person device copy of opportunities (311) and D-Tools clients (304). First visit of a day reads all; after
   that only documents changed since the last look (opportunities.updatedAt / clients.at); full re-read every 24 h for deletions.
   Used by the Clients page, Search, Schedule job, Request Team Scheduling, Pencil in and Won jobs.
+
+## v14.26.0 (Dec 23, 2026): Every sales rep can send the client appointment email
+- Calendar job card "Email client appointment" and relay /clientEmail: sales reps (access manager) may send for any job, not only
+  jobs where they are the project's rep or the requester. The job's rep is still CC'd and gets the replies.

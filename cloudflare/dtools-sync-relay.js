@@ -484,7 +484,8 @@ async function clientEmail(request, env) {
   // v14.6.3 the sales rep who asked for the visit (Schedule job / team request / pencil), if not the project's rep: CC'd and named
   const ru = J.reqBy && users[J.reqBy], reqRep = ru && ['manager', 'director', 'assistant'].includes(ru.access || (ru.role === 'tech' || ru.role === 'admin' ? '' : ru.allQuotes ? 'director' : 'manager')) && J.reqBy !== repEmail ? J.reqBy : '';
   const crewCaller = kind === 'omw' && J.crewEmails.includes(caller);  // v14.18.0 the assigned crew sends their own on-my-way email
-  if (!(admin || crewCaller || ['management', 'director', 'assistant'].includes(me.access) || (repEmail && caller === repEmail) || (reqRep && caller === reqRep))) return json({ error: 'only admins, store directors or the job\'s sales rep can email the client' }, 403);
+  const salesRep = me.access === 'manager' || (!me.access && me.role !== 'tech' && me.role !== 'admin' && !!users[caller]);  // v14.26.0 any sales rep may send the appointment email
+  if (!(admin || crewCaller || salesRep || ['management', 'director', 'assistant'].includes(me.access) || (repEmail && caller === repEmail) || (reqRep && caller === reqRep))) return json({ error: 'only admins, store leadership and sales reps can email the client' }, 403);
   const dates = kind === 'reminder' && b.day ? J.dates.filter(d => d >= String(b.day)) : J.dates;  // v14.14.0 reminder: from tomorrow on
   if (!dates.length) return json({ error: 'this job has no scheduled dates yet' }, 409);
   const to = String(b.to || J.contact.email || '').trim().toLowerCase();
