@@ -1171,3 +1171,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   project log plus the notes from every visit.
 - Access: admin edits; management, store leadership and leads view and add log notes; sales reps see their own projects; installers
   don't have the page. calendar.html?schedule=<opp>&visit=<name>&date=<day> prefills the form.
+
+## v14.31.0 (Dec 23, 2026): Leads send the appointment email and confirm staging
+- Calendar job card: leads (Ivan, Eugene) get the Client email row (confirmation / updated appointment) and the Staging row
+  ("Mark all products staged" / Undo), plus the same item in the card's More menu.
+- Relay /clientEmail accepts access 'lead'; firestore.rules clientEmails read/create allow leads (the send log).

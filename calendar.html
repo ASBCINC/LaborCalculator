@@ -682,7 +682,7 @@ async function moveDay(id, from, to) {
 // v14.1.0 quick actions: right-click a job (long-press on a phone or tablet)
 function quickMenu(id, from, x, y) {
   const q = JOBS.find(j => j._id === id); if (!q) return; document.querySelectorAll('#qaMenu').forEach(m => m.remove());
-  const sc = q.schedule || {}, can = canEditSched(), stg = ['admin', 'management', 'director', 'assistant'].includes(ME.access) || (!!ME.name && (q.project || {}).salesManagerName === ME.name);
+  const sc = q.schedule || {}, can = canEditSched(), stg = ['admin', 'management', 'director', 'assistant', 'lead'].includes(ME.access) || (!!ME.name && (q.project || {}).salesManagerName === ME.name);
   const items = [['Open job card', () => infoJob(id)]]
     .concat(can ? [['Edit schedule', () => schedEditor(q)], ['Move this day to…', () => { const v = prompt('Move ' + dayLbl(from) + ' to which date? (YYYY-MM-DD)', from); if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) moveDay(id, from, v); }]] : [])
     .concat(((sc.history || []).length) ? [['Schedule history', () => schedHistory(q)]] : [])
@@ -785,7 +785,7 @@ function infoJob(id) {
 /* v13.8.0 the job's sales rep (or store leadership / management / admin) confirms all products are staged: quote.staged */
 function stagedRow(q) {
   const box = document.querySelector('.icbg .ic'); if (!box || !['won', 'scheduled'].includes(q.status)) return;
-  const can = ['admin', 'management', 'director', 'assistant'].includes(ME.access) || (!!ME.name && (q.project || {}).salesManagerName === ME.name);
+  const can = ['admin', 'management', 'director', 'assistant', 'lead'].includes(ME.access) /* v14.31.0 + leads */ || (!!ME.name && (q.project || {}).salesManagerName === ME.name);
   const s = q.staged || {}; if (!can && !s.all) return;
   const row = document.createElement('div'); row.className = 'icr';
   const draw = () => { const t = q.staged || {}, when = t.at ? new Date(t.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
@@ -800,7 +800,7 @@ function stagedRow(q) {
 }
 /* v11.47.0 client appointment email: preview, then send from the shared mailbox (relay /clientEmail -> Power Automate).
    Admins, management, store directors/assistants and the job's own sales rep. Each send is logged in clientEmails. */
-const canMailClient = q => !!ME && (['admin', 'management', 'director', 'assistant', 'manager'].includes(ME.access) ||  /* v14.26.0 + every sales rep */ (!q._evMail && (q.project || {}).salesManagerName && (q.project || {}).salesManagerName === ME.name) || (!q._evMail && (q.schedule || {}).requestedBy === ME.email && ME.access === 'manager'));  // v14.6.3 the rep who asked for the visit
+const canMailClient = q => !!ME && (['admin', 'management', 'director', 'assistant', 'manager', 'lead' /* v14.31.0 */].includes(ME.access) ||  /* v14.26.0 + every sales rep */ (!q._evMail && (q.project || {}).salesManagerName && (q.project || {}).salesManagerName === ME.name) || (!q._evMail && (q.schedule || {}).requestedBy === ME.email && ME.access === 'manager'));  // v14.6.3 the rep who asked for the visit
 /* v11.47.3 the same email for D-Tools calendar events with no calculator job: q = {_id: 'ev:' + project name, _evMail: event id, _label} */
 const mailKey = q => q._evMail ? { event: q._evMail } : { quote: q._id };
 async function relayPost(path, body) {

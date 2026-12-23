@@ -128,8 +128,8 @@ service cloud.firestore {
     }
     // v11.47.0 log of client appointment emails (sent through the relay /clientEmail); written by the sender after it goes out
     match /clientEmails/{id} {
-      allow read: if approved() && !installer();
-      allow create: if approved() && !installer() && request.resource.data.by == em();
+      allow read: if (approved() && !installer()) || dtLead();  // v14.31.0 leads send the appointment email
+      allow create: if ((approved() && !installer()) || dtLead()) && request.resource.data.by == em();
     }
     // v11.28.0 Outlook feeds: each person's private link token; the feed itself is readable by exact token only (Outlook can't sign in)
     match /icsTokens/{email} { allow read, write: if approved() && (email == em() || admin()); }
