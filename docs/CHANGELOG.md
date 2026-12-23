@@ -1160,3 +1160,14 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Month chips, the day list and the job card title show the client's name instead of the D-Tools project title (the project title
   stays in the chip's hover text and as a "Project" row on the job card; the project number stays next to the name). Entries with
   no client (store work, holds, company events) keep their own name.
+
+## v14.30.0 (Dec 23, 2026): Projects page for large multi-phase projects
+- projects.html (sidebar: Projects): projects the admin flags ("Track a project", or "Track as large project" on a client page).
+  bigProjects/{opportunity id}: status (on track / at risk / blocked / complete), budget, phases (template Pre-wire, Rough-in, Trim,
+  Install, Programming, Handover; rename, add, remove, reorder, dates, status), project log notes.
+- Project page: header with % complete; a simple Gantt (phase bars by status, red when past the end date, dots for calendar visits,
+  today line); phases with their visits and "Schedule visit" (opens Schedule job with the phase as the visit name); hours (quoted
+  vs actual from job reports) and labor cost at the labor rate; expenses (same sources as Project Expenses) by type; total vs budget;
+  project log plus the notes from every visit.
+- Access: admin edits; management, store leadership and leads view and add log notes; sales reps see their own projects; installers
+  don't have the page. calendar.html?schedule=<opp>&visit=<name>&date=<day> prefills the form.

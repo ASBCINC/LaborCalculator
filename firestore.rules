@@ -186,6 +186,12 @@ service cloud.firestore {
     match /handoff/{id} {
       allow read, write: if approved() && (!installer() || scheduler());
     }
+    // v14.30.0 large multi-phase projects (Projects page): the admin flags and edits them; office roles and leads read and add log notes
+    match /bigProjects/{id} {
+      allow read: if approved() && !installer();
+      allow create, delete: if admin();
+      allow update: if admin() || (approved() && !installer() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes']));
+    }
     match /clientInfo/{id} {
       allow read: if approved();  // v14.27.0 installers see client info and notes (gate codes, parking)
       allow write: if approved() && (!installer() || scheduler());

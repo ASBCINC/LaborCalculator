@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>Projects | ASBC Tools</title>
+<link rel="icon" href="./tools-favicon.svg">
+<link rel="manifest" href="./manifest.json">
+<script src="./diag.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="./roles.js"></script>
+<script src="./nav.js" defer></script>
+<script src="./update-check.js" defer></script>
+<style>
+:root { --gold:#1F6FD1; --bg:#F3F5F8; --card:#FFFFFF; --line:#E3E7EE; --muted:#4B5563; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--tc-tx,#1F2937); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+.wrap { max-width:1100px; margin:0 auto; padding:14px 14px 60px; }
+header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
+h1 { font-size:20px; margin:0; } h1 span { color:var(--gold); }
+h2 { font-size:15px; margin:0 0 10px; }
+.intro { color:var(--muted); font-size:13px; margin:0 0 14px; }
+.box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:0 12px; border-radius:9px; border:1px solid var(--tc-line2,#D5DBE4); color:var(--tc-tx,#1F2937); background:var(--tc-card,#FFFFFF); font-size:13px; font-weight:600; cursor:pointer; }
+.btn.green { background:#14945C; border-color:#14945C; color:#fff; } .btn:disabled { opacity:.5; cursor:default; }
+table { width:100%; border-collapse:collapse; font-size:13px; } th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.tbl { overflow-x:auto; } .num { white-space:nowrap; } .muted { color:var(--muted); font-size:12px; }
+.up { color:var(--tc-bad,#B42318); font-weight:700; } .down { color:var(--tc-good,#0E7A4D); font-weight:700; }
+.pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:var(--tc-sel,#E8F1FC); color:var(--tc-accent-tx,#16529C); }
+.pill.done { background:var(--tc-goodbg,#E7F7EE); color:var(--tc-good,#0E7A4D); } .pill.no { background:#F2F4F7; color:var(--tc-muted,#4B5563); }
+details summary { cursor:pointer; font-weight:600; font-size:14px; }
+</style>
+<script>window.ASBC_TOOLS = true;</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./tools.css">
+<style>
+.sub { color:var(--muted); font-size:12px; } a { color:var(--tc-accent-tx,#1F6FD1); }
+.pl { display:flex; justify-content:space-between; gap:10px; padding:12px 4px; border-top:1px solid var(--line); text-decoration:none; color:inherit; } .pl:first-child { border-top:0; } .pl:hover { background:var(--tc-sel,#E8F1FC); }
+.tag { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700; background:var(--tc-soft,#F2F4F7); color:var(--muted); border:1px solid var(--line); white-space:nowrap; }
+.tag.ok { background:var(--tc-goodbg,#E7F7EE); color:var(--tc-good,#0E7A4D); } .tag.warn { background:var(--tc-warnbg,#FEF3C7); color:var(--tc-warn,#92400E); } .tag.bad { background:var(--tc-badbg,#FDE2E1); color:var(--tc-bad,#B42318); } .tag.go { background:var(--tc-sel,#E8F1FC); color:var(--tc-accent-tx,#16529C); }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-top:10px; } .kpi { border:1px solid var(--line); border-radius:10px; padding:8px 10px; } .kpi .l { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:700; } .kpi .v { font-size:18px; font-weight:800; }
+.gwrap { overflow-x:auto; } .gantt { min-width:640px; position:relative; }
+.grow { display:grid; grid-template-columns:150px 1fr; align-items:center; gap:8px; min-height:34px; border-top:1px solid var(--line); } .grow:first-child { border-top:0; }
+.glab { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gtrack { position:relative; height:26px; }
+.gbar { position:absolute; top:5px; height:16px; border-radius:8px; background:#9AA3AF; } .gbar.prog { background:var(--tc-accent,#1F6FD1); } .gbar.done { background:#14945C; } .gbar.late { background:#E5484D; }
+.gdot { position:absolute; top:9px; width:8px; height:8px; margin-left:-4px; border-radius:50%; background:#fff; border:2px solid #111827; z-index:2; } .gdot.done { background:#111827; }
+.gtoday { position:absolute; top:0; bottom:0; width:2px; background:#E5484D; z-index:3; } .gticks { position:relative; height:18px; font-size:10px; color:var(--muted); } .gticks span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
+.vis { border-top:1px solid var(--line); padding:8px 0; font-size:13px; } .vis:first-child { border-top:0; }
+table.t { width:100%; border-collapse:collapse; font-size:13px; } table.t td, table.t th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; } table.t .r { text-align:right; white-space:nowrap; }
+.acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.icbg { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:80; display:flex; align-items:center; justify-content:center; padding:16px; }
+.ic { width:min(640px,100%); background:var(--tc-card,#FFFFFF); border:1px solid var(--tc-line,#E3E7EE); border-radius:16px; padding:16px; max-height:calc(100dvh - 32px); overflow-y:auto; }
+.ic input, .ic select, .ic textarea, .nin { border:1px solid var(--line); border-radius:9px; padding:7px 9px; font:inherit; font-size:14px; background:var(--tc-card,#FFFFFF); color:var(--tc-tx,#1F2937); }
+.prow { display:grid; grid-template-columns:1.4fr 1fr 1fr 1fr auto; gap:6px; margin-bottom:6px; align-items:center; } @media (max-width:640px) { .prow { grid-template-columns:1fr 1fr; } .grow { grid-template-columns:96px 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>ASBC <span>Projects</span></h1><nav id="asbcNav" data-page="projects"></nav></header>
+<a class="btn" id="back" href="./projects.html" style="display:none;margin-bottom:10px">← All projects</a>
+<p class="intro" id="intro">Large multi-phase projects Anthony has flagged: phases on a timeline, the visits booked for each, hours and expenses, and a running project log.</p>
+<div id="app"><div class="box">Loading…</div></div>
+</div>
+<script>
+// v14.30.0 Projects: large multi-phase projects flagged by the admin. bigProjects/{D-Tools opportunity id} = {opp, number, name, client, rep,
+// status: track|risk|blocked|done, budget, phases: [{id, name, start, end, status: todo|prog|done}], notes: [{id, at, by, byName, text}], at, by}.
+// Visits = jobs (quotes) of that opportunity; a visit belongs to the phase whose dates contain it. Cost = expenses (the jobs' own +
+// projectExpenses/{opp}, the same sources as the Project Expenses page) + actual labor hours x the labor rate (config/settings.laborRate, $200).
+// Admin flags / edits phases, status and budget; viewers (office roles, leads; sales reps: their own projects) read and add notes.
+firebase.initializeApp({ apiKey: "AIzaSyCSf560VkBf2esIH5rC-_Vcx349o7iIC-0", authDomain: "asbc-calculator.firebaseapp.com", projectId: "asbc-calculator" });
+const db = firebase.firestore(), F = firebase.firestore.FieldValue;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fold = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const usd = n => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+const today = new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10);
+const dShort = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (e) { return d || ''; } };
+const dLong = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return d || ''; } };
+const whenTxt = iso => { try { return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const TEMPLATE = ['Pre-wire', 'Rough-in', 'Trim', 'Install', 'Programming', 'Handover'];
+const STATUS = { track: ['On track', 'ok'], risk: ['At risk', 'warn'], blocked: ['Blocked', 'bad'], done: ['Complete', 'go'] };
+const PST = { todo: 'Not started', prog: 'In progress', done: 'Done' };
+let ME = null, USERS = {}, ACCESS = '', ADMIN = false, RATE = 200, PROJECTS = [], QUOTES = [], CUR = null, PEX = {};
+const nameOf = e => ((USERS[e] || {}).name || e || '').split(' ')[0];
+const jobsOf = p => QUOTES.filter(q => (q.project || {}).dtoolsOpportunityId === p.opp || (fold((q.project || {}).dtoolsProjectName) && fold((q.project || {}).dtoolsProjectName) === fold(p.name)));
+const pct = p => { const L = p.phases || []; return L.length ? Math.round(L.reduce((a, x) => a + (x.status === 'done' ? 1 : x.status === 'prog' ? .5 : 0), 0) / L.length * 100) : 0; };
+const curPhase = p => ((p.phases || []).find(x => x.status === 'prog') || (p.phases || []).find(x => x.status !== 'done') || {}).name || ((p.phases || []).length ? 'All phases done' : 'No phases yet');
+const actHrs = q => { const j = q.job || {}; return Number(j.laborHours != null ? j.laborHours : (q.actuals || {}).totalActualHours) || 0; };
+const estHrs = q => { const d = q.dtoolsLabor || {}; return Number((q.actuals || {}).totalEstHours) || ((Number(d.install) || 0) + (Number(d.flat) || 0) + (Number(d.prog) || 0)) || 0; };
+function expensesOf(p) {
+  const seen = new Set(), ex = [];
+  jobsOf(p).forEach(q => (q.expenses || []).forEach((e, i) => { const k = e.id || e.pid || q._id + i; if (seen.has(k)) return; seen.add(k); ex.push(e); }));
+  ((PEX[p.opp] || {}).expenses || []).forEach(e => { if (seen.has(e.id)) return; seen.add(e.id); ex.push(e); });
+  return ex.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+function list() {
+  document.getElementById('back').style.display = 'none'; document.getElementById('intro').style.display = '';
+  const L = PROJECTS.slice().sort((a, b) => (a.status === 'done') - (b.status === 'done') || String(a.name).localeCompare(String(b.name)));
+  document.getElementById('app').innerHTML = `<div class="box">${ADMIN ? '<div class="acts" style="margin:0 0 10px"><button class="btn" id="addP">+ Track a project</button></div>' : ''}
+    ${L.length ? L.map(p => { const st = STATUS[p.status] || STATUS.track, js = jobsOf(p), ds = js.flatMap(q => (q.schedule || {}).dates || []).sort(), nx = ds.find(d => d >= today);
+      return `<a class="pl" href="?p=${encodeURIComponent(p.opp)}"><div style="min-width:0"><b style="font-size:15px">${esc(p.client || p.name)}</b> <span class="sub">${esc(p.number || '')}</span>
+        <div class="sub">${esc(p.name)}${p.rep ? ' · ' + esc(p.rep) : ''}</div><div class="sub" style="color:var(--tc-tx,#1F2937)">${esc(curPhase(p))} · ${pct(p)}% complete${nx ? ' · next visit ' + esc(dShort(nx)) : ''}</div></div>
+        <div><span class="tag ${st[1]}">${st[0]}</span></div></a>`; }).join('') : `<div class="sub" style="padding:10px 0">No projects are being tracked yet.${ADMIN ? ' Use “Track a project” to flag a large multi-phase job.' : ''}</div>`}</div>`;
+  const a = document.getElementById('addP'); if (a) a.onclick = addDialog;
+}
+function gantt(p, visits) {
+  const L = (p.phases || []).filter(x => x.start && x.end); if (!L.length) return '<div class="sub">Give the phases start and end dates to see the timeline.</div>';
+  const ms = d => new Date(d + 'T12:00:00').getTime(), all = L.flatMap(x => [x.start, x.end]).concat(visits.map(v => v.d)).sort();
+  let lo = ms(all[0]) - 3 * 864e5, hi = ms(all[all.length - 1]) + 3 * 864e5; if (hi - lo < 14 * 864e5) hi = lo + 14 * 864e5;
+  const x = d => Math.max(0, Math.min(100, (ms(d) - lo) / (hi - lo) * 100));
+  const ticks = []; { const d = new Date(lo); d.setDate(d.getDate() + ((8 - d.getDay()) % 7)); const step = (hi - lo) / 864e5 > 120 ? 28 : (hi - lo) / 864e5 > 56 ? 14 : 7;
+    for (; d.getTime() < hi; d.setDate(d.getDate() + step)) ticks.push(d.toISOString().slice(0, 10)); }
+  const inPhase = (v, ph) => v.d >= ph.start && v.d <= ph.end, loose = visits.filter(v => !L.some(ph => inPhase(v, ph)));
+  const dots = vs => vs.map(v => `<span class="gdot${v.done ? ' done' : ''}" style="left:${x(v.d)}%" title="${esc(dShort(v.d) + ' · ' + v.t + (v.done ? ' · report in' : ''))}"></span>`).join('');
+  const tl = ms(today) > lo && ms(today) < hi ? `<span class="gtoday" style="left:${x(today)}%" title="Today"></span>` : '';
+  return `<div class="gwrap"><div class="gantt">
+    <div class="grow" style="min-height:20px;border:0"><div></div><div class="gticks">${ticks.map(t => `<span style="left:${x(t)}%">${esc(dShort(t))}</span>`).join('')}</div></div>
+    ${L.map(ph => { const late = ph.status !== 'done' && ph.end < today; return `<div class="grow"><div class="glab" title="${esc(ph.name)}">${esc(ph.name)}</div><div class="gtrack">${tl}
+      <div class="gbar ${ph.status === 'done' ? 'done' : late ? 'late' : ph.status === 'prog' ? 'prog' : ''}" style="left:${x(ph.start)}%;width:${Math.max(1.2, x(ph.end) - x(ph.start))}%" title="${esc(ph.name + ': ' + dShort(ph.start) + ' – ' + dShort(ph.end) + ' · ' + (late ? 'past its end date' : PST[ph.status] || ''))}"></div>${dots(visits.filter(v => inPhase(v, ph)))}</div></div>`; }).join('')}
+    ${loose.length ? `<div class="grow"><div class="glab sub">Other visits</div><div class="gtrack">${tl}${dots(loose)}</div></div>` : ''}</div></div>
+    <div class="sub" style="margin-top:6px">Bars: grey not started · blue in progress · green done · red past its end date. Dots: visits on the Install Calendar (filled = report in). Red line: today.</div>`;
+}
+function detail(p) {
+  CUR = p; document.getElementById('back').style.display = ''; document.getElementById('intro').style.display = 'none';
+  const js = jobsOf(p), st = STATUS[p.status] || STATUS.track;
+  const visits = js.flatMap(q => ((q.schedule || {}).dates || []).map(d => ({ d, q, t: (q.schedule || {}).visit || ((q.schedule || {}).kind === 'followup' ? 'Warranty repair' : 'Visit'), done: !!(q.job || {}).submittedAt }))).sort((a, b) => a.d.localeCompare(b.d));
+  const phOf = v => ((p.phases || []).find(ph => ph.start && ph.end && v.d >= ph.start && v.d <= ph.end) || {}).name || 'Outside the phases';
+  const ex = expensesOf(p), exTotal = ex.reduce((a, e) => a + (Number(e.amount) || 0), 0), cats = {}; ex.forEach(e => { cats[e.cat || 'Uncategorized'] = (cats[e.cat || 'Uncategorized'] || 0) + (Number(e.amount) || 0); });
+  const act = js.reduce((a, q) => a + actHrs(q), 0), est = js.reduce((a, q) => a + estHrs(q), 0), labor = act * RATE, spent = exTotal + labor, bud = Number(p.budget) || 0;
+  const c = js.map(q => Object.assign({}, (q.project || {}).clientContact || {}, (q.schedule || {}).contact || {})).find(x => x.phone || x.email) || {}, addr = js.map(q => (q.schedule || {}).address || (q.project || {}).siteAddress).find(Boolean) || '';
+  const notes = (p.notes || []).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const jn = js.flatMap(q => (q.jobNotes || []).map(n => Object.assign({ job: (q.schedule || {}).visit || 'Visit' }, n))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const byPh = {}; visits.forEach(v => (byPh[phOf(v)] = byPh[phOf(v)] || []).push(v));
+  document.getElementById('app').innerHTML = `<div class="box"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h2 style="font-size:20px;margin:0">${esc(p.client || p.name)} <span class="sub">${esc(p.number || '')}</span></h2>
+      <div class="sub">${esc(p.name)}${p.rep ? ' · Rep: ' + esc(p.rep) : ''}</div>${addr ? `<div class="sub">📍 <a href="https://maps.google.com/?q=${encodeURIComponent(addr)}" target="_blank" rel="noopener">${esc(addr)}</a></div>` : ''}
+      ${c.phone || c.email ? `<div class="sub">${esc(c.name || '')}${c.phone ? ` · <a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}${c.email ? ` · <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</div>` : ''}</div>
+      <div style="text-align:right">${ADMIN ? `<select id="pStatus" class="nin" aria-label="Project status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === (p.status || 'track') ? ' selected' : ''}>${v[0]}</option>`).join('')}</select>` : `<span class="tag ${st[1]}">${st[0]}</span>`}
+        <div style="font-size:22px;font-weight:800;margin-top:6px">${pct(p)}%</div><div class="sub">complete · ${esc(curPhase(p))}</div></div></div>
+    <div class="kpis"><div class="kpi"><div class="l">Hours worked</div><div class="v">${Math.round(act * 10) / 10} h</div><div class="sub">${est ? 'of ' + Math.round(est * 10) / 10 + ' h quoted' : 'no quoted hours'}</div></div>
+      <div class="kpi"><div class="l">Labor cost</div><div class="v">${usd(labor)}</div><div class="sub">at ${usd(RATE)}/h</div></div>
+      <div class="kpi"><div class="l">Expenses</div><div class="v">${usd(exTotal)}</div><div class="sub">${ex.length} item${ex.length === 1 ? '' : 's'}</div></div>
+      <div class="kpi"><div class="l">Total spent</div><div class="v"${bud && spent > bud ? ' style="color:var(--tc-bad,#B42318)"' : ''}>${usd(spent)}</div><div class="sub">${bud ? 'of ' + usd(bud) + ' budget (' + Math.round(spent / bud * 100) + '%)' : 'no budget set'}</div></div></div>
+    ${ADMIN ? '<div class="acts"><button class="btn" id="edPh">Edit phases</button><button class="btn" id="edBud">Set budget</button><button class="btn" id="unP">Stop tracking</button></div>' : ''}</div>
+  <div class="box"><h2>Timeline</h2>${gantt(p, visits)}</div>
+  <div class="box"><h2>Phases &amp; visits</h2>${(p.phases || []).map(ph => `<div class="vis"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(ph.name)}</b> <span class="tag ${ph.status === 'done' ? 'ok' : ph.status === 'prog' ? 'go' : ph.end && ph.end < today ? 'bad' : ''}">${ph.status !== 'done' && ph.end && ph.end < today ? 'Past its end date' : PST[ph.status] || 'Not started'}</span>
+      <div class="sub">${ph.start && ph.end ? esc(dShort(ph.start) + ' – ' + dShort(ph.end)) : 'No dates yet'}</div></div>
+      <a class="btn" href="./calendar.html?schedule=${encodeURIComponent(p.opp)}&visit=${encodeURIComponent(ph.name)}${ph.start && ph.start >= today ? '&date=' + ph.start : ''}">Schedule visit</a></div>
+      ${(byPh[ph.name] || []).map(v => `<div class="sub" style="color:var(--tc-tx,#1F2937);margin-top:3px">• <a href="./calendar.html?job=${encodeURIComponent(v.q._id)}">${esc(dLong(v.d))}</a> · ${esc(v.t)}${((v.q.schedule || {}).techs || []).length ? ' · ' + esc(v.q.schedule.techs.map(nameOf).join(', ')) : ''}${v.done ? ' · <span class="tag ok">Report in</span>' : v.d < today ? ' · <span class="tag warn">No report</span>' : ''}</div>`).join('') || '<div class="sub" style="margin-top:3px">No visits booked in this phase.</div>'}</div>`).join('') || '<div class="sub">No phases yet.</div>'}
+    ${(byPh['Outside the phases'] || []).length ? `<div class="vis"><b>Visits outside the phase dates</b>${byPh['Outside the phases'].map(v => `<div class="sub" style="color:var(--tc-tx,#1F2937);margin-top:3px">• <a href="./calendar.html?job=${encodeURIComponent(v.q._id)}">${esc(dLong(v.d))}</a> · ${esc(v.t)}${v.done ? ' · <span class="tag ok">Report in</span>' : ''}</div>`).join('')}</div>` : ''}</div>
+  <div class="grid2"><div class="box"><h2>Hours &amp; expenses</h2>
+      <table class="t"><tr><th>Visit</th><th class="r">Quoted</th><th class="r">Actual</th><th class="r">Labor</th></tr>
+      ${js.filter(q => actHrs(q) || estHrs(q)).map(q => `<tr><td><a href="./jobs.html?quote=${encodeURIComponent(q._id)}">${esc(((q.schedule || {}).visit || 'Visit') + ' · ' + dShort((((q.schedule || {}).dates || []).slice().sort()[0]) || ''))}</a></td><td class="r">${estHrs(q) ? Math.round(estHrs(q) * 10) / 10 + ' h' : '—'}</td><td class="r">${actHrs(q) ? Math.round(actHrs(q) * 10) / 10 + ' h' : '—'}</td><td class="r">${actHrs(q) ? usd(actHrs(q) * RATE) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">No hours yet: they come from the job reports.</td></tr>'}
+      <tr><td><b>Labor total</b></td><td class="r"><b>${est ? Math.round(est * 10) / 10 + ' h' : '—'}</b></td><td class="r"><b>${Math.round(act * 10) / 10} h</b></td><td class="r"><b>${usd(labor)}</b></td></tr></table>
+      <h2 style="margin-top:14px">Expenses${Object.keys(cats).length ? ' by type' : ''}</h2>${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(k)}</span><b>${usd(v)}</b></div>`).join('')}
+      <table class="t" style="margin-top:6px">${ex.slice(0, 40).map(e => `<tr><td style="white-space:nowrap">${esc(e.date || '')}</td><td>${esc(e.merchant || e.vendor || 'Receipt')}${e.note ? `<div class="sub">${esc(e.note)}</div>` : ''}</td><td class="r">${usd(e.amount)}</td></tr>`).join('') || '<tr><td class="sub">No expenses yet.</td></tr>'}</table>
+      <div class="sub" style="margin-top:6px">Expenses come from the <a href="./expenses.html">Project Expenses</a> page (Ramp charges, receipts and added items). Add or fix them there.</div></div>
+    <div class="box"><h2>Project log</h2><textarea id="pnTxt" rows="2" maxlength="1500" class="nin" style="width:100%;box-sizing:border-box" placeholder="Decisions, client requests, what's blocking, what's next…"></textarea>
+      <div class="acts" style="margin-top:6px;justify-content:space-between"><span class="sub" id="pnMsg"></span><button class="btn" id="pnAdd">Add to log</button></div>
+      ${notes.map(n => `<div class="vis"><div class="sub">${esc((n.byName || '').split(' ')[0])} · ${esc(whenTxt(n.at))}${ADMIN || n.by === ME.email ? ` · <a href="#" data-pndel="${esc(n.id)}" style="color:var(--muted)">remove</a>` : ''}</div><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join('') || '<div class="sub" style="margin-top:8px">Nothing logged yet.</div>'}
+      ${jn.length ? '<h2 style="margin-top:14px">Notes from the visits</h2>' + jn.slice(0, 30).map(n => `<div class="vis"><div class="sub">${esc((n.byName || '').split(' ')[0])} · ${esc(whenTxt(n.at))} · ${esc(n.job)}</div><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join('') : ''}</div></div>`;
+  wire(p);
+}
+const refOf = p => db.collection('bigProjects').doc(p.opp);
+const redraw = () => detail(CUR);
+function modal(html) { const bg = document.createElement('div'); bg.className = 'icbg'; bg.innerHTML = `<div class="ic">${html}</div>`; bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); }); document.body.appendChild(bg); return bg; }
+function wire(p) {
+  const $ = id => document.getElementById(id), msg = t => { $('pnMsg').textContent = t; };
+  $('pnAdd').onclick = async () => { const text = $('pnTxt').value.trim().slice(0, 1500); if (!text) return msg('Type something first.');
+    const n = { id: uid(), at: new Date().toISOString(), by: ME.email, byName: ME.name || ME.email, text };
+    try { await refOf(p).update({ notes: F.arrayUnion(n) }); p.notes = (p.notes || []).concat(n); redraw(); } catch (e) { msg('Could not save: ' + (e.code || e.message)); } };
+  document.querySelectorAll('[data-pndel]').forEach(a => a.onclick = async e => { e.preventDefault(); const n = (p.notes || []).find(x => x.id === a.dataset.pndel); if (!n || !confirm('Remove this log entry?')) return;
+    try { await refOf(p).update({ notes: F.arrayRemove(n) }); p.notes = p.notes.filter(x => x.id !== n.id); redraw(); } catch (x) { msg('Could not remove: ' + (x.code || x.message)); } });
+  if (!ADMIN) return;
+  $('pStatus').onchange = async e => { try { await refOf(p).update({ status: e.target.value }); p.status = e.target.value; redraw(); } catch (x) { alert('Could not save: ' + (x.code || x.message)); } };
+  $('edBud').onclick = async () => { const v = prompt('Budget for this project in dollars (labor + expenses). Leave empty for none.', p.budget || ''); if (v === null) return; const n = Number(String(v).replace(/[^0-9.]/g, '')) || 0;
+    try { await refOf(p).update({ budget: n }); p.budget = n; redraw(); } catch (x) { alert('Could not save: ' + (x.code || x.message)); } };
+  $('unP').onclick = async () => { if (!confirm('Stop tracking "' + (p.client || p.name) + '" as a large project? Its phases and project log are removed. The jobs, visits and expenses stay.')) return;
+    try { await refOf(p).delete(); PROJECTS = PROJECTS.filter(x => x.opp !== p.opp); history.replaceState(null, '', './projects.html'); list(); } catch (x) { alert('Could not remove: ' + (x.code || x.message)); } };
+  $('edPh').onclick = () => phaseDialog(p);
+}
+function phaseDialog(p) {
+  let L = (p.phases || []).map(x => Object.assign({}, x));
+  const bg = modal(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Phases · ${esc(p.client || p.name)}</b><button class="btn" data-x aria-label="Close">✕</button></div>
+    <div class="sub" style="margin:4px 0 10px">Rename, set dates and status, reorder, add or remove. A visit belongs to the phase whose dates contain it.</div><div id="phL"></div>
+    <div class="acts"><button class="btn" id="phAdd">+ Add phase</button><span style="flex:1"></span><button class="btn" data-x>Cancel</button><button class="btn" id="phSave" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#fff)">Save phases</button></div><div class="sub" id="phErr" style="color:var(--tc-bad,#B42318);margin-top:6px"></div>`);
+  const read = () => { L = [...bg.querySelectorAll('.prow')].map(r => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value.trim().slice(0, 60), start: r.querySelector('[data-f=start]').value, end: r.querySelector('[data-f=end]').value, status: r.querySelector('[data-f=status]').value })); };
+  const draw = () => { bg.querySelector('#phL').innerHTML = L.map((x, i) => `<div class="prow" data-id="${esc(x.id)}"><input data-f="name" value="${esc(x.name)}" placeholder="Phase name" aria-label="Phase name"><input type="date" data-f="start" value="${esc(x.start || '')}" aria-label="Start"><input type="date" data-f="end" value="${esc(x.end || '')}" aria-label="End">
+      <select data-f="status" aria-label="Status">${Object.entries(PST).map(([k, v]) => `<option value="${k}"${k === (x.status || 'todo') ? ' selected' : ''}>${v}</option>`).join('')}</select>
+      <span style="white-space:nowrap"><button class="btn" data-up="${i}" title="Move up" ${i ? '' : 'disabled'}>↑</button> <button class="btn" data-dn="${i}" title="Move down" ${i < L.length - 1 ? '' : 'disabled'}>↓</button> <button class="btn" data-rm="${i}" title="Remove phase">✕</button></span></div>`).join('') || '<div class="sub">No phases. Add one.</div>'; };
+  draw();
+  bg.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.up !== undefined) { read(); const i = +b.dataset.up; [L[i - 1], L[i]] = [L[i], L[i - 1]]; draw(); }
+    else if (b.dataset.dn !== undefined) { read(); const i = +b.dataset.dn; [L[i + 1], L[i]] = [L[i], L[i + 1]]; draw(); }
+    else if (b.dataset.rm !== undefined) { read(); L.splice(+b.dataset.rm, 1); draw(); }
+    else if (b.id === 'phAdd') { read(); L.push({ id: uid(), name: '', start: '', end: '', status: 'todo' }); draw(); }
+    else if (b.id === 'phSave') { read(); const err = bg.querySelector('#phErr');
+      if (L.some(x => !x.name)) return err.textContent = 'Every phase needs a name.';
+      if (L.some(x => x.start && x.end && x.end < x.start)) return err.textContent = 'A phase ends before it starts.';
+      try { await refOf(p).update({ phases: L }); p.phases = L; bg.remove(); redraw(); } catch (x) { err.textContent = 'Could not save: ' + (x.code || x.message); } } });
+}
+async function addDialog(preOpp) {
+  let opps = []; try { opps = (await (window.asbcCol ? asbcCol('opportunities', 'updatedAt', 'ts') : db.collection('opportunities').get())).docs.map(d => ({ id: d.id, ...d.data() })).filter(o => o.name && !/lost/i.test((o.stage || '') + (o.stageGroup || '')) && !PROJECTS.some(p => p.opp === o.id)); } catch (e) {}
+  opps.sort((a, b) => (b.stageGroup === 'In Progress') - (a.stageGroup === 'In Progress') || String(a.name).localeCompare(String(b.name)));
+  const opt = o => (o.number ? o.number + ' — ' : '') + o.name;
+  const bg = modal(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Track a large project</b><button class="btn" data-x aria-label="Close">✕</button></div>
+    <label style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 4px" for="apP">D-Tools project</label><input id="apP" list="apL" style="width:100%;box-sizing:border-box" placeholder="Type a project number, name or client" autocomplete="off"><datalist id="apL">${opps.map(o => `<option value="${esc(opt(o))}">${esc((o.clientName || '') + ' · ' + (o.stage || ''))}</option>`).join('')}</datalist>
+    <div class="sub" style="margin-top:8px">It starts with the standard phases (${TEMPLATE.join(' › ')}). You can rename, add or remove them afterwards.</div>
+    <div class="acts"><span style="flex:1"></span><button class="btn" data-x>Cancel</button><button class="btn" id="apGo" style="background:var(--tc-accent,#1F6FD1);border-color:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#fff)">Track it</button></div><div class="sub" id="apErr" style="color:var(--tc-bad,#B42318);margin-top:6px"></div>`);
+  const inp = bg.querySelector('#apP'); const pre = preOpp && opps.find(o => o.id === preOpp); if (pre) inp.value = opt(pre);
+  bg.querySelector('#apGo').onclick = async () => { const o = opps.find(x => opt(x) === inp.value.trim()), err = bg.querySelector('#apErr'); if (!o) return err.textContent = 'Pick the project from the list.';
+    const p = { opp: o.id, number: o.number || '', name: o.name, client: o.clientName || '', rep: o.owner || '', status: 'track', budget: 0, phases: TEMPLATE.map(n => ({ id: uid(), name: n, start: '', end: '', status: 'todo' })), notes: [], at: new Date().toISOString(), by: ME.email };
+    try { await db.collection('bigProjects').doc(o.id).set(p); PROJECTS.push(p); bg.remove(); history.replaceState(null, '', '?p=' + encodeURIComponent(o.id)); detail(p); } catch (x) { err.textContent = 'Could not save: ' + (x.code || x.message); } };
+}
+firebase.auth().onAuthStateChanged(async u => {
+  if (!u || !u.emailVerified) { location.replace('./index.html'); return; }
+  const email = (u.email || '').toLowerCase(); const s = await db.collection('config').doc('users').get().catch(() => null); USERS = (s && s.exists && s.data().users) || {};
+  const me = USERS[email] || {}; ACCESS = ASBCRoles.accessOf(USERS[email], email); ADMIN = ACCESS === 'admin'; ME = { email, name: me.name || '' };
+  if (!ASBCRoles.can(ACCESS, 'projects')) return ASBCRoles.deny('projects', document.getElementById('app'));
+  try { PROJECTS = (await db.collection('bigProjects').get()).docs.map(d => Object.assign({ opp: d.id }, d.data())); } catch (e) { document.getElementById('app').innerHTML = '<div class="box">Could not load: ' + esc(e.message) + '</div>'; return; }
+  if (ACCESS === 'manager') PROJECTS = PROJECTS.filter(p => fold(p.rep) === fold(ME.name));  // sales reps: their own projects
+  const qs = new URLSearchParams(location.search), add = qs.get('add'), pid = qs.get('p');
+  if (PROJECTS.length || add) { try { QUOTES = (await (window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get())).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
+    try { (await db.collection('projectExpenses').get()).docs.forEach(d => { PEX[d.id] = d.data(); }); } catch (e) {}  // admin, management, directors only
+    try { const st = await db.collection('config').doc('settings').get(); RATE = Number((st.data() || {}).laborRate) || 200; } catch (e) {} }
+  const p = pid && PROJECTS.find(x => x.opp === pid);
+  if (p) detail(p); else { list(); if (add && ADMIN) addDialog(add); }
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+</script>
+<script src="./sidebar.js" defer></script>
+</body>
+</html>

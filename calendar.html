@@ -989,7 +989,7 @@ firebase.auth().onAuthStateChanged(async u => {
   if (!ASBCRoles.can(ME.access, 'calendar')) return ASBCRoles.deny('calendar', document.getElementById('cal'));
   await loadData();  // v14.5.0 (the loading moved to loadData so live updates can re-run it)
   { const so = new URLSearchParams(location.search).get('schedule'); if (so && window.asbcDtTasks && asbcDtTasks.canSend(ME)) { const o = await db.collection('opportunities').doc(so).get().catch(() => null);  // v14.0.0 Schedule button on the dashboards
-      if (o && o.exists) setTimeout(() => asbcDtTasks.form(ME, USERS, null, { project: { opp: so, number: o.data().number || '', name: o.data().name || '' } }), 300); } }
+      if (o && o.exists) setTimeout(() => asbcDtTasks.form(ME, USERS, new URLSearchParams(location.search).get('date') || null, { project: { opp: so, number: o.data().number || '', name: o.data().name || '', rep: o.data().owner || '' }, visit: new URLSearchParams(location.search).get('visit') || '' }), 300); } }  /* v14.30.0 + visit name (Projects page phase) */
   if (ME.access === 'admin' && window.asbcDtTasks) asbcDtTasks.applyApproved(USERS).then(l => { if (l.length) location.reload(); }).catch(e => console.warn('apply approved', e));  // v13.0.0
   { const qd = new URLSearchParams(location.search).get('date'); if (/^\d{4}-\d{2}-\d{2}$/.test(qd || '')) { VIEW = new Date(qd + 'T12:00:00'); VIEW.setDate(1); SEL = qd; } }
   if (window.asbcDtTasks && asbcDtTasks.canSend(ME)) { const b = document.getElementById('dtBtn'); b.style.display = ''; b.onclick = () => asbcDtTasks.form(ME, USERS, SEL); asbcDtTasks.badge(ME); }  // v11.65.0
