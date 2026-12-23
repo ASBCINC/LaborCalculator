@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SYNC_PROBLEMS: /tmp/sync_problems.txt   # v11.50.0 fs.py notes Firestore limit errors here; the last step reports them
+      FS_CACHE: /tmp/fscache   # v14.23.0 scripts in this run share one read of each collection (fs.list_docs)
       CAL_ONLY: ${{ github.event.inputs.mode == 'calendar' }}
     steps:
       - uses: actions/checkout@v4

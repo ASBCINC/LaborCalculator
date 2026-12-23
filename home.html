@@ -96,7 +96,7 @@ async function counts(access, p, email) {
   let docs;
   if (L.role === 'tech' && !L.allQuotes) docs = (await db.collection('quotes').where('schedule.techs', 'array-contains', email).get()).docs;
   else if (L.role === 'rep' && !L.allQuotes) docs = (await db.collection('quotes').where('project.salesManagerName', '==', (p && p.name) || '').get()).docs;
-  else docs = (await db.collection('quotes').get()).docs;
+  else docs = (await (window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get())).docs;
   const qs = docs.map(d => d.data()).filter(q => !q.isTemplate && !q.jobDeleted);
   const t = todayPT(), wk = plusDays(t, 6);
   const dates = q => (q.schedule || {}).dates || [];
@@ -121,7 +121,7 @@ async function dash(access, p, email, users, quiet) {  // v14.5.0 quiet: live re
   const app = document.getElementById('app');
   if (!quiet) app.innerHTML = '<div class="empty">Loading your dashboard…</div>';
   let d = { alerts: [], cards: [] };
-  try { d = await asbcDashboard({ access, email, name: (p && p.name) || '', store: (p && p.store) || '', users }); } catch (e) { console.warn('dashboard', e); }
+  try { d = await asbcDashboard({ access, email, name: (p && p.name) || '', store: (p && p.store) || '', users, skipAttn: email === ASBCRoles.OWNER }); } catch (e) { console.warn('dashboard', e); }
   const lv = { high: 'high', medium: 'medium', low: 'low' };
   // v14.8.0 "Clear" on each Needs attention item (and Clear all): hidden for this person until it changes (new count or items)
   const sigOf = i => { const t = i.level + '|' + i.text + '|' + (i.items || []).join('|'); let h = 0; for (let k = 0; k < t.length; k++) h = (h * 31 + t.charCodeAt(k)) | 0; return 'a' + (h >>> 0).toString(36); };

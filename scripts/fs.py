@@ -25,7 +25,16 @@ def _auth():
         _token = cred.token
     return {'Authorization': f'Bearer {_token}'}, {}
 
+def _cache_file(collection):
+    d = os.environ.get('FS_CACHE')
+    return os.path.join(d, collection.replace('/', '_') + '.json') if d and collection and '/' not in collection else None
+
 def call(path, method='GET', body=None, params=None):
+    if method != 'GET':  # v14.23.0 a write drops the run's cached copy of that collection
+        f = _cache_file(str(path).split('?')[0].split('/')[0])
+        if f and os.path.exists(f):
+            try: os.remove(f)
+            except OSError: pass
     headers, extra = _auth()
     q = urllib.parse.urlencode({**(params or {}), **extra}, doseq=True)
     url = f'{ROOT}/{path}' + (f'?{q}' if q else '')
@@ -66,6 +75,22 @@ class FirestoreError(Exception):
         super().__init__(f'Firestore {method} {path.split("?")[0]} failed: HTTP {code} {detail}')
 
 def list_docs(collection):
+    # v14.23.0 one read of a collection per workflow run: the scripts of a run share a copy (FS_CACHE folder, set by the
+    # workflow), dropped as soon as any script writes to that collection. Saves the free daily read quota.
+    f = _cache_file(collection)
+    if f and os.path.exists(f):
+        try:
+            with open(f) as fh: return json.load(fh)
+        except Exception: pass
+    docs = _list_docs(collection)
+    if f:
+        try:
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            with open(f, 'w') as fh: json.dump(docs, fh)
+        except Exception: pass
+    return docs
+
+def _list_docs(collection):
     docs, tok = [], None
     while True:
         p = {'pageSize': 300}

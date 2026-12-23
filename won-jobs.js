@@ -11,7 +11,7 @@
   const money = n => n ? '$' + Math.round(Number(n)).toLocaleString('en-US') : '';
   async function list(me) {
     const db = firebase.firestore();
-    const [os, qs] = await Promise.all([db.collection('opportunities').where('stageGroup', '==', 'In Progress').get(), db.collection('quotes').get()]);
+    const [os, qs] = await Promise.all([db.collection('opportunities').where('stageGroup', '==', 'In Progress').get(), window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get()]);
     const sched = new Set(), names = new Set();
     qs.docs.forEach(d => { const q = d.data(), p = q.project || {}; if (q.isTemplate || q.jobDeleted || !((q.schedule || {}).dates || []).length) return;
       if (p.dtoolsOpportunityId) sched.add(p.dtoolsOpportunityId); names.add(fold(p.dtoolsProjectName || q.label)); });
@@ -40,7 +40,7 @@
   async function render(el, me) {
     if (!el) return;
     let L = []; try { L = await list(me); } catch (e) { el.innerHTML = ''; return; }
-    const db = firebase.firestore(); let quotes = []; try { quotes = (await db.collection('quotes').get()).docs.map(d => d.data()).filter(q => !q.isTemplate && !q.jobDeleted); } catch (e) {}
+    const db = firebase.firestore(); let quotes = []; try { quotes = (await (window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get())).docs.map(d => d.data()).filter(q => !q.isTemplate && !q.jobDeleted); } catch (e) {}
     const CK = {}; await Promise.all(L.map(async o => { CK[o.id] = await checks(o, quotes, db).catch(() => null); }));
     const mine = true;
     const approver = ['admin', 'lead'].includes(me.access);

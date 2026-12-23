@@ -39,31 +39,35 @@ def main():
     meta = da.get('config/clientsSync') or {}
     full = force or not meta.get('day') or (lt.hour >= 20 and meta.get('day') != today)
     since = meta.get('at') if not full else None
+    # v14.22.1 ask D-Tools first: a changed-only run with no changes reads nothing from Firestore (read quota)
+    got, page = [], 1
+    while page <= 60:
+        params = {'page': page, 'pageSize': 50, 'includeInactive': 'false'}
+        if since: params['fromModifiedDate'] = since[:19]   # changed-only run
+        try: res = api('Clients/GetClients', params)
+        except urllib.error.HTTPError as e: print('::warning::GetClients failed', e.code, e.read().decode('utf-8', 'replace')[:200]); break
+        L = res.get('clients') or []; got += L
+        if len(L) < 50: break
+        page += 1
+    if not full and not got:
+        da.setf('config/clientsSync', {'at': now.isoformat(), 'lastRun': 'changed', 'wrote': 0}); print('client contacts: no changes'); return
     known = set()
     for d in fs.list_docs('opportunities'): known.add(fold(fs.fields(d).get('clientName')))
     for d in fs.list_docs('quotes'):
         pr = fs.fields(d).get('project') or {}; known.add(fold(pr.get('dtoolsClientName') or pr.get('customerName')))
     known.discard('')
     have = {fs.doc_id(d): fs.fields(d) for d in fs.list_docs('clients')}
-    seen, wrote, page = {}, 0, 1
-    while page <= 60:
-        params = {'page': page, 'pageSize': 50, 'includeInactive': 'false'}
-        if since: params['fromModifiedDate'] = since[:19]   # changed-only run
-        try: res = api('Clients/GetClients', params)
-        except urllib.error.HTTPError as e: print('::warning::GetClients failed', e.code, e.read().decode('utf-8', 'replace')[:200]); break
-        L = res.get('clients') or []
-        for c in L:
-            if fold(c.get('name')) not in known or not c.get('id'): continue
-            seen[c['id']] = {'name': c.get('name') or '', 'key': fold(c.get('name')), 'number': c.get('number') or '', 'type': c.get('type') or '',
-                             'contactName': (c.get('contactName') or '').strip(), 'phone': (c.get('mobile') or c.get('phone') or '').strip(),
-                             'email': (c.get('email') or '').strip(), 'owner': c.get('owner') or '', 'dtoolsId': c['id']}
-        if len(L) < 50: break
-        page += 1
+    seen, wrote = {}, 0
+    for c in got:
+        if fold(c.get('name')) not in known or not c.get('id'): continue
+        seen[c['id']] = {'name': c.get('name') or '', 'key': fold(c.get('name')), 'number': c.get('number') or '', 'type': c.get('type') or '',
+                         'contactName': (c.get('contactName') or '').strip(), 'phone': (c.get('mobile') or c.get('phone') or '').strip(),
+                         'email': (c.get('email') or '').strip(), 'owner': c.get('owner') or '', 'dtoolsId': c['id']}
     lookups = 0
     for cid, rec in seen.items():
         old = have.get(cid) or {}
         rec['address'] = old.get('address') or ''
-        if not rec['address'] and lookups < 25:
+        if not rec['address'] and lookups < (60 if full else 25):
             lookups += 1
             try: rec['address'] = address(api('Clients/GetClient', {'id': cid}))
             except Exception as e: print('  GetClient', cid, str(e)[:80])

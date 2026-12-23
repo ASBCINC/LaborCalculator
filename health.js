@@ -27,7 +27,7 @@
     const db = firebase.firestore(), today = todayPT();
     const users = ((await db.collection('config').doc('users').get()).data() || {}).users || {};
     const names = new Set(Object.values(users).map(u => u && u.name).filter(Boolean));
-    const qs = (await db.collection('quotes').get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted);
+    const qs = (await (window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get())).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted);
     const title = q => (q.project && q.project.dtoolsProjectName) || q.label || (q.project && q.project.customerName) || q._id;
     const dates = q => ((q.schedule || {}).dates || []).slice().sort();
     const issues = [];

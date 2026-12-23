@@ -48,6 +48,9 @@
       <div style="margin-top:8px;font-size:14px">Ask Anthony if you need access.</div>
       <a href="./home.html" style="display:inline-block;margin-top:16px;padding:10px 16px;border-radius:10px;background:var(--tc-accent,#1F6FD1);color:var(--tc-on-accent,#FFFFFF);font-weight:700;text-decoration:none">Back to Home</a></div>`;
   }
+  // v14.23.0 one read of every job per page load (the Dashboard read them 5 times: alerts, health, D-Tools to update, won jobs x2)
+  let _qP = null, _qAt = 0;
+  window.asbcAllQuotes = function () { if (!_qP || Date.now() - _qAt > 20000) { _qAt = Date.now(); _qP = firebase.firestore().collection('quotes').get(); _qP.catch(() => { _qP = null; }); } return _qP; };
   window.ASBCRoles = { DEFS, ORDER, PAGES, LEGACY, OWNER, accessOf, can, deny, isDirector };
   // v8.33.0 install teams by the assigned techs' first names: SF Team = Joseph, Eugene (orange); LA Team = Ivan, Mina (blue)
   const TEAMS = { SF: ['joseph', 'eugene'], LA: ['ivan', 'mina'] };

@@ -17,7 +17,7 @@
     let docs;
     if (L.role === 'tech' && !L.allQuotes) docs = (await db.collection('quotes').where('schedule.techs', 'array-contains', ctx.email).get()).docs;
     else if (ctx.access === 'manager') docs = (await db.collection('quotes').where('project.salesManagerName', '==', ctx.name || '').get()).docs;
-    else docs = (await db.collection('quotes').get()).docs;
+    else docs = (await (window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get())).docs;
     return docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate);
   }
   async function dashboard(ctx) {
@@ -80,11 +80,11 @@
       return { alerts, cards };
     }
     // admin
-    try { (await window.asbcHealth()).issues.forEach(i => alerts.push(i)); } catch (e) {}
+    if (!ctx.skipAttn) try { (await window.asbcHealth()).issues.forEach(i => alerts.push(i)); } catch (e) {}  // v14.23.0 not read when the box is hidden
     // v14.5.1 the alerts that came from the old D-Tools calendar pull on the PC (labor quote matches, visits to add to /
     // removed from the D-Tools calendar) are gone: the Install Calendar is the truth and nothing pulls the D-Tools calendar any more
     add('medium', '{n} scheduled job(s) in the next 2 weeks with no labor quoted', jobs.filter(q => q.status === 'scheduled' && !q.noLaborAck && dates(q).some(d => d >= t && d <= plus(t, 14)) && !hasLabor(q)), './jobs.html');
-    try { const s = await db.collection('clientLogs').where('at', '>=', new Date(Date.now() - 7 * 864e5).toISOString()).get();
+    if (!ctx.skipAttn) try { const s = await db.collection('clientLogs').where('at', '>=', new Date(Date.now() - 7 * 864e5).toISOString()).get();
       const n = s.docs.filter(d => !/diag test/i.test(d.data().msg || '')).length; if (n) alerts.push({ level: 'low', text: n + ' app problem(s) logged this week', href: './users.html', items: [] }); } catch (e) {}
     const order = { high: 0, medium: 1, low: 2 }; alerts.sort((a, b) => order[a.level] - order[b.level]);
     cards.push({ label: 'Installs next 7 days', value: String(upcoming(jobs).length), sub: 'all crews', href: './calendar.html' });

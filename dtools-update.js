@@ -27,7 +27,7 @@
   const label = q => (q.project || {}).dtoolsProjectName || q.label || (q.project || {}).customerName || 'Job';
 
   async function list() {
-    const [qs, us, pd, td] = await Promise.all([db().collection('quotes').get(), db().collection('config').doc('users').get(), db().collection('pipeline').doc('data').get().catch(() => null),
+    const [qs, us, pd, td] = await Promise.all([window.asbcAllQuotes ? asbcAllQuotes() : db().collection('quotes').get(), db().collection('config').doc('users').get(), db().collection('pipeline').doc('data').get().catch(() => null),
       db().collection('techDays').get().catch(() => null)]);
     const DAYS = td ? td.docs.map(d => d.data()) : [];
     const users = (us.data() || {}).users || {}, nameOf = e => (users[e] || {}).name || e, first = e => String(nameOf(e)).split(' ')[0];

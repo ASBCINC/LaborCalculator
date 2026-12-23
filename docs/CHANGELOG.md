@@ -1114,3 +1114,14 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   buttons, milky glass cards and popups over soft grey).
 - Glass blur on cards only on wide screens (phones keep solid cards so scrolling stays smooth); popups blur everywhere. Reduce
   transparency turns glass into solid panels; printing stays plain white.
+
+## v14.22.1 (Dec 22, 2026): Client contacts sync reads less
+- scripts/sync_clients.py asks D-Tools for changed clients first; a changed-only run with no changes reads nothing from
+  Firestore (it used to read every opportunity, job and client each run). Full nightly runs look up 60 addresses.
+
+## v14.23.0 (Dec 22, 2026): Fewer database reads (free daily quota)
+- fs.py: the scripts of one sync run share one read of each collection (FS_CACHE folder; a write to a collection drops its copy).
+  A run used to read every job up to 8 times (sync, pipeline, calendar copy, alerts, contacts, invites, feeds, health).
+- Dashboard: every job is read once per load (roles.js asbcAllQuotes, 20 s) instead of five times; Anthony's dashboard no longer
+  runs the hidden Needs attention checks (health, app log).
+- Search keeps its list for 10 minutes per browser tab instead of re-reading every job and deal on each page.
