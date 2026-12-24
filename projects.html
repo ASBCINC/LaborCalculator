@@ -53,6 +53,11 @@ details summary { cursor:pointer; font-weight:600; font-size:14px; }
 .gbar { position:absolute; top:5px; height:16px; border-radius:8px; background:#9AA3AF; } .gbar.prog { background:var(--tc-accent,#1F6FD1); } .gbar.done { background:#14945C; } .gbar.late { background:#E5484D; }
 .gdot { position:absolute; top:9px; width:8px; height:8px; margin-left:-4px; border-radius:50%; background:#fff; border:2px solid #111827; z-index:2; } .gdot.done { background:#111827; }
 .gtoday { position:absolute; top:0; bottom:0; width:2px; background:#E5484D; z-index:3; } .gticks { position:relative; height:18px; font-size:10px; color:var(--muted); } .gticks span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
+/* v14.32.0 visit and task lines */
+.pline { margin-top:5px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:13px; } .pline input[type=checkbox] { width:16px; height:16px; margin:0; }
+select.mini { height:26px; font-size:12px; padding:0 4px; max-width:150px; } .fl { display:block; font-size:12px; font-weight:700; color:var(--muted); margin:10px 0 4px; }
+.btn.pri { background:var(--tc-accent,#1F6FD1); border-color:var(--tc-accent,#1F6FD1); color:var(--tc-on-accent,#fff); }
+.gtask { position:absolute; top:8px; width:9px; height:9px; margin-left:-5px; transform:rotate(45deg); background:#fff; border:2px solid #1F6FD1; z-index:2; } .gtask.done { background:#1F6FD1; } .gtask.late { border-color:#B42318; }
 .vis { border-top:1px solid var(--line); padding:8px 0; font-size:13px; } .vis:first-child { border-top:0; }
 table.t { width:100%; border-collapse:collapse; font-size:13px; } table.t td, table.t th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; } table.t .r { text-align:right; white-space:nowrap; }
 .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
@@ -90,7 +95,7 @@ const STATUS = { track: ['On track', 'ok'], risk: ['At risk', 'warn'], blocked: 
 const PST = { todo: 'Not started', prog: 'In progress', done: 'Done' };
 let ME = null, USERS = {}, ACCESS = '', ADMIN = false, RATE = 200, PROJECTS = [], QUOTES = [], CUR = null, PEX = {};
 const nameOf = e => ((USERS[e] || {}).name || e || '').split(' ')[0];
-const jobsOf = p => QUOTES.filter(q => (q.project || {}).dtoolsOpportunityId === p.opp || (fold((q.project || {}).dtoolsProjectName) && fold((q.project || {}).dtoolsProjectName) === fold(p.name)));
+const jobsOf = p => QUOTES.filter(q => (q.project || {}).dtoolsOpportunityId === p.opp || (fold((q.project || {}).dtoolsProjectName) && fold((q.project || {}).dtoolsProjectName) === fold(p.name)) || (p.jobs || []).includes(q._id));  /* v14.32.0 + jobs added by hand */
 const pct = p => { const L = p.phases || []; return L.length ? Math.round(L.reduce((a, x) => a + (x.status === 'done' ? 1 : x.status === 'prog' ? .5 : 0), 0) / L.length * 100) : 0; };
 const curPhase = p => ((p.phases || []).find(x => x.status === 'prog') || (p.phases || []).find(x => x.status !== 'done') || {}).name || ((p.phases || []).length ? 'All phases done' : 'No phases yet');
 const actHrs = q => { const j = q.job || {}; return Number(j.laborHours != null ? j.laborHours : (q.actuals || {}).totalActualHours) || 0; };
@@ -112,33 +117,34 @@ function list() {
   const a = document.getElementById('addP'); if (a) a.onclick = addDialog;
 }
 function gantt(p, visits) {
+  visits = visits.filter(v => v.d); const tks = (p.tasks || []).filter(t => t.due);
   const L = (p.phases || []).filter(x => x.start && x.end); if (!L.length) return '<div class="sub">Give the phases start and end dates to see the timeline.</div>';
-  const ms = d => new Date(d + 'T12:00:00').getTime(), all = L.flatMap(x => [x.start, x.end]).concat(visits.map(v => v.d)).sort();
+  const ms = d => new Date(d + 'T12:00:00').getTime(), all = L.flatMap(x => [x.start, x.end]).concat(visits.map(v => v.d), tks.map(t => t.due)).sort();
   let lo = ms(all[0]) - 3 * 864e5, hi = ms(all[all.length - 1]) + 3 * 864e5; if (hi - lo < 14 * 864e5) hi = lo + 14 * 864e5;
   const x = d => Math.max(0, Math.min(100, (ms(d) - lo) / (hi - lo) * 100));
   const ticks = []; { const d = new Date(lo); d.setDate(d.getDate() + ((8 - d.getDay()) % 7)); const step = (hi - lo) / 864e5 > 120 ? 28 : (hi - lo) / 864e5 > 56 ? 14 : 7;
     for (; d.getTime() < hi; d.setDate(d.getDate() + step)) ticks.push(d.toISOString().slice(0, 10)); }
-  const inPhase = (v, ph) => v.d >= ph.start && v.d <= ph.end, loose = visits.filter(v => !L.some(ph => inPhase(v, ph)));
+  const inPhase = (v, ph) => v.ph === ph.id, loose = visits.filter(v => !L.some(ph => inPhase(v, ph)));
+  const marks = ts => ts.map(t => `<span class="gtask${t.done ? ' done' : t.due < today ? ' late' : ''}" style="left:${x(t.due)}%" title="${esc(t.title + ' · ' + (WHO[t.who] || '') + (t.name ? ': ' + t.name : '') + ' · due ' + dShort(t.due) + (t.done ? ' · done' : ''))}"></span>`).join('');
   const dots = vs => vs.map(v => `<span class="gdot${v.done ? ' done' : ''}" style="left:${x(v.d)}%" title="${esc(dShort(v.d) + ' · ' + v.t + (v.done ? ' · report in' : ''))}"></span>`).join('');
   const tl = ms(today) > lo && ms(today) < hi ? `<span class="gtoday" style="left:${x(today)}%" title="Today"></span>` : '';
   return `<div class="gwrap"><div class="gantt">
     <div class="grow" style="min-height:20px;border:0"><div></div><div class="gticks">${ticks.map(t => `<span style="left:${x(t)}%">${esc(dShort(t))}</span>`).join('')}</div></div>
     ${L.map(ph => { const late = ph.status !== 'done' && ph.end < today; return `<div class="grow"><div class="glab" title="${esc(ph.name)}">${esc(ph.name)}</div><div class="gtrack">${tl}
-      <div class="gbar ${ph.status === 'done' ? 'done' : late ? 'late' : ph.status === 'prog' ? 'prog' : ''}" style="left:${x(ph.start)}%;width:${Math.max(1.2, x(ph.end) - x(ph.start))}%" title="${esc(ph.name + ': ' + dShort(ph.start) + ' – ' + dShort(ph.end) + ' · ' + (late ? 'past its end date' : PST[ph.status] || ''))}"></div>${dots(visits.filter(v => inPhase(v, ph)))}</div></div>`; }).join('')}
+      <div class="gbar ${ph.status === 'done' ? 'done' : late ? 'late' : ph.status === 'prog' ? 'prog' : ''}" style="left:${x(ph.start)}%;width:${Math.max(1.2, x(ph.end) - x(ph.start))}%" title="${esc(ph.name + ': ' + dShort(ph.start) + ' – ' + dShort(ph.end) + ' · ' + (late ? 'past its end date' : PST[ph.status] || ''))}"></div>${dots(visits.filter(v => inPhase(v, ph)))}${marks(tks.filter(t => t.phase === ph.id))}</div></div>`; }).join('')}
     ${loose.length ? `<div class="grow"><div class="glab sub">Other visits</div><div class="gtrack">${tl}${dots(loose)}</div></div>` : ''}</div></div>
-    <div class="sub" style="margin-top:6px">Bars: grey not started · blue in progress · green done · red past its end date. Dots: visits on the Install Calendar (filled = report in). Red line: today.</div>`;
+    <div class="sub" style="margin-top:6px">Bars: grey not started · blue in progress · green done · red past its end date. Dots: visits on the Install Calendar (filled = report in). Diamonds: vendor, client and other tasks by due date (filled = done, red = overdue). Red line: today.</div>`;
 }
 function detail(p) {
   CUR = p; document.getElementById('back').style.display = ''; document.getElementById('intro').style.display = 'none';
   const js = jobsOf(p), st = STATUS[p.status] || STATUS.track;
-  const visits = js.flatMap(q => ((q.schedule || {}).dates || []).map(d => ({ d, q, t: (q.schedule || {}).visit || ((q.schedule || {}).kind === 'followup' ? 'Warranty repair' : 'Visit'), done: !!(q.job || {}).submittedAt }))).sort((a, b) => a.d.localeCompare(b.d));
-  const phOf = v => ((p.phases || []).find(ph => ph.start && ph.end && v.d >= ph.start && v.d <= ph.end) || {}).name || 'Outside the phases';
+  const visits = js.flatMap(q => ((q.schedule || {}).dates || []).map(d => ({ d, q, t: (q.schedule || {}).visit || ((q.schedule || {}).kind === 'followup' ? 'Warranty repair' : 'Visit'), done: !!(q.job || {}).submittedAt }))).concat(js.filter(q => !((q.schedule || {}).dates || []).length).map(q => ({ d: '', q, t: (q.schedule || {}).visit || 'Visit', done: !!(q.job || {}).submittedAt }))).sort((a, b) => (a.d || '9').localeCompare(b.d || '9'));
+  visits.forEach(v => { v.ph = phaseKey(p, v); });
   const ex = expensesOf(p), exTotal = ex.reduce((a, e) => a + (Number(e.amount) || 0), 0), cats = {}; ex.forEach(e => { cats[e.cat || 'Uncategorized'] = (cats[e.cat || 'Uncategorized'] || 0) + (Number(e.amount) || 0); });
   const act = js.reduce((a, q) => a + actHrs(q), 0), est = js.reduce((a, q) => a + estHrs(q), 0), labor = act * RATE, spent = exTotal + labor, bud = Number(p.budget) || 0;
   const c = js.map(q => Object.assign({}, (q.project || {}).clientContact || {}, (q.schedule || {}).contact || {})).find(x => x.phone || x.email) || {}, addr = js.map(q => (q.schedule || {}).address || (q.project || {}).siteAddress).find(Boolean) || '';
   const notes = (p.notes || []).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const jn = js.flatMap(q => (q.jobNotes || []).map(n => Object.assign({ job: (q.schedule || {}).visit || 'Visit' }, n))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  const byPh = {}; visits.forEach(v => (byPh[phOf(v)] = byPh[phOf(v)] || []).push(v));
   document.getElementById('app').innerHTML = `<div class="box"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h2 style="font-size:20px;margin:0">${esc(p.client || p.name)} <span class="sub">${esc(p.number || '')}</span></h2>
       <div class="sub">${esc(p.name)}${p.rep ? ' · Rep: ' + esc(p.rep) : ''}</div>${addr ? `<div class="sub">📍 <a href="https://maps.google.com/?q=${encodeURIComponent(addr)}" target="_blank" rel="noopener">${esc(addr)}</a></div>` : ''}
       ${c.phone || c.email ? `<div class="sub">${esc(c.name || '')}${c.phone ? ` · <a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}${c.email ? ` · <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</div>` : ''}</div>
@@ -150,11 +156,7 @@ function detail(p) {
       <div class="kpi"><div class="l">Total spent</div><div class="v"${bud && spent > bud ? ' style="color:var(--tc-bad,#B42318)"' : ''}>${usd(spent)}</div><div class="sub">${bud ? 'of ' + usd(bud) + ' budget (' + Math.round(spent / bud * 100) + '%)' : 'no budget set'}</div></div></div>
     ${ADMIN ? '<div class="acts"><button class="btn" id="edPh">Edit phases</button><button class="btn" id="edBud">Set budget</button><button class="btn" id="unP">Stop tracking</button></div>' : ''}</div>
   <div class="box"><h2>Timeline</h2>${gantt(p, visits)}</div>
-  <div class="box"><h2>Phases &amp; visits</h2>${(p.phases || []).map(ph => `<div class="vis"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(ph.name)}</b> <span class="tag ${ph.status === 'done' ? 'ok' : ph.status === 'prog' ? 'go' : ph.end && ph.end < today ? 'bad' : ''}">${ph.status !== 'done' && ph.end && ph.end < today ? 'Past its end date' : PST[ph.status] || 'Not started'}</span>
-      <div class="sub">${ph.start && ph.end ? esc(dShort(ph.start) + ' – ' + dShort(ph.end)) : 'No dates yet'}</div></div>
-      <a class="btn" href="./calendar.html?schedule=${encodeURIComponent(p.opp)}&visit=${encodeURIComponent(ph.name)}${ph.start && ph.start >= today ? '&date=' + ph.start : ''}">Schedule visit</a></div>
-      ${(byPh[ph.name] || []).map(v => `<div class="sub" style="color:var(--tc-tx,#1F2937);margin-top:3px">• <a href="./calendar.html?job=${encodeURIComponent(v.q._id)}">${esc(dLong(v.d))}</a> · ${esc(v.t)}${((v.q.schedule || {}).techs || []).length ? ' · ' + esc(v.q.schedule.techs.map(nameOf).join(', ')) : ''}${v.done ? ' · <span class="tag ok">Report in</span>' : v.d < today ? ' · <span class="tag warn">No report</span>' : ''}</div>`).join('') || '<div class="sub" style="margin-top:3px">No visits booked in this phase.</div>'}</div>`).join('') || '<div class="sub">No phases yet.</div>'}
-    ${(byPh['Outside the phases'] || []).length ? `<div class="vis"><b>Visits outside the phase dates</b>${byPh['Outside the phases'].map(v => `<div class="sub" style="color:var(--tc-tx,#1F2937);margin-top:3px">• <a href="./calendar.html?job=${encodeURIComponent(v.q._id)}">${esc(dLong(v.d))}</a> · ${esc(v.t)}${v.done ? ' · <span class="tag ok">Report in</span>' : ''}</div>`).join('')}</div>` : ''}</div>
+  ${phasesBox(p, visits)}
   <div class="grid2"><div class="box"><h2>Hours &amp; expenses</h2>
       <table class="t"><tr><th>Visit</th><th class="r">Quoted</th><th class="r">Actual</th><th class="r">Labor</th></tr>
       ${js.filter(q => actHrs(q) || estHrs(q)).map(q => `<tr><td><a href="./jobs.html?quote=${encodeURIComponent(q._id)}">${esc(((q.schedule || {}).visit || 'Visit') + ' · ' + dShort((((q.schedule || {}).dates || []).slice().sort()[0]) || ''))}</a></td><td class="r">${estHrs(q) ? Math.round(estHrs(q) * 10) / 10 + ' h' : '—'}</td><td class="r">${actHrs(q) ? Math.round(actHrs(q) * 10) / 10 + ' h' : '—'}</td><td class="r">${actHrs(q) ? usd(actHrs(q) * RATE) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">No hours yet: they come from the job reports.</td></tr>'}
@@ -166,7 +168,63 @@ function detail(p) {
       <div class="acts" style="margin-top:6px;justify-content:space-between"><span class="sub" id="pnMsg"></span><button class="btn" id="pnAdd">Add to log</button></div>
       ${notes.map(n => `<div class="vis"><div class="sub">${esc((n.byName || '').split(' ')[0])} · ${esc(whenTxt(n.at))}${ADMIN || n.by === ME.email ? ` · <a href="#" data-pndel="${esc(n.id)}" style="color:var(--muted)">remove</a>` : ''}</div><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join('') || '<div class="sub" style="margin-top:8px">Nothing logged yet.</div>'}
       ${jn.length ? '<h2 style="margin-top:14px">Notes from the visits</h2>' + jn.slice(0, 30).map(n => `<div class="vis"><div class="sub">${esc((n.byName || '').split(' ')[0])} · ${esc(whenTxt(n.at))} · ${esc(n.job)}</div><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join('') : ''}</div></div>`;
-  wire(p);
+  wire(p); wireWork(p);
+}
+/* v14.32.0 existing jobs linked by hand (p.jobs, p.jobPhase) and tasks that aren't visits (p.tasks: vendors, client, ASBC) */
+const WHO = { vendor: '3rd-party vendor', client: 'Client', asbc: 'ASBC' };
+const jobLabel = q => { const pr = q.project || {}, sc = q.schedule || {}, d = (sc.dates || []).slice().sort()[0]; return [pr.dtoolsOppNumber, pr.dtoolsClientName || pr.customerName, pr.dtoolsProjectName || q.label, sc.visit, d ? dShort(d) : 'not scheduled'].filter(Boolean).join(' · '); };
+function phaseKey(p, v) { const L = p.phases || [], o = (p.jobPhase || {})[v.q._id]; if (o && L.some(x => x.id === o)) return o; const ph = v.d && L.find(x => x.start && x.end && v.d >= x.start && v.d <= x.end); return ph ? ph.id : 'out'; }
+function phasesBox(p, visits) {
+  const L = p.phases || [], tasks = p.tasks || [], linked = p.jobs || [], jp = p.jobPhase || {};
+  const sel = q => `<select data-jph="${esc(q._id)}" class="mini" aria-label="Phase for this visit"><option value="">Phase: by date</option>${L.map(x => `<option value="${esc(x.id)}"${jp[q._id] === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  const vLine = v => `<div class="pline"><span>• <a href="./calendar.html?job=${encodeURIComponent(v.q._id)}">${v.d ? esc(dLong(v.d)) : 'Not scheduled yet'}</a> · ${esc(v.t)}${((v.q.schedule || {}).techs || []).length ? ' · ' + esc(v.q.schedule.techs.map(nameOf).join(', ')) : ''}</span>${v.done ? '<span class="tag ok">Report in</span>' : v.d && v.d < today ? '<span class="tag warn">No report</span>' : ''}${ADMIN ? sel(v.q) + (linked.includes(v.q._id) ? `<a href="#" data-unl="${esc(v.q._id)}" class="sub">remove from project</a>` : '') : ''}</div>`;
+  const tLine = t => { const late = !t.done && t.due && t.due < today; return `<div class="pline"><input type="checkbox" data-tk="${esc(t.id)}"${t.done ? ' checked' : ''}${ADMIN ? '' : ' disabled'} aria-label="Done"><span${t.done ? ' style="text-decoration:line-through;color:var(--muted)"' : ''}>${esc(t.title)}</span><span class="tag${t.who === 'asbc' ? '' : ' go'}">${esc(WHO[t.who] || 'Task')}${t.name ? ': ' + esc(t.name) : ''}</span>${t.due ? `<span class="tag${late ? ' bad' : ''}">${late ? 'Overdue · ' : 'Due '}${esc(dShort(t.due))}</span>` : ''}${ADMIN ? `<a href="#" data-ted="${esc(t.id)}" class="sub">edit</a>` : ''}</div>`; };
+  const by = {}; visits.forEach(v => (by[v.ph] = by[v.ph] || []).push(v));
+  const tOut = tasks.filter(t => !L.some(x => x.id === t.phase));
+  return `<div class="box"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Phases, visits &amp; tasks</h2>${ADMIN ? '<div class="acts" style="margin:0"><button class="btn" id="addJ">+ Add existing job</button><button class="btn" data-tadd="">+ Add task</button></div>' : ''}</div>
+    ${L.map(ph => { const vs = by[ph.id] || [], ts = tasks.filter(t => t.phase === ph.id); return `<div class="vis"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(ph.name)}</b> <span class="tag ${ph.status === 'done' ? 'ok' : ph.status === 'prog' ? 'go' : ph.end && ph.end < today ? 'bad' : ''}">${ph.status !== 'done' && ph.end && ph.end < today ? 'Past its end date' : PST[ph.status] || 'Not started'}</span>
+      <div class="sub">${ph.start && ph.end ? esc(dShort(ph.start) + ' – ' + dShort(ph.end)) : 'No dates yet'}</div></div>
+      <div class="acts" style="margin:0">${ADMIN ? `<button class="btn" data-tadd="${esc(ph.id)}">+ Task</button>` : ''}<a class="btn" href="./calendar.html?schedule=${encodeURIComponent(p.opp)}&visit=${encodeURIComponent(ph.name)}${ph.start && ph.start >= today ? '&date=' + ph.start : ''}">Schedule visit</a></div></div>
+      ${vs.map(vLine).join('')}${ts.map(tLine).join('')}${vs.length || ts.length ? '' : '<div class="sub" style="margin-top:3px">No visits or tasks in this phase.</div>'}</div>`; }).join('') || '<div class="sub">No phases yet.</div>'}
+    ${(by.out || []).length || tOut.length ? `<div class="vis"><b>Not in a phase</b>${ADMIN && (by.out || []).length ? '<div class="sub">Pick a phase for a visit, or give the phases dates that contain it.</div>' : ''}${(by.out || []).map(vLine).join('')}${tOut.map(tLine).join('')}</div>` : ''}</div>`;
+}
+function jobDialog(p) {
+  const have = new Set(jobsOf(p).map(q => q._id)), opts = QUOTES.filter(q => !have.has(q._id)).map(q => [jobLabel(q), q._id]);
+  const bg = modal(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Add an existing job</b><button class="btn" data-x aria-label="Close">✕</button></div>
+    <div class="sub" style="margin:4px 0 10px">For a job that belongs to this project but is filed under another D-Tools project or name. Its visits, hours, expenses and notes then count here. The job itself is not changed.</div>
+    <label class="fl" for="ajJ">Job</label><input id="ajJ" list="ajL" style="width:100%;box-sizing:border-box" placeholder="Type a client, project number or name" autocomplete="off"><datalist id="ajL">${opts.map(o => `<option value="${esc(o[0])}"></option>`).join('')}</datalist>
+    <label class="fl" for="ajP">Phase</label><select id="ajP" style="width:100%"><option value="">By date (the phase whose dates contain the visit)</option>${(p.phases || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>
+    <div class="acts"><span style="flex:1"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="ajGo">Add to project</button></div><div class="sub" id="ajErr" style="color:var(--tc-bad,#B42318);margin-top:6px"></div>`);
+  bg.querySelector('#ajGo').onclick = async () => { const o = opts.find(x => x[0] === bg.querySelector('#ajJ').value.trim()), err = bg.querySelector('#ajErr'); if (!o) return err.textContent = 'Pick the job from the list.';
+    const jobs = (p.jobs || []).concat(o[1]), jp = Object.assign({}, p.jobPhase || {}), ph = bg.querySelector('#ajP').value; if (ph) jp[o[1]] = ph;
+    try { await refOf(p).update({ jobs, jobPhase: jp }); p.jobs = jobs; p.jobPhase = jp; bg.remove(); redraw(); } catch (x) { err.textContent = 'Could not save: ' + (x.code || x.message); } };
+}
+function taskDialog(p, t, phase) {
+  const e = t || { id: uid(), phase: phase || ((p.phases || [])[0] || {}).id || '', title: '', who: 'vendor', name: '', due: '', done: false };
+  const bg = modal(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">${t ? 'Edit task' : 'Add a task'}</b><button class="btn" data-x aria-label="Close">✕</button></div>
+    <div class="sub" style="margin:4px 0 6px">Work that isn't a scheduled visit: a 3rd-party vendor, something the client has to do, or an ASBC to-do.</div>
+    <label class="fl" for="tkT">Task</label><input id="tkT" maxlength="160" style="width:100%;box-sizing:border-box" value="${esc(e.title)}" placeholder="e.g. Electrician pulls power to the TV wall">
+    <label class="fl" for="tkP">Phase</label><select id="tkP" style="width:100%">${(p.phases || []).map(x => `<option value="${esc(x.id)}"${x.id === e.phase ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+    <label class="fl" for="tkW">Who is responsible</label><select id="tkW" style="width:100%">${Object.entries(WHO).map(([k, v]) => `<option value="${k}"${k === e.who ? ' selected' : ''}>${v}</option>`).join('')}</select>
+    <label class="fl" for="tkN">Company or person (optional)</label><input id="tkN" maxlength="80" style="width:100%;box-sizing:border-box" value="${esc(e.name || '')}" placeholder="e.g. Bay Electric, the homeowner">
+    <label class="fl" for="tkD">Due date (optional)</label><input id="tkD" type="date" value="${esc(e.due || '')}">
+    <div class="acts">${t ? '<button class="btn" id="tkDel">Delete task</button>' : ''}<span style="flex:1"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="tkGo">Save task</button></div><div class="sub" id="tkErr" style="color:var(--tc-bad,#B42318);margin-top:6px"></div>`);
+  const save = async L => { try { await refOf(p).update({ tasks: L }); p.tasks = L; bg.remove(); redraw(); } catch (x) { bg.querySelector('#tkErr').textContent = 'Could not save: ' + (x.code || x.message); } };
+  bg.querySelector('#tkGo').onclick = () => { const v = id => bg.querySelector(id).value.trim(); if (!v('#tkT')) return bg.querySelector('#tkErr').textContent = 'Say what the task is.';
+    const n = Object.assign({}, e, { title: v('#tkT'), phase: v('#tkP'), who: v('#tkW'), name: v('#tkN'), due: v('#tkD') }); save(t ? (p.tasks || []).map(x => x.id === t.id ? n : x) : (p.tasks || []).concat(n)); };
+  const d = bg.querySelector('#tkDel'); if (d) d.onclick = () => { if (confirm('Delete this task?')) save((p.tasks || []).filter(x => x.id !== t.id)); };
+}
+function wireWork(p) {
+  if (!ADMIN) return; const all = s => document.querySelectorAll(s), fail = x => alert('Could not save: ' + (x.code || x.message));
+  const a = document.getElementById('addJ'); if (a) a.onclick = () => jobDialog(p);
+  all('[data-tadd]').forEach(b => b.onclick = () => { if (!(p.phases || []).length) return alert('Add a phase first.'); taskDialog(p, null, b.dataset.tadd); });
+  all('[data-ted]').forEach(b => b.onclick = e => { e.preventDefault(); const t = (p.tasks || []).find(x => x.id === b.dataset.ted); if (t) taskDialog(p, t); });
+  all('[data-tk]').forEach(c => c.onchange = async () => { const L = (p.tasks || []).map(x => x.id === c.dataset.tk ? Object.assign({}, x, { done: c.checked, doneAt: c.checked ? new Date().toISOString() : '' }) : x);
+    try { await refOf(p).update({ tasks: L }); p.tasks = L; redraw(); } catch (x) { c.checked = !c.checked; fail(x); } });
+  all('[data-jph]').forEach(s => s.onchange = async () => { const jp = Object.assign({}, p.jobPhase || {}); if (s.value) jp[s.dataset.jph] = s.value; else delete jp[s.dataset.jph];
+    try { await refOf(p).update({ jobPhase: jp }); p.jobPhase = jp; redraw(); } catch (x) { fail(x); } });
+  all('[data-unl]').forEach(b => b.onclick = async e => { e.preventDefault(); if (!confirm('Remove this job from the project? The job itself stays.')) return; const jobs = (p.jobs || []).filter(x => x !== b.dataset.unl), jp = Object.assign({}, p.jobPhase || {}); delete jp[b.dataset.unl];
+    try { await refOf(p).update({ jobs, jobPhase: jp }); p.jobs = jobs; p.jobPhase = jp; redraw(); } catch (x) { fail(x); } });
 }
 const refOf = p => db.collection('bigProjects').doc(p.opp);
 const redraw = () => detail(CUR);

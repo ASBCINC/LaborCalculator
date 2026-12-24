@@ -1176,3 +1176,10 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Calendar job card: leads (Ivan, Eugene) get the Client email row (confirmation / updated appointment) and the Staging row
   ("Mark all products staged" / Undo), plus the same item in the card's More menu.
 - Relay /clientEmail accepts access 'lead'; firestore.rules clientEmails read/create allow leads (the send log).
+
+## v14.32.0 (Dec 23, 2026): Projects: add existing jobs, and tasks that aren't visits
+- "+ Add existing job": link any job to a tracked project (bigProjects.jobs); its visits, hours, expenses and notes count there.
+  The job itself is not changed. "remove from project" undoes it.
+- Each visit has a phase picker (bigProjects.jobPhase); "by date" is the default. Jobs with no date show as "Not scheduled yet".
+- Tasks (bigProjects.tasks): title, phase, responsible (3rd-party vendor / Client / ASBC), company or person, due date, done.
+  Shown under their phase and as diamonds on the timeline. Admin adds, edits, ticks and deletes.
