@@ -1183,3 +1183,12 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Each visit has a phase picker (bigProjects.jobPhase); "by date" is the default. Jobs with no date show as "Not scheduled yet".
 - Tasks (bigProjects.tasks): title, phase, responsible (3rd-party vendor / Client / ASBC), company or person, due date, done.
   Shown under their phase and as diamonds on the timeline. Admin adds, edits, ticks and deletes.
+
+## v14.33.0 (Dec 23, 2026): Projects: files, several jobs at once, PDF export
+- Project files box: upload PDF, Word, Excel, PowerPoint, DWG, CSV, text or pictures (10 MB each) to SharePoint
+  "Install Photos/<number + project name>/Project Documents" (relay /docfile with project: <id>; bigProjects.files). Files from the
+  project's jobs (D-Tools files, proposal, uploads) are listed too. Everyone with the page can add; admin or the uploader removes.
+- "Add existing jobs" is a checklist with a filter: tick several jobs and add them in one go.
+- Export PDF (highlighted once the project is Complete): summary, hours and cost, phases with visits and tasks, hours by visit,
+  expenses, file list, project log and visit notes.
+- firestore.rules: non-admins may update bigProjects notes and files.

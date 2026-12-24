@@ -1044,13 +1044,14 @@ export default {
       if (!env.SP_HOOK) return json({ error: 'SharePoint is not set up' }, 500);
       const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''); if (!token) return json({ error: 'sign in first' }, 401);
       let b = {}; try { b = await request.json(); } catch (e) { return json({ error: 'bad request' }, 400); }
-      const id = String(b.quote || ''); if (!/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad job id' }, 400);
-      let users = {}, q = null; try { users = (await getDoc('config/users', token)).users || {}; q = await getDoc('quotes/' + encodeURIComponent(id), token); } catch (e) { return json({ error: 'you cannot add files to that job' }, 403); }
+      const pid = String(b.project || ''), id = pid || String(b.quote || ''); if (!/^[\w-]{1,100}$/.test(id)) return json({ error: 'bad job id' }, 400);  /* v14.33.0 project: a tracked large project (Projects page) */
+      let users = {}, q = null; try { users = (await getDoc('config/users', token)).users || {}; q = await getDoc((pid ? 'bigProjects/' : 'quotes/') + encodeURIComponent(id), token); } catch (e) { return json({ error: 'you cannot add files to that ' + (pid ? 'project' : 'job') }, 403); }
       if (!users[jwtEmail(token)] && jwtEmail(token) !== String(env.ADMIN_EMAIL || '-').toLowerCase()) return json({ error: 'not approved' }, 403);
-      const m = /^data:application\/pdf;base64,(.+)$/.exec(String(b.content || '')); if (!m) return json({ error: 'not a PDF' }, 400);
-      if (m[1].length > 14e6) return json({ error: 'PDF too big (10 MB max)' }, 413);
-      const name = String(b.name || 'document.pdf').replace(/["*:<>?\/\\|#%~&{}]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90).replace(/\.pdf$/i, '') + '.pdf';
-      const folder = 'Install Photos/' + photoFolder(q, id) + '/Documents';
+      const ext = pid ? (/\.(pdf|docx?|xlsx?|pptx?|csv|txt|dwg|png|jpe?g)$/i.exec(String(b.name || '')) || [])[1] : 'pdf'; if (!ext) return json({ error: 'file type not allowed' }, 400);
+      const m = (pid ? /^data:[^;,]*;base64,(.+)$/ : /^data:application\/pdf;base64,(.+)$/).exec(String(b.content || '')); if (!m) return json({ error: pid ? 'could not read the file' : 'not a PDF' }, 400);
+      if (m[1].length > 14e6) return json({ error: 'File too big (10 MB max)' }, 413);
+      const name = String(b.name || 'document.pdf').replace(/["*:<>?\/\\|#%~&{}]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90).replace(/\.[A-Za-z0-9]{2,5}$/, '') + '.' + String(ext).toLowerCase();
+      const folder = 'Install Photos/' + (pid ? photoFolder({ project: { dtoolsOppNumber: q.number, dtoolsProjectName: q.name } }, id) + '/Project Documents' : photoFolder(q, id) + '/Documents');
       const r = await fetch(env.SP_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, name, content: m[1] }) });
       console.log('docfile', id, name, r.status);
       if (r.status >= 300) return json({ error: 'SharePoint said ' + r.status }, 502);

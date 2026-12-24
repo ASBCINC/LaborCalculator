@@ -190,7 +190,7 @@ service cloud.firestore {
     match /bigProjects/{id} {
       allow read: if approved() && !installer();
       allow create, delete: if admin();
-      allow update: if admin() || (approved() && !installer() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes']));
+      allow update: if admin() || (approved() && !installer() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes', 'files']));  // v14.33.0 + project files
     }
     match /clientInfo/{id} {
       allow read: if approved();  // v14.27.0 installers see client info and notes (gate codes, parking)

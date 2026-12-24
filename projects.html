@@ -154,9 +154,10 @@ function detail(p) {
       <div class="kpi"><div class="l">Labor cost</div><div class="v">${usd(labor)}</div><div class="sub">at ${usd(RATE)}/h</div></div>
       <div class="kpi"><div class="l">Expenses</div><div class="v">${usd(exTotal)}</div><div class="sub">${ex.length} item${ex.length === 1 ? '' : 's'}</div></div>
       <div class="kpi"><div class="l">Total spent</div><div class="v"${bud && spent > bud ? ' style="color:var(--tc-bad,#B42318)"' : ''}>${usd(spent)}</div><div class="sub">${bud ? 'of ' + usd(bud) + ' budget (' + Math.round(spent / bud * 100) + '%)' : 'no budget set'}</div></div></div>
-    ${ADMIN ? '<div class="acts"><button class="btn" id="edPh">Edit phases</button><button class="btn" id="edBud">Set budget</button><button class="btn" id="unP">Stop tracking</button></div>' : ''}</div>
+    <div class="acts">${ADMIN ? '<button class="btn" id="edPh">Edit phases</button><button class="btn" id="edBud">Set budget</button><button class="btn" id="unP">Stop tracking</button>' : ''}<button class="btn${p.status === 'done' ? ' pri' : ''}" id="pdfP">Export PDF</button></div></div>
   <div class="box"><h2>Timeline</h2>${gantt(p, visits)}</div>
   ${phasesBox(p, visits)}
+  ${filesBox(p)}
   <div class="grid2"><div class="box"><h2>Hours &amp; expenses</h2>
       <table class="t"><tr><th>Visit</th><th class="r">Quoted</th><th class="r">Actual</th><th class="r">Labor</th></tr>
       ${js.filter(q => actHrs(q) || estHrs(q)).map(q => `<tr><td><a href="./jobs.html?quote=${encodeURIComponent(q._id)}">${esc(((q.schedule || {}).visit || 'Visit') + ' · ' + dShort((((q.schedule || {}).dates || []).slice().sort()[0]) || ''))}</a></td><td class="r">${estHrs(q) ? Math.round(estHrs(q) * 10) / 10 + ' h' : '—'}</td><td class="r">${actHrs(q) ? Math.round(actHrs(q) * 10) / 10 + ' h' : '—'}</td><td class="r">${actHrs(q) ? usd(actHrs(q) * RATE) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">No hours yet: they come from the job reports.</td></tr>'}
@@ -168,7 +169,7 @@ function detail(p) {
       <div class="acts" style="margin-top:6px;justify-content:space-between"><span class="sub" id="pnMsg"></span><button class="btn" id="pnAdd">Add to log</button></div>
       ${notes.map(n => `<div class="vis"><div class="sub">${esc((n.byName || '').split(' ')[0])} · ${esc(whenTxt(n.at))}${ADMIN || n.by === ME.email ? ` · <a href="#" data-pndel="${esc(n.id)}" style="color:var(--muted)">remove</a>` : ''}</div><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join('') || '<div class="sub" style="margin-top:8px">Nothing logged yet.</div>'}
       ${jn.length ? '<h2 style="margin-top:14px">Notes from the visits</h2>' + jn.slice(0, 30).map(n => `<div class="vis"><div class="sub">${esc((n.byName || '').split(' ')[0])} · ${esc(whenTxt(n.at))} · ${esc(n.job)}</div><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join('') : ''}</div></div>`;
-  wire(p); wireWork(p);
+  wire(p); wireWork(p); wireFiles(p);
 }
 /* v14.32.0 existing jobs linked by hand (p.jobs, p.jobPhase) and tasks that aren't visits (p.tasks: vendors, client, ASBC) */
 const WHO = { vendor: '3rd-party vendor', client: 'Client', asbc: 'ASBC' };
@@ -181,22 +182,96 @@ function phasesBox(p, visits) {
   const tLine = t => { const late = !t.done && t.due && t.due < today; return `<div class="pline"><input type="checkbox" data-tk="${esc(t.id)}"${t.done ? ' checked' : ''}${ADMIN ? '' : ' disabled'} aria-label="Done"><span${t.done ? ' style="text-decoration:line-through;color:var(--muted)"' : ''}>${esc(t.title)}</span><span class="tag${t.who === 'asbc' ? '' : ' go'}">${esc(WHO[t.who] || 'Task')}${t.name ? ': ' + esc(t.name) : ''}</span>${t.due ? `<span class="tag${late ? ' bad' : ''}">${late ? 'Overdue · ' : 'Due '}${esc(dShort(t.due))}</span>` : ''}${ADMIN ? `<a href="#" data-ted="${esc(t.id)}" class="sub">edit</a>` : ''}</div>`; };
   const by = {}; visits.forEach(v => (by[v.ph] = by[v.ph] || []).push(v));
   const tOut = tasks.filter(t => !L.some(x => x.id === t.phase));
-  return `<div class="box"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Phases, visits &amp; tasks</h2>${ADMIN ? '<div class="acts" style="margin:0"><button class="btn" id="addJ">+ Add existing job</button><button class="btn" data-tadd="">+ Add task</button></div>' : ''}</div>
+  return `<div class="box"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Phases, visits &amp; tasks</h2>${ADMIN ? '<div class="acts" style="margin:0"><button class="btn" id="addJ">+ Add existing jobs</button><button class="btn" data-tadd="">+ Add task</button></div>' : ''}</div>
     ${L.map(ph => { const vs = by[ph.id] || [], ts = tasks.filter(t => t.phase === ph.id); return `<div class="vis"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(ph.name)}</b> <span class="tag ${ph.status === 'done' ? 'ok' : ph.status === 'prog' ? 'go' : ph.end && ph.end < today ? 'bad' : ''}">${ph.status !== 'done' && ph.end && ph.end < today ? 'Past its end date' : PST[ph.status] || 'Not started'}</span>
       <div class="sub">${ph.start && ph.end ? esc(dShort(ph.start) + ' – ' + dShort(ph.end)) : 'No dates yet'}</div></div>
       <div class="acts" style="margin:0">${ADMIN ? `<button class="btn" data-tadd="${esc(ph.id)}">+ Task</button>` : ''}<a class="btn" href="./calendar.html?schedule=${encodeURIComponent(p.opp)}&visit=${encodeURIComponent(ph.name)}${ph.start && ph.start >= today ? '&date=' + ph.start : ''}">Schedule visit</a></div></div>
       ${vs.map(vLine).join('')}${ts.map(tLine).join('')}${vs.length || ts.length ? '' : '<div class="sub" style="margin-top:3px">No visits or tasks in this phase.</div>'}</div>`; }).join('') || '<div class="sub">No phases yet.</div>'}
     ${(by.out || []).length || tOut.length ? `<div class="vis"><b>Not in a phase</b>${ADMIN && (by.out || []).length ? '<div class="sub">Pick a phase for a visit, or give the phases dates that contain it.</div>' : ''}${(by.out || []).map(vLine).join('')}${tOut.map(tLine).join('')}</div>` : ''}</div>`;
 }
+/* v14.33.0 project files, several jobs at once, PDF export */
+const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev', DOC_EXT = /\.(pdf|docx?|xlsx?|pptx?|csv|txt|dwg|png|jpe?g)$/i;
+const jobTag = q => { const sc = q.schedule || {}, d = (sc.dates || []).slice().sort()[0]; return (sc.visit || 'Visit') + (d ? ' · ' + dShort(d) : ''); };
+function filesOf(p) {
+  const out = [], seen = new Set(), add = (f, from) => { if (!f || !f.url || seen.has(f.url)) return; seen.add(f.url); out.push({ name: f.name || 'File', url: f.url, from, id: f.id || '', by: f.by || '', byName: f.byName || '', at: f.at || '' }); };
+  (p.files || []).forEach(f => add(f, ''));
+  jobsOf(p).forEach(q => { const pr = q.project || {}, t = jobTag(q); if (pr.proposalPdf) add({ name: 'Proposal (D-Tools)', url: pr.proposalPdf }, t); (pr.files || []).forEach(f => add(f, t)); (q.attachments || []).forEach(f => add(f, t)); });
+  return out;
+}
+function filesBox(p) {
+  const L = filesOf(p);
+  return `<div class="box"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Project files</h2><div class="acts" style="margin:0"><span class="sub" id="pfMsg"></span><button class="btn" id="pfAdd">+ Add files</button></div></div>
+    ${L.map(f => `<div class="pline"><a href="${esc(f.url)}" target="_blank" rel="noopener">📄 ${esc(f.name)}</a><span class="sub">${f.from ? 'from ' + esc(f.from) : esc((f.byName || '').split(' ')[0]) + (f.at ? ' · ' + esc(whenTxt(f.at)) : '')}</span>${f.id && (ADMIN || f.by === ME.email) ? `<a href="#" data-pfdel="${esc(f.id)}" class="sub">remove</a>` : ''}</div>`).join('') || '<div class="sub" style="margin-top:6px">No files yet.</div>'}
+    <div class="sub" style="margin-top:8px">Contracts, drawings, permits, vendor quotes: PDF, Word, Excel, PowerPoint, DWG or pictures, 10 MB each. They are stored in SharePoint (ASBC Projects › Install Photos › this project › Project Documents). Files from the project's jobs and D-Tools show here too.</div></div>`;
+}
+function wireFiles(p) {
+  const msg = t => { const m = document.getElementById('pfMsg'); if (m) m.textContent = t; };
+  document.getElementById('pfAdd').onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.dwg,image/png,image/jpeg';
+    inp.onchange = async () => { const out = [], fail = [];
+      for (const f of [...(inp.files || [])].slice(0, 10)) { try { if (!DOC_EXT.test(f.name)) throw new Error('file type not allowed'); if (f.size > 10e6) throw new Error('over 10 MB'); msg('Uploading ' + f.name + '…');
+          const content = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = no; fr.readAsDataURL(f); });
+          const r = await fetch(RELAY + '/docfile', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await firebase.auth().currentUser.getIdToken() }, body: JSON.stringify({ project: p.opp, name: f.name, content }) });
+          const o = await r.json().catch(() => ({})); if (!r.ok || !o.ok) throw new Error(o.error || 'error ' + r.status);
+          out.push({ id: uid(), name: o.name, url: o.url, at: new Date().toISOString(), by: ME.email, byName: ME.name || ME.email });
+        } catch (e) { fail.push(f.name + ' (' + (e.message || e) + ')'); } }
+      try { if (out.length) { await refOf(p).update({ files: F.arrayUnion(...out) }); p.files = (p.files || []).concat(out); } } catch (e) { fail.push('saving the list (' + (e.code || e.message) + ')'); }
+      redraw(); msg((out.length ? out.length + ' added. ' : '') + (fail.length ? 'Could not add: ' + fail.join(', ') : '')); };
+    inp.click(); };
+  document.querySelectorAll('[data-pfdel]').forEach(a => a.onclick = async e => { e.preventDefault(); const f = (p.files || []).find(x => x.id === a.dataset.pfdel); if (!f || !confirm('Remove "' + f.name + '" from this list? The file stays in SharePoint.')) return;
+    try { await refOf(p).update({ files: F.arrayRemove(f) }); p.files = p.files.filter(x => x.id !== f.id); redraw(); } catch (x) { msg('Could not remove: ' + (x.code || x.message)); } });
+  const b = document.getElementById('pdfP'); if (b) b.onclick = () => projectPdf(p, b);
+}
+async function projectPdf(p, btn) {
+  const was = btn.textContent; btn.disabled = true; btn.textContent = 'Building PDF…';
+  try {
+    if (!window.jspdf) await new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; t.onload = ok; t.onerror = () => no(new Error('could not load the PDF tool')); document.head.appendChild(t); });
+    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter' }), W = 612, H = 792, M = 44; let y = M;
+    const asc = s => String(s == null ? '' : s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[›•·]/g, '-').replace(/[^\x09\x0A\x20-\x7E\xA0-\xFF]/g, '');
+    const need = h => { if (y + h > H - M) { doc.addPage(); y = M; } };
+    const text = (s, o) => { o = o || {}; doc.setFont('helvetica', o.b ? 'bold' : 'normal'); doc.setFontSize(o.s || 10); doc.setTextColor(o.c || 20);
+      doc.splitTextToSize(asc(s), W - 2 * M - (o.x || 0)).forEach(l => { need((o.s || 10) + 4); doc.text(l, M + (o.x || 0), y + (o.s || 10)); y += (o.s || 10) + 4; }); };
+    const h = s => { y += 10; need(30); text(s, { b: 1, s: 13 }); doc.setDrawColor(200); doc.line(M, y + 1, W - M, y + 1); y += 6; };
+    const row = (a, b) => { need(15); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(20); const L = doc.splitTextToSize(asc(a), W - 2 * M - 110); doc.text(L[0] || '', M, y + 10); doc.text(asc(b), W - M, y + 10, { align: 'right' }); y += 14; L.slice(1).forEach(l => { need(14); doc.text(l, M, y + 10); y += 14; }); };
+    const js = jobsOf(p), st = STATUS[p.status] || STATUS.track, L = p.phases || [], tasks = p.tasks || [], h1 = n => Math.round(n * 10) / 10 + ' h';
+    const visits = js.flatMap(q => ((q.schedule || {}).dates || []).map(d => ({ d, q, t: (q.schedule || {}).visit || ((q.schedule || {}).kind === 'followup' ? 'Warranty repair' : 'Visit'), done: !!(q.job || {}).submittedAt }))).concat(js.filter(q => !((q.schedule || {}).dates || []).length).map(q => ({ d: '', q, t: (q.schedule || {}).visit || 'Visit', done: false }))).sort((a, b) => (a.d || '9').localeCompare(b.d || '9'));
+    visits.forEach(v => { v.ph = phaseKey(p, v); });
+    const ex = expensesOf(p), exT = ex.reduce((a, e) => a + (Number(e.amount) || 0), 0), act = js.reduce((a, q) => a + actHrs(q), 0), est = js.reduce((a, q) => a + estHrs(q), 0), bud = Number(p.budget) || 0;
+    const addr = js.map(q => (q.schedule || {}).address || (q.project || {}).siteAddress).find(Boolean) || '';
+    text(p.client || p.name, { b: 1, s: 18 }); text([p.number, p.name].filter(Boolean).join(' - '), { s: 11, c: 90 });
+    text('Project summary - ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ' - ASBC Inc.', { c: 90 }); y += 6;
+    row('Status', st[0] + ' - ' + pct(p) + '% complete'); if (p.rep) row('Sales rep', p.rep); if (addr) row('Site', addr);
+    h('Hours and cost'); row('Hours worked', h1(act) + (est ? ' of ' + h1(est) + ' quoted' : '')); row('Labor cost at ' + usd(RATE) + '/h', usd(act * RATE)); row('Expenses (' + ex.length + ')', usd(exT)); row('Total spent', usd(act * RATE + exT)); if (bud) row('Budget', usd(bud) + ' (' + Math.round((act * RATE + exT) / bud * 100) + '% used)');
+    h('Phases, visits and tasks');
+    const vT = v => (v.d ? dLong(v.d) : 'Not scheduled') + ' - ' + v.t + (((v.q.schedule || {}).techs || []).length ? ' - ' + v.q.schedule.techs.map(nameOf).join(', ') : '') + (v.done ? ' - report in' : '');
+    const tT = t => '[' + (t.done ? 'x' : ' ') + '] ' + t.title + ' - ' + (WHO[t.who] || 'Task') + (t.name ? ': ' + t.name : '') + (t.due ? ' - due ' + dShort(t.due) : '');
+    L.forEach(ph => { y += 4; text(ph.name + '  (' + (PST[ph.status] || 'Not started') + (ph.start && ph.end ? ', ' + dShort(ph.start) + ' - ' + dShort(ph.end) : '') + ')', { b: 1 });
+      visits.filter(v => v.ph === ph.id).forEach(v => text(vT(v), { x: 12 })); tasks.filter(t => t.phase === ph.id).forEach(t => text(tT(t), { x: 12 })); });
+    const vo = visits.filter(v => v.ph === 'out'), to = tasks.filter(t => !L.some(x => x.id === t.phase));
+    if (vo.length || to.length) { y += 4; text('Not in a phase', { b: 1 }); vo.forEach(v => text(vT(v), { x: 12 })); to.forEach(t => text(tT(t), { x: 12 })); }
+    h('Hours by visit'); js.filter(q => actHrs(q) || estHrs(q)).forEach(q => row(jobTag(q), (estHrs(q) ? h1(estHrs(q)) + ' quoted, ' : '') + h1(actHrs(q)) + ' actual')); if (!js.some(q => actHrs(q) || estHrs(q))) text('No hours recorded.', { c: 90 });
+    h('Expenses'); ex.forEach(e => row((e.date ? e.date + '  ' : '') + (e.merchant || e.vendor || 'Receipt') + (e.cat ? ' (' + e.cat + ')' : '') + (e.note ? ' - ' + e.note : ''), usd(e.amount))); if (!ex.length) text('No expenses recorded.', { c: 90 });
+    h('Project files'); const fl = filesOf(p); fl.forEach(f => text(f.name + (f.from ? '  (from ' + f.from + ')' : ''))); if (!fl.length) text('No files.', { c: 90 });
+    h('Project log'); const nl = (p.notes || []).slice().sort((a, b) => String(a.at).localeCompare(String(b.at))); nl.forEach(n => { text((n.byName || '') + ' - ' + new Date(n.at).toLocaleDateString('en-US'), { c: 90, s: 9 }); text(n.text); y += 3; }); if (!nl.length) text('Nothing logged.', { c: 90 });
+    const jn = js.flatMap(q => (q.jobNotes || []).map(n => Object.assign({ job: jobTag(q) }, n))).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    if (jn.length) { h('Notes from the visits'); jn.forEach(n => { text((n.byName || '') + ' - ' + new Date(n.at).toLocaleDateString('en-US') + ' - ' + n.job, { c: 90, s: 9 }); text(n.text); y += 3; }); }
+    const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(130); doc.text(asc((p.number ? p.number + ' ' : '') + (p.client || p.name)) + ' - page ' + i + ' of ' + n, W / 2, H - 22, { align: 'center' }); }
+    doc.save(asc((p.number ? p.number + ' ' : '') + (p.client || p.name)).replace(/[^\w .-]+/g, ' ').trim() + ' - project summary.pdf');
+  } catch (e) { alert('Could not build the PDF: ' + (e.message || e)); }
+  btn.disabled = false; btn.textContent = was;
+}
 function jobDialog(p) {
-  const have = new Set(jobsOf(p).map(q => q._id)), opts = QUOTES.filter(q => !have.has(q._id)).map(q => [jobLabel(q), q._id]);
-  const bg = modal(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Add an existing job</b><button class="btn" data-x aria-label="Close">✕</button></div>
-    <div class="sub" style="margin:4px 0 10px">For a job that belongs to this project but is filed under another D-Tools project or name. Its visits, hours, expenses and notes then count here. The job itself is not changed.</div>
-    <label class="fl" for="ajJ">Job</label><input id="ajJ" list="ajL" style="width:100%;box-sizing:border-box" placeholder="Type a client, project number or name" autocomplete="off"><datalist id="ajL">${opts.map(o => `<option value="${esc(o[0])}"></option>`).join('')}</datalist>
+  const have = new Set(jobsOf(p).map(q => q._id)), opts = QUOTES.filter(q => !have.has(q._id)).map(q => [jobLabel(q), q._id]).sort((a, b) => a[0].localeCompare(b[0]));
+  const bg = modal(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Add existing jobs</b><button class="btn" data-x aria-label="Close">✕</button></div>
+    <div class="sub" style="margin:4px 0 10px">Tick every job that belongs to this project. Their visits, hours, expenses, files and notes then count here. The jobs themselves are not changed.</div>
+    <input id="ajF" style="width:100%;box-sizing:border-box" placeholder="Filter by client, project number or name" autocomplete="off">
+    <div id="ajL" style="max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px;padding:4px 8px">${opts.map(o => `<label class="pline" style="margin:4px 0"><input type="checkbox" value="${esc(o[1])}"><span>${esc(o[0])}</span></label>`).join('') || '<div class="sub">No other jobs.</div>'}</div>
     <label class="fl" for="ajP">Phase</label><select id="ajP" style="width:100%"><option value="">By date (the phase whose dates contain the visit)</option>${(p.phases || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>
-    <div class="acts"><span style="flex:1"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="ajGo">Add to project</button></div><div class="sub" id="ajErr" style="color:var(--tc-bad,#B42318);margin-top:6px"></div>`);
-  bg.querySelector('#ajGo').onclick = async () => { const o = opts.find(x => x[0] === bg.querySelector('#ajJ').value.trim()), err = bg.querySelector('#ajErr'); if (!o) return err.textContent = 'Pick the job from the list.';
-    const jobs = (p.jobs || []).concat(o[1]), jp = Object.assign({}, p.jobPhase || {}), ph = bg.querySelector('#ajP').value; if (ph) jp[o[1]] = ph;
+    <div class="acts"><span class="sub" id="ajN" style="flex:1">0 selected</span><button class="btn" data-x>Cancel</button><button class="btn pri" id="ajGo">Add to project</button></div><div class="sub" id="ajErr" style="color:var(--tc-bad,#B42318);margin-top:6px"></div>`);
+  const picked = () => [...bg.querySelectorAll('#ajL input:checked')].map(c => c.value);
+  bg.querySelector('#ajF').oninput = e => { const t = fold(e.target.value); bg.querySelectorAll('#ajL label').forEach(l => { l.style.display = !t || fold(l.textContent).includes(t) ? '' : 'none'; }); };
+  bg.querySelector('#ajL').onchange = () => { bg.querySelector('#ajN').textContent = picked().length + ' selected'; };
+  bg.querySelector('#ajGo').onclick = async () => { const ids = picked(), err = bg.querySelector('#ajErr'); if (!ids.length) return err.textContent = 'Tick at least one job.';
+    const jobs = (p.jobs || []).concat(ids), jp = Object.assign({}, p.jobPhase || {}), ph = bg.querySelector('#ajP').value; if (ph) ids.forEach(i => { jp[i] = ph; });
     try { await refOf(p).update({ jobs, jobPhase: jp }); p.jobs = jobs; p.jobPhase = jp; bg.remove(); redraw(); } catch (x) { err.textContent = 'Could not save: ' + (x.code || x.message); } };
 }
 function taskDialog(p, t, phase) {
