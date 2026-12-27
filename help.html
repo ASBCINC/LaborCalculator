@@ -40,7 +40,7 @@ details summary { cursor:pointer; font-weight:600; font-size:14px; }
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./tools.css">
 <style>
-/* v14.34.0 Help: sales rep scheduling guide */
+/* v14.34.0 Help: sales rep scheduling guide; v14.35.0 + Labor Calculator and Design Center tools */
 .sub { color:var(--muted); font-size:12px; } a { color:var(--tc-accent-tx,#1F6FD1); }
 .guide { font-size:14.5px; line-height:1.55; } .guide h2 { font-size:19px; margin:0 0 8px; scroll-margin-top:12px; } .guide h3 { font-size:15px; margin:18px 0 6px; }
 .guide p { margin:0 0 10px; } .guide ol { margin:0 0 12px; padding-left:22px; } .guide li { margin:0 0 6px; }
@@ -57,9 +57,9 @@ figure.shot figcaption { font-size:12px; color:var(--muted); margin-top:4px; }
 <body>
 <div class="wrap">
 <header><h1>ASBC <span>Help</span></h1><nav id="asbcNav" data-page="help"></nav></header>
-<p class="intro">How sales reps hold dates, request scheduling and look up clients and projects. Every screenshot uses made-up sample clients. The numbered red circles show what to click, in order.</p>
+<p class="intro">How to hold dates, request scheduling, look up clients and projects, build a labor estimate and use the Design Center tools. Every screenshot uses made-up sample clients. The numbered red circles show what to click, in order.</p>
 <div id="app" class="guide">
-<div class="toc"><a href="#rules">The rules</a><a href="#ways">Ways to schedule</a><a href="#pencil">Pencil in a date</a><a href="#ready">Schedule a ready job</a><a href="#warranty">Warranty repair</a><a href="#clients">Clients page</a><a href="#projects">Projects page</a><a href="#" onclick="window.print();return false">Print</a></div>
+<div class="toc"><a href="#rules">The rules</a><a href="#ways">Ways to schedule</a><a href="#pencil">Pencil in a date</a><a href="#ready">Schedule a ready job</a><a href="#warranty">Warranty repair</a><a href="#clients">Clients page</a><a href="#projects">Projects page</a><a href="#calc">Labor Calculator</a><a href="#design">Design Center tools</a><a href="#" onclick="window.print();return false">Print</a></div>
 
 <div class="box"><h2 id="rules">The rules in one page</h2>
 <p>The Install Calendar in ASBC Tools is the schedule. If a visit is not on it, it is not booked.</p>
@@ -203,6 +203,91 @@ figure.shot figcaption { font-size:12px; color:var(--muted); margin-top:4px; }
 <li><b>+ Add files</b>: contracts, drawings, permits, vendor quotes. PDF, Word, Excel, PowerPoint, DWG or pictures, up to 10 MB each. They are stored in SharePoint.</li>
 <li><b>Add to log</b>: decisions, client requests, what is blocking, what is next. Write it here instead of in a text message so the whole team sees it.</li></ol>
 <p>Visits for a phase are booked by the install team (Anthony, Ivan and Eugene), so you won't see a Schedule visit button here. To ask for one, use Schedule job on the Install Calendar. You cannot change phases, tasks, status or budget. Ask Anthony when a phase date moves, a vendor slips or the client owes a decision, so the page stays true.</p></div>
+
+<div class="box"><h2 id="calc">Labor Calculator</h2>
+<p>The Calculator builds a labor estimate for a job: pick the products room by room and it adds up install and programming hours at the labor rate shown under the title. Open it from <b>Calculator</b> in the sidebar.</p>
+<figure class="shot "><a href="./help/20-calculator.webp" target="_blank" rel="noopener"><img src="./help/20-calculator.webp" alt="Labor Calculator with an estimate in progress" width="1044" height="1010" loading="lazy"></a><figcaption>Labor Calculator with an estimate in progress. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>Sales rep</b>: your name is filled in.</li>
+<li><b>Opportunity</b>: pick the D-Tools opportunity the estimate is for. If it is not in D-Tools yet, choose <i>Manual (not in D-Tools)</i> and type a name.</li>
+<li><b>Room</b>: choose the room before you add items. Everything you add goes into the room that is selected, so change it as you move through the house.</li>
+<li><b>Find the product</b>: type in the search box or tap a category. <i>List</i> switches to a compact list, and the star on a card adds it to your <i>Favorites</i>.</li>
+<li><b>Add it</b>: tap <b>+</b> for each unit, <b>−</b> to take one off. Some products have an <i>Add-on</i> menu, for example a wall mount, that adds its own hours.</li>
+<li><b>Project Estimate</b>: your items, grouped by room. Change quantities or add-ons here, and use <b>Rename</b> to rename a room. Labor by space and by category shows underneath.</li>
+<li><b>Pricing details &amp; options</b>: set site conditions (Standard, Moderate or Difficult), trip charge, project management, recycling and crew size. Hours, the materials fee and estimated days update as you change them.</li>
+<li><b>Save/Print</b>: saves the estimate to the Quote Log and opens the print window, where you can print or save a PDF. It needs an opportunity name and a sales rep first.</li>
+<li><b>Share</b>: sends a text summary of the estimate through your device's share menu, or copies it so you can paste it into an email or message.</li></ol>
+<p>Across the top: <b>Template</b> saves the estimate as a starting point you can reuse, <b>Lock</b> protects a saved estimate from changes, <b>Show Hours</b> shows the hours on each line (and in the shared summary), and <b>Saved Quotes</b> opens the Quote Log. <b>Clear</b> empties the estimate.</p>
+<p class="note">The estimate covers the scope you entered. If the scope, access or site conditions change, update the estimate and save it again so the Quote Log matches what was sold.</p></div>
+
+<div class="box"><h2 id="design">Design Center tools</h2>
+<p>Design Center collects vendor design sites and forms, plus calculators built for ASBC. Open it from <b>Design Center</b> in the sidebar.</p>
+<figure class="shot "><a href="./help/21-design-center.webp" target="_blank" rel="noopener"><img src="./help/21-design-center.webp" alt="Design Center" width="1044" height="1129" loading="lazy"></a><figcaption>Design Center. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>Search</b> by vendor, form or tool name.</li>
+<li><b>Vendor design centers &amp; forms</b>: outside sites such as mount finders and throw calculators. <b>Open</b> starts them in a new tab. The list on your screen may have more links than this picture.</li>
+<li><b>ASBC tools</b>: the calculators below. Each one has a <i>Design Center</i> link at the top to come back.</li></ol>
+
+<h3>Speaker Wire Calculator</h3>
+<p>Use it to choose the cable gauge for a speaker run before you quote the wire.</p>
+<figure class="shot "><a href="./help/22-wire.webp" target="_blank" rel="noopener"><img src="./help/22-wire.webp" alt="Speaker Wire Calculator" width="1044" height="757" loading="lazy"></a><figcaption>Speaker Wire Calculator. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>The run</b>: choose a standard speaker or a 70 V / 100 V system, the impedance, the one-way length in feet and the gauge you plan to use.</li>
+<li><b>Result</b>: tells you whether the planned gauge is Good, Marginal or Too thin, and the thinnest gauge that passes.</li>
+<li><b>Every gauge for this run</b>: compare the loss for each gauge. For standard speakers, stay at or under 5% power lost.</li></ol>
+
+<h3>PoE Budget Calculator</h3>
+<p>Use it to check that a switch can power every PoE device on a job.</p>
+<figure class="shot "><a href="./help/23-poe.webp" target="_blank" rel="noopener"><img src="./help/23-poe.webp" alt="PoE Budget Calculator" width="1044" height="782" loading="lazy"></a><figcaption>PoE Budget Calculator. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>Switch</b>: enter its PoE budget in watts, the number of PoE ports and how much to keep in reserve.</li>
+<li><b>Devices</b>: one row per device type with its quantity and PoE class, or the max watts from its spec sheet. <b>+ Add device</b> adds a row and <b>Print</b> prints the sheet.</li>
+<li><b>Result</b>: total draw, headroom and ports used. Check that the draw is inside the budget and that there are ports free.</li></ol>
+
+<h3>TV Size &amp; Viewing Distance</h3>
+<p>Use it with a client to pick a screen size and mounting height.</p>
+<figure class="shot "><a href="./help/24-tv.webp" target="_blank" rel="noopener"><img src="./help/24-tv.webp" alt="TV Size and Viewing Distance" width="1044" height="952" loading="lazy"></a><figcaption>TV Size and Viewing Distance. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>The room</b>: distance from the main seat to the screen in feet, seated eye height, and the size you have in mind.</li>
+<li><b>Recommended size</b>: the comfortable living-room minimum, the cinema size, a verdict on your planned size and the screen centre height.</li>
+<li><b>Common sizes at this distance</b>: width, height and fit for each standard size.</li></ol>
+
+<h3>Rack Planner</h3>
+<p>Use it to size a rack and check heat and power before it is ordered.</p>
+<figure class="shot "><a href="./help/25-rack.webp" target="_blank" rel="noopener"><img src="./help/25-rack.webp" alt="Rack Planner" width="1044" height="958" loading="lazy"></a><figcaption>Rack Planner. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>Rack</b>: rack size in RU, spare space to plan for, the circuit, and a project or room name for the printout.</li>
+<li><b>Equipment</b>: one row per item with quantity, RU each and watts each. <b>+ Add item</b> adds a row and <b>Print</b> makes a sheet for the install folder.</li>
+<li><b>Result</b>: rack units used, the suggested rack size, heat load in BTU/hr, and power against the circuit's 80% limit.</li></ol>
+
+<h3>Shade Measurement Sheet</h3>
+<p>Use it on a site measure. It works out the size to order and flags problem windows.</p>
+<figure class="shot "><a href="./help/26-shades.webp" target="_blank" rel="noopener"><img src="./help/26-shades.webp" alt="Shade Measurement Sheet" width="1044" height="1068" loading="lazy"></a><figcaption>Shade Measurement Sheet. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>Project</b>: project or client, who measured, the date, and the outside-mount overlap and minimum inside-mount depth to check against.</li>
+<li><b>Windows</b>: for each window enter three widths (top, middle, bottom) and three heights (left, middle, right), the depth, mount, shade type, fabric and control. Type inches as 36 3/8, 36-3/8 or 36.375. The order size and any warning show under the window. <b>+ Add window</b> adds one and <b>+ Copy last window</b> repeats the last.</li>
+<li><b>Shade schedule</b>: totals, the windows still to check, and the schedule. <b>Print / Save PDF</b> or <b>Download CSV</b> to keep it; <b>Start a new sheet</b> clears it.</li></ol>
+<p class="note">The sheet is saved on the device you are using, not in the cloud. Print or download it before you switch devices or start a new sheet.</p>
+
+<h3>Lighting Control Count</h3>
+<p>Use it to count Lutron devices room by room for a bid.</p>
+<figure class="shot "><a href="./help/27-lighting.webp" target="_blank" rel="noopener"><img src="./help/27-lighting.webp" alt="Lighting Control Count, rooms" width="1044" height="940" loading="lazy"></a><figcaption>Lighting Control Count, rooms. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>Project</b>: project or client, the system and who prepared it.</li>
+<li><b>Switch locations</b>: each location is one wall box. Name what each position controls and choose its type (dimmer, companion, scene keypad and so on). <b>+ Add gang</b> adds a position to that box.</li>
+<li><b>+ Add switch location</b> adds another wall box in the room. Add more rooms at the bottom of the list.</li></ol>
+<figure class="shot "><a href="./help/27b-lighting-count.webp" target="_blank" rel="noopener"><img src="./help/27b-lighting-count.webp" alt="Lighting Control Count, device count and switch schedule" width="1044" height="793" loading="lazy"></a><figcaption>Lighting Control Count, device count and switch schedule. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>Device count</b> and <b>Switch schedule</b> build themselves: devices by type, wall boxes by gang, and each box's positions left to right.</li>
+<li><b>Print / Save PDF</b> or <b>Download CSV</b> to keep it. Like the shade sheet, it is saved on this device only.</li></ol>
+<p>Before pricing, check every load's type and wattage and the system's device limits in Lutron Designer.</p>
+
+<h3>IP / VLAN Plan</h3>
+<p>Use it to plan the networks and device addresses for a job. Don't put passwords in it.</p>
+<figure class="shot "><a href="./help/28-ip.webp" target="_blank" rel="noopener"><img src="./help/28-ip.webp" alt="IP / VLAN Plan" width="1044" height="863" loading="lazy"></a><figcaption>IP / VLAN Plan. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>Job</b>: choose <i>Attach to a job</i> to tie the plan to a job. Until you do, the plan is kept on this device.</li>
+<li><b>VLANs / networks</b>: VLAN number, name, subnet, gateway and DHCP range. <b>+ Add VLAN</b> adds one.</li>
+<li><b>Devices</b>: <b>+ Add device</b> for each one, with room, model, MAC and VLAN. <b>Next</b> fills in the next free address on that VLAN. <i>Problems</i> flags anything it finds wrong. <b>Save to job</b> puts the plan on the job recap and its PDF; you can also print it or download a CSV.</li></ol>
+
+<h3>Room Placement Studio</h3>
+<p>Use it with a client to show Bang &amp; Olufsen speakers and TVs in their room, to scale, and export a PDF.</p>
+<figure class="shot "><a href="./help/29-room-studio.webp" target="_blank" rel="noopener"><img src="./help/29-room-studio.webp" alt="Room Placement Studio" width="1204" height="960" loading="lazy"></a><figcaption>Room Placement Studio. Sample data. Click to enlarge.</figcaption></figure>
+<ol><li><b>Presets</b>: start from a ready-made layout such as Flagship 5.1 Theatre.</li>
+<li><b>Models</b>: filter by type, click a swatch to preview a finish, then click a card to place it in the room.</li>
+<li><b>View</b>: switch between Front Elevation (the wall) and Top-Down Floor Plan.</li>
+<li><b>Room</b>: pick a room style and set the width and depth. Click any speaker or TV in the room to change its finish, scale or position, flip it, duplicate it or remove it.</li>
+<li><b>Export PDF</b> for the client. <b>Client Wall</b> uses a photo of the client's own wall as the background.</li></ol></div>
 
 <div class="box"><h2>Who to ask</h2>
 <div class="tbl"><table><tr><th>Question</th><th>Ask</th></tr><tr><td>LA crew and dates</td><td>Ivan</td></tr><tr><td>SF crew and dates</td><td>Eugene</td></tr><tr><td>Approvals, long holds, project phases, anything else</td><td>Anthony</td></tr></table></div></div>

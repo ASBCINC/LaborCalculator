@@ -147,3 +147,5 @@ html:not([data-theme="dark"]) .ic .ich { background: rgba(255,255,255,.96) !impo
   html:not([data-theme="dark"]) .attn, html:not([data-theme="dark"]) .tile, html:not([data-theme="dark"]) .card, html:not([data-theme="dark"]) .box, html:not([data-theme="dark"]) .job, html:not([data-theme="dark"]) .ic { background: #FFFFFF !important; }
 }
 @media print { body { background: #FFFFFF !important; } .attn, .tile, .card, .box, .job { background: #FFFFFF !important; box-shadow: none !important; backdrop-filter: none !important; } }
+/* v14.35.0 green buttons (+ Add device, + Add window, Save to job) kept their white text but lost their green under the light aluminum finish */
+html:not([data-theme="dark"]) .btn.green { background-color: #14945C; background-image: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 55%); border-color: #0F7A4B; color: #fff; }

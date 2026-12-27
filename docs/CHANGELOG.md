@@ -1199,3 +1199,11 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   email), warranty repairs, the Clients page and the Projects page. Step numbers match the red pointers on the screenshots.
 - help/*.webp: 15 screenshots of the real pages run with made-up sample clients (no client data). Print button on the page.
 - Projects page: "Schedule visit" on a phase shows only for the install team (admin and leads). Sales roles no longer see it.
+
+## v14.35.0 (Dec 27, 2026): Help: Labor Calculator and Design Center tools
+- help.html: new sections for the Labor Calculator (opportunity, room, adding products, add-ons, pricing options, Save/Print, Share)
+  and the Design Center tools (Speaker Wire, PoE Budget, TV Size, Rack Planner, Shade Measurement Sheet, Lighting Control Count,
+  IP / VLAN Plan, Room Placement Studio). 11 more screenshots in help/ (sample data, numbered pointers).
+- tools.css: green buttons (+ Add device, + Add item, + Add window, + Add room, Save to job) were white-on-white in the light
+  theme since the aluminum finish (v14.22.0); they are green again.
+- Installers get the Help page too (they use the Design Center tools).
