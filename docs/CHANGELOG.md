@@ -1192,3 +1192,10 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Export PDF (highlighted once the project is Complete): summary, hours and cost, phases with visits and tasks, hours by visit,
   expenses, file list, project log and visit notes.
 - firestore.rules: non-admins may update bigProjects notes and files.
+
+## v14.34.0 (Dec 27, 2026): Help page with the sales rep scheduling guide
+- help.html (sidebar: Help; every role except installers): how to pencil in a date and how long to hold, the ways to schedule,
+  requesting a ready job (handoff checklist, required site address and client contact, approval, staging, the client appointment
+  email), warranty repairs, the Clients page and the Projects page. Step numbers match the red pointers on the screenshots.
+- help/*.webp: 15 screenshots of the real pages run with made-up sample clients (no client data). Print button on the page.
+- Projects page: "Schedule visit" on a phase shows only for the install team (admin and leads). Sales roles no longer see it.

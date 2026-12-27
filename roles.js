@@ -4,12 +4,12 @@
 // A user's role is config/users[email].access. Older entries without it are read from role/allQuotes.
 (function () {
   const DEFS = {
-    admin:     { label: 'Admin',          pages: ['projects', 'myday', 'calendar', 'clients', 'calculator', 'recaps', 'expenses', 'quotes', 'users', 'storecal', 'design', 'knowledge', 'laborreview'], quotes: 'all',  recaps: 'all' },
-    management:{ label: 'Management',     pages: ['projects', 'myday', 'calendar', 'clients', 'calculator', 'recaps', 'expenses', 'quotes', 'storecal', 'design', 'knowledge'], quotes: 'all',  recaps: 'all-view' },  // v9.5.0 non-store managers: see everything read-only, no User Roles
-    director:  { label: 'Store Director', pages: ['projects', 'calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge'],                    quotes: 'all',  recaps: 'none' },
-    assistant: { label: 'Assistant Store Director', pages: ['projects', 'calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge'],          quotes: 'all',  recaps: 'none' },  // v11.25.0 same rights as Store Director
-    manager:   { label: 'Sales Manager',  pages: ['projects', 'calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge'],                                quotes: 'own',  recaps: 'none' },
-    lead:      { label: 'Team Lead',      pages: ['projects', 'myday', 'calendar', 'clients', 'calculator', 'recaps', 'quotes', 'storecal', 'design', 'knowledge'],                                     quotes: 'all',  recaps: 'assigned' },
+    admin:     { label: 'Admin',          pages: ['projects', 'myday', 'calendar', 'clients', 'calculator', 'recaps', 'expenses', 'quotes', 'users', 'storecal', 'design', 'knowledge', 'laborreview', 'help'], quotes: 'all',  recaps: 'all' },
+    management:{ label: 'Management',     pages: ['projects', 'myday', 'calendar', 'clients', 'calculator', 'recaps', 'expenses', 'quotes', 'storecal', 'design', 'knowledge', 'help'], quotes: 'all',  recaps: 'all-view' },  // v9.5.0 non-store managers: see everything read-only, no User Roles
+    director:  { label: 'Store Director', pages: ['projects', 'calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge', 'help'],                    quotes: 'all',  recaps: 'none' },
+    assistant: { label: 'Assistant Store Director', pages: ['projects', 'calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge', 'help'],          quotes: 'all',  recaps: 'none' },  // v11.25.0 same rights as Store Director
+    manager:   { label: 'Sales Manager',  pages: ['projects', 'calendar', 'clients', 'calculator', 'quotes', 'storecal', 'design', 'knowledge', 'help'],                                quotes: 'own',  recaps: 'none' },
+    lead:      { label: 'Team Lead',      pages: ['projects', 'myday', 'calendar', 'clients', 'calculator', 'recaps', 'quotes', 'storecal', 'design', 'knowledge', 'help'],                                     quotes: 'all',  recaps: 'assigned' },
     installer: { label: 'Installer',      pages: ['myday', 'calendar', 'clients', 'recaps', 'storecal', 'design', 'knowledge'],                                                             quotes: 'none', recaps: 'assigned' }
   };
   const ORDER = ['admin', 'management', 'director', 'assistant', 'manager', 'lead', 'installer'];
@@ -26,6 +26,7 @@
     storecal:    { label: 'Store Calendar',     href: './store-calendar.html' },
     design:      { label: 'Design Center',      href: './design.html' },
     knowledge:   { label: 'Knowledge Center',   href: './knowledge.html' },
+    help:        { label: 'Help',               href: './help.html' },  // v14.34.0 sales rep scheduling guide
     laborreview: { label: 'Labor Review',       href: './labor-review.html' }
   };
   // The fields older code reads (role: admin | rep | tech, allQuotes) for each role.
