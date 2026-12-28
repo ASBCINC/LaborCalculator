@@ -1207,3 +1207,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - tools.css: green buttons (+ Add device, + Add item, + Add window, + Add room, Save to job) were white-on-white in the light
   theme since the aluminum finish (v14.22.0); they are green again.
 - Installers get the Help page too (they use the Design Center tools).
+
+## v14.36.0 (Dec 27, 2026): Installers with "Can schedule" approve requests and email the client
+- Anyone with "Can schedule" ticked in User Roles (Joseph, Mina) can approve or decline scheduling requests (dtools-tasks.js
+  canApprove; firestore.rules dtoolsTasks update for scheduler()) and gets the Client email row on the calendar job card
+  (calendar.html canMailClient; relay /clientEmail accepts canSchedule; clientEmails read/create for scheduler()).

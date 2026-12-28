@@ -26,7 +26,7 @@
   const t12 = v => { if (!v) return ''; const [h, m] = v.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
   const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const canSend = me => !!me && !!me.access;  // v13.3.0 anyone can ask; admins and leads add directly and approve
-  const canApprove = me => !!me && ['admin', 'lead'].includes(me.access);  // approve / decline other people's requests
+  const canApprove = me => !!me && (['admin', 'lead'].includes(me.access) || !!me.canSchedule);  /* v14.36.0 + installers with "Can schedule" */  // approve / decline other people's requests
   const canDirect = me => canApprove(me) || !!(me && me.canSchedule);  // v14.3.0 schedule, edit, move, cancel and book directly (installers with "Can schedule")
   const RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev';
   async function notify(body) {

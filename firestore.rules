@@ -122,14 +122,14 @@ service cloud.firestore {
         && request.resource.data.dates is list && request.resource.data.dates.size() <= 31
         && request.resource.data.people is list && request.resource.data.people.size() <= 8;
       allow update, delete: if admin();
-      allow update: if dtLead() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'approvedBy', 'approvedAt', 'decidedBy', 'reply']);
+      allow update: if scheduler() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'approvedBy', 'approvedAt', 'decidedBy', 'reply']);  // v14.36.0 leads + installers with Can schedule
       allow update: if scheduler() && resource.data.by == em() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'decidedBy']);  // v14.3.0 a scheduler's own entry
       allow delete: if approved() && resource.data.by == em() && resource.data.status == 'requested';  // the requester withdraws it
     }
     // v11.47.0 log of client appointment emails (sent through the relay /clientEmail); written by the sender after it goes out
     match /clientEmails/{id} {
-      allow read: if (approved() && !installer()) || dtLead();  // v14.31.0 leads send the appointment email
-      allow create: if ((approved() && !installer()) || dtLead()) && request.resource.data.by == em();
+      allow read: if (approved() && !installer()) || scheduler();  // v14.31.0 leads, v14.36.0 installers with Can schedule
+      allow create: if ((approved() && !installer()) || scheduler()) && request.resource.data.by == em();
     }
     // v11.28.0 Outlook feeds: each person's private link token; the feed itself is readable by exact token only (Outlook can't sign in)
     match /icsTokens/{email} { allow read, write: if approved() && (email == em() || admin()); }
