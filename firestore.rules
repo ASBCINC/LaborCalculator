@@ -193,6 +193,11 @@ service cloud.firestore {
       allow create, delete: if admin();
       allow update: if admin() || (approved() && !installer() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes', 'files']));  // v14.33.0 + project files
     }
+    // v14.38.0 parts order status per D-Tools project, written by scripts/parts_requests.py (service account); read-only in the app
+    match /projectParts/{id} {
+      allow read: if approved();
+      allow write: if false;
+    }
     match /clientInfo/{id} {
       allow read: if approved();  // v14.27.0 installers see client info and notes (gate codes, parking)
       allow write: if approved() && (!installer() || scheduler());

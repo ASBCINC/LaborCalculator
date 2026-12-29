@@ -14,6 +14,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./roles.js"></script>
+<script src="./parts.js"></script>
 <script src="./nav.js" defer></script>
 <script src="./health.js"></script>
 <script src="./update-check.js" defer></script>
@@ -146,6 +147,7 @@ async function dash(access, p, email, users, quiet) {  // v14.5.0 quiet: live re
     const n = (await firebase.firestore().collection('quotes').where('schedule.techs', 'array-contains', email).get()).docs.filter(d => !d.data().jobDeleted && (((d.data().schedule || {}).dates) || []).includes(t)).length;
     app.insertAdjacentHTML('afterbegin', `<a href="./myday.html" class="attn" style="display:block;text-decoration:none;border-color:var(--tc-accent,#1F6FD1)"><h2>My day</h2><div style="font-size:15px;color:var(--tc-tx,#1F2937)">${n ? n + ' job' + (n > 1 ? 's' : '') + ' today: directions, client, notes, parts and On my way / Arrived / Done →' : 'No jobs today. See tomorrow →'}</div></a>`);
   } catch (e) {}
+  if (window.asbcParts && ['admin', 'management'].includes(access)) { app.insertAdjacentHTML('afterbegin', '<div id="partsReq"></div>'); asbcParts.dash(document.getElementById('partsReq'), { access, name: (p || {}).name || '' }); }  // v14.38.0 parts requested in D-Tools
   if (email === ASBCRoles.OWNER && window.asbcDtUpdate) { app.insertAdjacentHTML('afterbegin', '<div id="dtUpd"></div>'); asbcDtUpdate.render(document.getElementById('dtUpd')); }  // v13.0.0 D-Tools to update (under the inbox)
   if (email === ASBCRoles.OWNER && window.asbcInbox) { app.insertAdjacentHTML('afterbegin', '<div id="inbox"></div>'); asbcInbox.render(document.getElementById('inbox')); }  // v11.36.0
   // v14.5.0 live updates: jobs booked or changed, won deals, inbox items, time off -> the dashboard refreshes itself in a couple of seconds

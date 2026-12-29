@@ -623,7 +623,7 @@ async function notifyTechs(request, env) {
   if (!env.TEAMS_HOOK) return json({ error: 'TEAMS_HOOK not set' }, 500);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const kind = ['nudge', 'prep', 'weather', 'opp', 'admin', 'shift', 'shiftWeek', 'teamReq', 'teamReqDone', 'schedReq', 'schedReqDone', 'rampTag', 'invite'].includes(b.kind) ? b.kind : 'schedule';
+  const kind = ['nudge', 'prep', 'weather', 'opp', 'admin', 'partsReq', 'shift', 'shiftWeek', 'teamReq', 'teamReqDone', 'schedReq', 'schedReqDone', 'rampTag', 'invite'].includes(b.kind) ? b.kind : 'schedule';
   if (kind === 'schedReq' || kind === 'schedReqDone') return notifySchedReq(token, b, env, json, kind === 'schedReqDone');  // v13.3.0
   if (kind === 'teamReq') return notifyTeamReq(token, b, env, json);
   if (kind === 'teamReqDone') return notifyTeamReqDone(token, b, env, json);
@@ -632,6 +632,22 @@ async function notifyTechs(request, env) {
   if (kind === 'opp') return notifyOpp(token, b, env, json);
   const sa = await saCaller(token);
   if (kind === 'shift' || kind === 'shiftWeek') return notifyShift(token, b, env, json, sa);
+  if (kind === 'partsReq') {  // v14.38.0 parts requested in D-Tools (scripts/parts_requests.py): to Kristina (LA) or Adam (SF / Palo Alto)
+    if (!sa) return json({ error: 'service account only' }, 403);
+    let users = {}; try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'cannot read users: ' + e.message }, 403); }
+    const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
+    // by store: LA (West Hollywood, Costa Mesa) -> Kristina; SF / Palo Alto -> Adam; no location -> both. The admin is not messaged.
+    const who = { LA: ['kristina'], SF: ['adam'] }[String(b.store || '')] || ['kristina', 'adam'];
+    const to = [...new Set(Object.keys(users).filter(e => { const u = users[e] || {}; return u.access === 'management' && who.includes(String(u.name || '').trim().split(/\s+/)[0].toLowerCase()); }).map(e => e.trim().toLowerCase()))].filter(work);
+    if (!to.length) return json({ error: 'no recipient' }, 500);
+    const card = { type: 'AdaptiveCard', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', version: '1.4',
+      body: [{ type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, color: 'Warning', text: clip(b.title || 'Parts requested', 120) }, { type: 'TextBlock', wrap: true, text: clip(b.text || '', 400) }]
+        .concat((Array.isArray(b.lines) ? b.lines : []).slice(0, 14).map(x => ({ type: 'TextBlock', wrap: true, spacing: 'Small', text: clip(x, 200) }))),
+      actions: [{ type: 'Action.OpenUrl', title: 'Open the list', url: 'https://asbcinc.github.io/LaborCalculator/home.html?dash=1' }] };
+    const sent = {}; for (const a of to) sent[a] = await postTeams(env, a, card);
+    console.log('notify partsReq', JSON.stringify(sent));
+    return json({ ok: true, sent });
+  }
   if (kind === 'admin') {  // v11.10.0 system alert to the admin(s), e.g. "D-Tools calendar hasn't synced"
     let users = {}; try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'cannot read users: ' + e.message }, 403); }
     const caller = sa || jwtEmail(token);

@@ -14,6 +14,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./roles.js"></script>
+<script src="./parts.js"></script>
 <script src="./nav.js" defer></script>
 <script src="./dtools-schedule.js"></script>
 <script src="./dtools-tasks.js"></script>
@@ -829,6 +830,7 @@ function infoJob(id) {
     pdf: window.asbcAttach ? asbcAttach.proposal(q) : p.proposalPdf, files: p.files || [],  /* v14.4.0 uploaded proposal when D-Tools has none */ parts: (q.staged || {}).all ? '<span style="color:var(--tc-good,#0E7A4D)">All products staged (marked by ' + esc((q.staged.byName || '').split(' ')[0]) + ')</span>' : partsTxt(q.parts),  /* v13.8.0 */ wx: (sc.dates || []).map(d => { const w = wxFor(q, d); return w ? dayLbl(d) + ' · ' + wxText(w) : ''; }).filter(Boolean), dt: PURL[pfold(p.dtoolsProjectName)] || PURL[pfold(label(q))] || dtLink(p.dtoolsNum) });
   clientMailRow(q);  /* v11.47.0 */
   stagedRow(q);  /* v13.8.0 */
+  partsOrderRow(q);  /* v14.38.0 */
   notesRow(q);  /* v14.10.0 */
   siteRow(q);  /* v14.6.1 */
   filesRow(q);  /* v14.4.0 */
@@ -836,6 +838,13 @@ function infoJob(id) {
   schedRow(q);  /* v14.0.0 */
 }
 /* v13.8.0 the job's sales rep (or store leadership / management / admin) confirms all products are staged: quote.staged */
+/* v14.38.0 order status of the project's parts, read from D-Tools (projectParts): requested / ordered / received */
+async function partsOrderRow(q) {
+  const opp = (q.project || {}).dtoolsOpportunityId; if (!opp || q.internal || !window.asbcParts) return;
+  const p = await asbcParts.get(opp), box = document.querySelector('.icbg .ic'), html = asbcParts.line(p); if (!box || !html) return;
+  const row = document.createElement('div'); row.className = 'icr'; row.innerHTML = '<div class="ick">Parts order</div><div class="icv">' + html + '</div>';
+  box.insertBefore(row, box.lastElementChild);
+}
 function stagedRow(q) {
   const box = document.querySelector('.icbg .ic'); if (!box || q.internal || !['won', 'scheduled'].includes(q.status)) return;
   const can = ['admin', 'management', 'director', 'assistant', 'lead'].includes(ME.access) /* v14.31.0 + leads */ || (!!ME.name && (q.project || {}).salesManagerName === ME.name);

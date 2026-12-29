@@ -13,6 +13,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./roles.js"></script>
+<script src="./parts.js"></script>
 <script src="./nav.js" defer></script>
 <script src="./update-check.js" defer></script>
 <style>
@@ -157,6 +158,7 @@ function detail(p) {
     <div class="acts">${ADMIN ? '<button class="btn" id="edPh">Edit phases</button><button class="btn" id="edBud">Set budget</button><button class="btn" id="unP">Stop tracking</button>' : ''}<button class="btn${p.status === 'done' ? ' pri' : ''}" id="pdfP">Export PDF</button></div></div>
   <div class="box"><h2>Timeline</h2>${gantt(p, visits)}</div>
   ${phasesBox(p, visits)}
+  <div class="box"><h2>Parts order status</h2><div id="ppBox" class="sub">Checking D-Tools…</div></div>
   ${filesBox(p)}
   <div class="grid2"><div class="box"><h2>Hours &amp; expenses</h2>
       <table class="t"><tr><th>Visit</th><th class="r">Quoted</th><th class="r">Actual</th><th class="r">Labor</th></tr>
@@ -170,6 +172,7 @@ function detail(p) {
       ${notes.map(n => `<div class="vis"><div class="sub">${esc((n.byName || '').split(' ')[0])} · ${esc(whenTxt(n.at))}${ADMIN || n.by === ME.email ? ` · <a href="#" data-pndel="${esc(n.id)}" style="color:var(--muted)">remove</a>` : ''}</div><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join('') || '<div class="sub" style="margin-top:8px">Nothing logged yet.</div>'}
       ${jn.length ? '<h2 style="margin-top:14px">Notes from the visits</h2>' + jn.slice(0, 30).map(n => `<div class="vis"><div class="sub">${esc((n.byName || '').split(' ')[0])} · ${esc(whenTxt(n.at))} · ${esc(n.job)}</div><div style="white-space:pre-wrap">${esc(n.text)}</div></div>`).join('') : ''}</div></div>`;
   wire(p); wireWork(p); wireFiles(p);
+  if (window.asbcParts) asbcParts.get(p.opp).then(d => { const b = document.getElementById('ppBox'); if (b && CUR === p) { b.className = ''; b.innerHTML = asbcParts.box(d); } });  // v14.38.0
 }
 /* v14.32.0 existing jobs linked by hand (p.jobs, p.jobPhase) and tasks that aren't visits (p.tasks: vendors, client, ASBC) */
 const WHO = { vendor: '3rd-party vendor', client: 'Client', asbc: 'ASBC' };

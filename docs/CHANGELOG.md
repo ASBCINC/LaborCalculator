@@ -1230,3 +1230,17 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - help.html rewritten for the new flow: sales request with Request Team Scheduling (install, repair, store help, product move,
   event help), a new section for Anthony and the installers (Approve, Change first, Schedule job types), refreshed screenshots.
 - Relay: Teams messages about requests (new request, approved, cancelled) go to the whole team (Joseph and Eugene for SF, Ivan and Mina for LA), not only the lead.
+
+## v14.38.0 (Dec 29, 2026): Parts requests read from D-Tools, Teams to Kristina and Adam
+- The request stays in D-Tools (project > Items > request). scripts/parts_requests.py (new step in the hourly sync) reads the line
+  items of every project in delivery whose D-Tools modified date changed (official API GetProject, read-only, 25 projects a run)
+  and saves projectParts/{project id}: counts and items with phase, supplier, order and install status.
+  Requested = install status "Planned" while order status is "Unordered"; ordered = any other order status; received = order
+  status Received or install status Staged / Delivered / Installed.
+- Teams (relay /notify kind partsReq, service account only) to management (Kristina, Adam) and the admin: when items on a project
+  newly turn requested, and once more when they are still unordered 2 business days later. The first look at a project is saved
+  quietly (no message for requests made before this went live).
+- App (parts.js): Dashboard box "Parts requested in D-Tools" for the admin and management; "Parts order status" box by D-Tools
+  phase on a tracked project's page; "Parts order" row on the calendar job card. firestore.rules: projectParts read-only.
+- Parts messages go by the project's D-Tools fulfillment location: LA (West Hollywood, Costa Mesa) to Kristina, San Francisco and
+  Palo Alto to Adam, no location to both with a line asking for it. The admin is not messaged. The Dashboard box follows the same split.

@@ -44,6 +44,14 @@ jobs:
         env:
           DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+      - name: Parts requests from D-Tools (v14.38.0, order status per project, Teams to Kristina and Adam)
+        id: parts
+        if: env.CAL_ONLY != 'true'
+        continue-on-error: true
+        run: python3 scripts/parts_requests.py
+        env:
+          DTS_API_KEY: ${{ secrets.DTS_API_KEY }}
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
       # v11.37.0 labor_revenue.py (Pipeline > Revenue) retired with the Pipeline page; the script stays in scripts/.
       - name: Sign-in status for User Roles (v11.1.0)
         id: auth
@@ -125,7 +133,7 @@ jobs:
         if: always()
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
-          OUTCOMES: "opportunities=${{ steps.opps.outcome }} pipeline=${{ steps.pipeline.outcome }} sign-in=${{ steps.auth.outcome }} calendar-mirror=${{ steps.feed.outcome }} reminders=${{ steps.alerts.outcome }} outlook-feeds=${{ steps.ics.outcome }} contacts=${{ steps.contacts.outcome }} invites=${{ steps.invites.outcome }}"
+          OUTCOMES: "opportunities=${{ steps.opps.outcome }} pipeline=${{ steps.pipeline.outcome }} parts=${{ steps.parts.outcome }} sign-in=${{ steps.auth.outcome }} calendar-mirror=${{ steps.feed.outcome }} reminders=${{ steps.alerts.outcome }} outlook-feeds=${{ steps.ics.outcome }} contacts=${{ steps.contacts.outcome }} invites=${{ steps.invites.outcome }}"
         run: |
           # v11.56.0: both lines must succeed when there is nothing to report (a bare [ -f ] && ... returned 1 and failed the run)
           failed=$(echo "$OUTCOMES" | tr ' ' '\n' | { grep '=failure$' || true; } | cut -d= -f1 | tr '\n' ' ')
