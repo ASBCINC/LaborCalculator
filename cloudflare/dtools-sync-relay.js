@@ -321,7 +321,7 @@ async function notifyShift(token, b, env, json, sa) {
 }
 // v11.42.0 Install Calendar "Request Team Scheduling": a new hold request goes to the admin(s) and the team's scheduler
 // (LA Team: Ivan, SF Team: Eugene). Built from the Firestore doc read with the CALLER's token; only its author can send it, once.
-const TEAM_SCHED = { LA: 'ivan', SF: 'eugene' }, TEAM_LBL = { LA: 'LA Team', SF: 'SF Team' };
+const TEAM_SCHED = { LA: ['ivan', 'mina'], SF: ['eugene', 'joseph'] } /* v14.37.0 the whole team is told about requests: every installer can approve */, TEAM_LBL = { LA: 'LA Team', SF: 'SF Team' };
 // v13.3.0 "Schedule job" requests (Firestore dtoolsTasks, status requested): anyone can ask; Anthony, Ivan or Eugene approves on the calendar.
 // schedReq -> Teams card to the admin(s) plus the scheduler of each team in the request (Ivan for LA techs, Eugene for SF; both if neither).
 // schedReqDone -> the requester, once it was approved (on the calendar) or declined. Once each per request (KV).
@@ -348,7 +348,7 @@ async function notifySchedReq(token, b, env, json, done) {
     if (r.by !== caller || r.status !== 'requested') return json({ error: 'nothing to send for this request' }, 400);
     if (env.PHOTOS) { const k = 'sr:' + id; if (await env.PHOTOS.get(k)) return json({ ok: true, sent: {}, note: 'already sent' }); await env.PHOTOS.put(k, '1', { expirationTtl: 60 * 60 * 24 * 120 }); }
     let teams = [...new Set((r.people || []).map(n => SR_TEAM[String(n || '').trim().split(/\s+/)[0].toLowerCase()]).filter(Boolean))]; if (!teams.length) teams = ['LA', 'SF'];
-    const sched = Object.keys(users).filter(e => teams.some(t => String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase() === TEAM_SCHED[t])).map(e => e.toLowerCase());
+    const sched = Object.keys(users).filter(e => teams.some(t => TEAM_SCHED[t].includes(String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase()))).map(e => e.toLowerCase());
     const to = [...new Set(admins.concat(sched))].filter(e => work(e) && e !== caller);
     const card = srCard('Schedule request: ' + (r.pname || r.number || 'job'), srFacts(r, users), (r.desc ? r.desc + '\n\n' : '') + 'It shows as pending on the Install Calendar. Approve or decline it there (Schedule job).', (r.dates || [])[0]);
     const sent = {}; for (const t of to.slice(0, 10)) sent[t] = await postTeams(env, t, card);
@@ -372,7 +372,7 @@ async function notifyTeamReq(token, b, env, json) {
   if (env.PHOTOS) { const k = 'tr:' + id; if (await env.PHOTOS.get(k)) return json({ ok: true, sent: {}, note: 'already sent' }); await env.PHOTOS.put(k, '1', { expirationTtl: 60 * 60 * 24 * 120 }); }
   const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || '');
   const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
-  const sched = Object.keys(users).filter(e => String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase() === TEAM_SCHED[r.team]).map(e => e.toLowerCase());
+  const sched = Object.keys(users).filter(e => TEAM_SCHED[r.team].includes(String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase())).map(e => e.toLowerCase());
   const to = [...new Set(admins.concat(sched))].filter(work);
   if (!to.length) return json({ ok: true, sent: {}, note: 'no recipients' });
   const rds = (Array.isArray(r.dates) && r.dates.length ? r.dates : [r.date]).slice().sort();  // v11.48.0 several days
@@ -402,7 +402,7 @@ async function notifyTeamReqDone(token, b, env, json) {
   if (env.PHOTOS) { const k = 'trd:' + id; if (await env.PHOTOS.get(k)) return json({ ok: true, sent: {}, note: 'already sent' }); await env.PHOTOS.put(k, '1', { expirationTtl: 60 * 60 * 24 * 120 }); }
   const work = e => /@(asbc\.us|asbis\.com)$/i.test(e || ''), nm = e => (users[e] || {}).name || e;
   const admins = (env.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : Object.keys(users).filter(e => (users[e] || {}).role === 'admin')).map(e => e.trim().toLowerCase());
-  const sched = Object.keys(users).filter(e => String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase() === TEAM_SCHED[r.team]).map(e => e.toLowerCase());
+  const sched = Object.keys(users).filter(e => TEAM_SCHED[r.team].includes(String((users[e] || {}).name || '').trim().split(/\s+/)[0].toLowerCase())).map(e => e.toLowerCase());
   const closer = String(r.closedBy || '').toLowerCase();
   const to = [...new Set([String(r.by || '').toLowerCase()].concat(admins, sched))].filter(e => work(e) && e !== caller && e !== closer);
   if (!to.length) return json({ ok: true, sent: {}, note: 'no recipients' });

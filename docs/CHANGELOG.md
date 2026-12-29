@@ -1229,3 +1229,4 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   and Projects pages, D-Tools to update, health checks and dashboard alerts.
 - help.html rewritten for the new flow: sales request with Request Team Scheduling (install, repair, store help, product move,
   event help), a new section for Anthony and the installers (Approve, Change first, Schedule job types), refreshed screenshots.
+- Relay: Teams messages about requests (new request, approved, cancelled) go to the whole team (Joseph and Eugene for SF, Ivan and Mina for LA), not only the lead.
