@@ -79,7 +79,7 @@ def scheduled():
     out = []
     for d in fs.list_docs('quotes'):
         q = fs.fields(d)
-        if q.get('status') == 'scheduled' and not q.get('isTemplate') and not q.get('jobDeleted'): out.append((fs.doc_id(d), q))
+        if q.get('status') == 'scheduled' and not q.get('isTemplate') and not q.get('internal') and not q.get('jobDeleted'): out.append((fs.doc_id(d), q))
     _SCHED = out
     return out
 

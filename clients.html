@@ -204,6 +204,7 @@ document.addEventListener('click', e => {
     : q ? { opp: pr.dtoolsOpportunityId || '', number: pr.dtoolsOppNumber || '', name: pr.dtoolsProjectName || q.label || c.name, rep: pr.salesManagerName || '' }
     : o ? { opp: o.id, number: o.number || '', name: o.name, rep: o.owner || '' } : { name: c.name, rep: c.reps[0] || '' };
   const site = { address: addrs[0] || '', name: ct.name || '', phone: ct.phone || '', email: ct.email || '' };
+  if (!asbcDtTasks.canDirect(ME)) { try { sessionStorage.setItem('asbcReqPre', JSON.stringify({ type: kind === 'followup' ? 'Repair' : 'Install', project: Object.assign({ client: c.name }, project), site: site.address || site.phone || site.email ? site : null })); } catch (x) {} location.href = './calendar.html?request=1'; return; }  /* v14.37.0 sales roles send a request; Anthony and installers schedule */
   asbcDtTasks.form(ME, USERS, null, { project, kind: kind === 'followup' ? 'followup' : 'job', type: kind === 'repair' ? 'repair' : '', site: site.address || site.phone || site.email ? site : null });
 });
 firebase.auth().onAuthStateChanged(async u => {
@@ -214,7 +215,7 @@ firebase.auth().onAuthStateChanged(async u => {
   if (!ASBCRoles.can(ACCESS, 'clients')) return ASBCRoles.deny('clients', document.getElementById('app'));
   let quotes = [], opps = [];
   const crewOnly = false;  // v14.27.0 installers see every client (they do installs alone); they still can't edit client info
-  try { quotes = (await (crewOnly ? db.collection('quotes').where('schedule.techs', 'array-contains', email) : db.collection('quotes')).get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
+  try { quotes = (await (crewOnly ? db.collection('quotes').where('schedule.techs', 'array-contains', email) : db.collection('quotes')).get()).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.internal && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
   try { opps = (await (window.asbcCol ? asbcCol('opportunities', 'updatedAt', 'ts') : db.collection('opportunities').get())).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) {}
   try { (await (window.asbcCol ? asbcCol('clients', 'at', 'iso') : db.collection('clients').get())).docs.forEach(d => { const x = d.data(); if (x.key) DT[x.key] = x; }); } catch (e) {}  // v14.15.0 D-Tools contacts
   try { (await db.collection('clientInfo').get()).docs.forEach(d => { const x = d.data(); if (x.key) INFO[x.key] = x; }); } catch (e) {}  // v14.16.0 edited here

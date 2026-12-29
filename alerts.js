@@ -18,7 +18,7 @@
     if (L.role === 'tech' && !L.allQuotes) docs = (await db.collection('quotes').where('schedule.techs', 'array-contains', ctx.email).get()).docs;
     else if (ctx.access === 'manager') docs = (await db.collection('quotes').where('project.salesManagerName', '==', ctx.name || '').get()).docs;
     else docs = (await (window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get())).docs;
-    return docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate);
+    return docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.internal);  /* v14.37.0 store help, product moves, event help: no quote, rep or client to chase */
   }
   async function dashboard(ctx) {
     const db = firebase.firestore(), t = todayPT(), wk = plus(t, 6), two = plus(t, 2), mo = month();

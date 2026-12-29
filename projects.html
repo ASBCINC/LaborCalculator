@@ -360,7 +360,7 @@ firebase.auth().onAuthStateChanged(async u => {
   try { PROJECTS = (await db.collection('bigProjects').get()).docs.map(d => Object.assign({ opp: d.id }, d.data())); } catch (e) { document.getElementById('app').innerHTML = '<div class="box">Could not load: ' + esc(e.message) + '</div>'; return; }
   if (ACCESS === 'manager') PROJECTS = PROJECTS.filter(p => fold(p.rep) === fold(ME.name));  // sales reps: their own projects
   const qs = new URLSearchParams(location.search), add = qs.get('add'), pid = qs.get('p');
-  if (PROJECTS.length || add) { try { QUOTES = (await (window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get())).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
+  if (PROJECTS.length || add) { try { QUOTES = (await (window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get())).docs.map(d => ({ _id: d.id, ...d.data() })).filter(q => !q.isTemplate && !q.internal && !q.jobDeleted && !q.mergedInto && q.status && q.status !== 'draft'); } catch (e) {}
     try { (await db.collection('projectExpenses').get()).docs.forEach(d => { PEX[d.id] = d.data(); }); } catch (e) {}  // admin, management, directors only
     try { const st = await db.collection('config').doc('settings').get(); RATE = Number((st.data() || {}).laborRate) || 200; } catch (e) {} }
   const p = pid && PROJECTS.find(x => x.opp === pid);

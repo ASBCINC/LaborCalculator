@@ -38,7 +38,7 @@
       return groups[k] || (groups[k] = { key: k, project: p ? p.name : label(q), number: pr.dtoolsOppNumber || (p && p.number) || '', stage: p ? p.stage || '' : '', url: p ? p.url || '' : '', items: [] }); };
     const when = (sc, ds) => ds.map(d => { const w = (sc.times || {})[d] || {}, s = w.start || sc.start, e = w.end || sc.end; return dayL(d) + (s ? ' ' + t12(s) + (e ? '–' + t12(e) : '') : ''); }).join(' · ');
     for (const s of qs.docs) {
-      const q = s.data(), id = s.id; if (q.isTemplate || q.mergedInto) continue;
+      const q = s.data(), id = s.id; if (q.isTemplate || q.internal || q.mergedInto) continue;
       const sc = q.schedule || {}, j = q.job || {}, cur = JSON.parse(sig(sc));
       // 1 schedule: added / changed / removed since he last copied it (or since the old D-Tools import)
       const base = sc.dtAck ? unsig(sc.dtAck) : (sc.dtoolsImport ? { d: sorted(sc.dtoolsImport.dates), t: sorted(sc.dtoolsImport.techs), w: null } : null);

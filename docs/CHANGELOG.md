@@ -1212,3 +1212,20 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Anyone with "Can schedule" ticked in User Roles (Joseph, Mina) can approve or decline scheduling requests (dtools-tasks.js
   canApprove; firestore.rules dtoolsTasks update for scheduler()) and gets the Client email row on the calendar job card
   (calendar.html canMailClient; relay /clientEmail accepts canSchedule; clientEmails read/create for scheduler()).
+
+## v14.37.0 (Dec 28, 2026): Requests approve straight onto the calendar; Schedule job for Anthony and installers
+- Team requests (holds): "Approve" puts the request on the Install Calendar from its own details (crew, days, times, project,
+  site and contact, requesting rep). A small box asks for installers / end time only when the request left them out.
+  "Change first" still opens Schedule job filled in. calendar.html approveReq + asbcDtTasks.book().
+- Schedule job button: Anthony and every installer (leads and installers); hidden for sales roles. Every installer now schedules,
+  moves, approves and emails the client (firestore.rules scheduler() includes role tech; relay /clientEmail too), so the
+  "Can schedule" tick is no longer needed.
+- Sales roles request instead: Won jobs > Schedule, a client page's + Schedule job / + Schedule warranty repair, and a penciled
+  date's Request booking all open Request Team Scheduling filled in. Install and Repair requests require the project, site address
+  and client contact; Store Help, Product Move and Event Help require none.
+- Schedule job has the same types as the request form: Job on a project, Warranty repair, Store Help, Product Move, Event Help.
+  The last three need no opportunity: they are saved as internal jobs (quote.internal, schedule.kind store|move|event, id job-int-…)
+  that show on the calendar, My day and the crew's Outlook, and are left out of client emails and reminders, staging, the Clients
+  and Projects pages, D-Tools to update, health checks and dashboard alerts.
+- help.html rewritten for the new flow: sales request with Request Team Scheduling (install, repair, store help, product move,
+  event help), a new section for Anthony and the installers (Approve, Change first, Schedule job types), refreshed screenshots.

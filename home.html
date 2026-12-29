@@ -97,7 +97,7 @@ async function counts(access, p, email) {
   if (L.role === 'tech' && !L.allQuotes) docs = (await db.collection('quotes').where('schedule.techs', 'array-contains', email).get()).docs;
   else if (L.role === 'rep' && !L.allQuotes) docs = (await db.collection('quotes').where('project.salesManagerName', '==', (p && p.name) || '').get()).docs;
   else docs = (await (window.asbcAllQuotes ? asbcAllQuotes() : db.collection('quotes').get())).docs;
-  const qs = docs.map(d => d.data()).filter(q => !q.isTemplate && !q.jobDeleted);
+  const qs = docs.map(d => d.data()).filter(q => !q.isTemplate && !q.internal && !q.jobDeleted);
   const t = todayPT(), wk = plusDays(t, 6);
   const dates = q => (q.schedule || {}).dates || [];
   const jobs = qs.filter(q => ['won', 'scheduled', 'submitted', 'closed'].includes(q.status));
