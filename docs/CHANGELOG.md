@@ -1244,3 +1244,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   phase on a tracked project's page; "Parts order" row on the calendar job card. firestore.rules: projectParts read-only.
 - Parts messages go by the project's D-Tools fulfillment location: LA (West Hollywood, Costa Mesa) to Kristina, San Francisco and
   Palo Alto to Adam, no location to both with a line asking for it. The admin is not messaged. The Dashboard box follows the same split.
+
+## v14.39.0 (Dec 29, 2026): Parts status on jobs: one line, list closed until opened
+- Calendar job card "Parts order" row and the Jobs page Parts card open with one status line ("All parts ordered", "All parts
+  received" or "Not all parts ordered" with the counts); the part list is folded and opens on a tap. The Jobs page list keeps the
+  techs' On site / Installed / S/N buttons and stays open once a tech opens it.
+- Projects page "Parts order status": the same status line, then every phase open with every part and its status.

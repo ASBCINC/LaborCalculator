@@ -1104,6 +1104,7 @@ async function geoListCheck(jobs) {
 const FIELD_ST = ['Delivered to Site', 'Installed'];
 const stChip = s => { const c = /install/i.test(s) ? '#1F7A4D' : /deliver|site/i.test(s) ? '#B26B00' : /stag/i.test(s) ? '#1F6FD1' : '#6B7280';
   return s ? `<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;color:#fff;background:${c}">${esc(s)}</span>` : ''; };
+document.addEventListener('toggle', e => { if (e.target && e.target.id === 'partsMore') window.__partsOpen = e.target.open; }, true);  // v14.39.0 the parts list stays as the tech left it when the card redraws
 function fieldCard(canEdit) {
   const P = (Q.parts || {}).v === 2 ? Q.parts.items : ((Q.dtParts || {}).items || []).length ? Q.dtParts.items : ((Q.parts || {}).items || []).map(x => Object.assign({ id: 'n:' + String(x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) }, x)), M = Q.partMarks || {}, sentN = new Set(Q.notesSent || []);
   const by = {}; P.forEach(p => (by[p.loc || 'No room set'] = by[p.loc || 'No room set'] || []).push(p));
@@ -1117,7 +1118,7 @@ function fieldCard(canEdit) {
         <button class="qbtn" data-pserial="${p.id}" style="padding:2px 8px;min-height:30px">+ S/N</button></div>` : ''}</div>`; };
   const notes = ((Q.dtNotes || {}).list || []).slice(0, 15), out = (Q.notesOut || []).filter(n => !sentN.has(n.id));
   return `<div class="card" id="fieldCard"><div class="sect" style="margin-top:0">Parts${P.length ? ' (' + P.reduce((a, p) => a + (Number(p.qty) || 1), 0) + ')' : ''}</div>
-    ${P.length ? Object.keys(by).sort().map(k => `<div style="margin-top:8px;font-weight:700;font-size:13px;color:var(--tc-muted,#4B5563)">${esc(k)}</div>${by[k].map(row).join('')}`).join('')
+    ${P.length ? (window.asbcParts ? asbcParts.head(P) : '') + `<details id="partsMore"${window.__partsOpen ? ' open' : ''} style="margin-top:4px"><summary class="no-print" style="cursor:pointer;font-size:13px;color:var(--tc-accent-tx,#1F6FD1)">Show the parts list</summary>` + Object.keys(by).sort().map(k => `<div style="margin-top:8px;font-weight:700;font-size:13px;color:var(--tc-muted,#4B5563)">${esc(k)}</div>${by[k].map(row).join('')}`).join('') + '</details>'
       : `<div class="qmeta">${Q.dtParts || Q.parts ? 'No products on this D-Tools project.' : 'No parts list for this job yet.'}</div>`}
     ${(Q.parts || {}).v === 2 ? '<div class="qmeta" style="margin-top:6px">From the D-Tools project (no task needed); statuses refresh with the hourly sync.</div>' : Q.dtParts && Q.dtParts.at ? `<div class="qmeta" style="margin-top:6px">From D-Tools ${esc(when(Q.dtParts.at))}</div>` : ''}
     <div class="sect">Project notes</div>

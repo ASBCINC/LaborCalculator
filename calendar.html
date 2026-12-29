@@ -841,7 +841,8 @@ function infoJob(id) {
 /* v14.38.0 order status of the project's parts, read from D-Tools (projectParts): requested / ordered / received */
 async function partsOrderRow(q) {
   const opp = (q.project || {}).dtoolsOpportunityId; if (!opp || q.internal || !window.asbcParts) return;
-  const p = await asbcParts.get(opp), box = document.querySelector('.icbg .ic'), html = asbcParts.line(p); if (!box || !html) return;
+  const own = (q.parts || {}).v === 2 && (q.parts.items || []).length ? q.parts.items : null, p = own ? null : await asbcParts.get(opp);  /* v14.39.0 one status line, list closed until opened */
+  const box = document.querySelector('.icbg .ic'), html = asbcParts.fold(own || (p && p.items), 'Order status from D-Tools, updated hourly. Request parts in D-Tools: project › Items.'); if (!box || !html) return;
   const row = document.createElement('div'); row.className = 'icr'; row.innerHTML = '<div class="ick">Parts order</div><div class="icv">' + html + '</div>';
   box.insertBefore(row, box.lastElementChild);
 }
