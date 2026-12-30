@@ -58,6 +58,25 @@ async function startSync(env, why, mode) {
   return r.status;
 }
 
+// v14.42.0 POST /syncNow: the Dashboard's "Sync now" button (admins only; config/users is read with the caller's own token, so
+// Firebase checks the sign-in). Starts one full run; a second tap within 3 minutes joins the run already started.
+async function syncNow(request, env) {
+  const json = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  if (request.headers.get('Origin') !== APP_ORIGIN) return json({ error: 'not allowed' }, 403);
+  const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token) return json({ error: 'please sign in again' }, 401);
+  let users = {};
+  try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'please sign in again' }, 403); }
+  const caller = jwtEmail(token), me = users[caller] || {};
+  if (!(caller && (caller === String(env.ADMIN_EMAIL || '-').toLowerCase() || me.role === 'admin' || me.access === 'admin'))) return json({ error: 'only an admin can start a sync' }, 403);
+  const now = Date.now();
+  if (env.PHOTOS) { const last = +(await env.PHOTOS.get('syncnow:last') || 0); if (now - last < 180000) return json({ ok: true, already: true, startedAt: last }); }
+  const st = await startSync(env, 'button', 'full');
+  if (st !== 204) return json({ error: 'GitHub said ' + st }, 502);
+  if (env.PHOTOS) await env.PHOTOS.put('syncnow:last', String(now), { expirationTtl: 3600 });
+  return json({ ok: true, startedAt: now });
+}
+
 // Firestore REST value -> plain JS
 function val(v) {
   if (!v) return null;
@@ -1018,6 +1037,11 @@ export default {
       return new Response('Not found', { status: 404 });
     }
     if (path === '/decide' && request.method === 'POST') return decide(request, env);  // v11.50.0 Approve in Teams
+    if (path === '/syncNow') {  // v14.42.0
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      if (request.method === 'POST') return syncNow(request, env);
+      return new Response('Not found', { status: 404 });
+    }
     if (path === '/clientEmail') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (request.method === 'POST') return clientEmail(request, env);

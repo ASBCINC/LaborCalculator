@@ -1266,3 +1266,8 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - Parts from D-Tools: reads won projects only. It was also reading open proposals (177 instead of 61), so won projects such as
   MS-AZTECH-Part 2 had not been reached. A newly won project that already has a parts request now sends the Teams message
   (it was saved quietly on the first look). "In Stock" counts as received, not just ordered.
+
+## v14.42.0 (Dec 30, 2026): Sync D-Tools from the Dashboard
+- sync-now.js: "D-Tools sync" box at the bottom of the Dashboard, admins only: last run, Sync now, and progress until the run ends
+  (GitHub's public API). The relay's new /syncNow checks the caller is an admin and starts one full run of
+  sync-opportunities.yml; a second tap within 3 minutes joins that run. The GitHub token stays in Cloudflare.
