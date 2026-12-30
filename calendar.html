@@ -135,8 +135,7 @@ html[data-theme="dark"] .day.offall .offt:not(.block):not(.work) { color:#8B8F98
     <button class="btn" id="prev" aria-label="Previous month">‹</button>
     <div class="month" id="monthLbl"></div>
     <button class="btn" id="next" aria-label="Next month">›</button>
-    <button class="btn" id="today">Today</button>
-    <button class="btn sec" id="crewBtn" title="Who is booked or free each day">Crew &amp; capacity</button>
+    <span id="syncBar" class="sec" style="display:inline-flex;align-items:center;gap:8px"></span>
     <button class="btn sec" id="olBtn" title="See your jobs, or the whole Install Calendar, in Outlook" onclick="window.ASBCOutlook && ASBCOutlook.open()">Add to Outlook</button>
     <button class="btn sec" id="penBtn" style="border-style:dashed" title="Hold a crew for a deal that isn't won yet">✎ Pencil in</button>
     <button class="btn sec" id="reqBtn" style="border-color:#F59E0B;color:var(--tc-warn,#92400E)" title="Ask for an installer team on a date">Request Team Scheduling</button>
@@ -172,7 +171,7 @@ function usHolidays(y) {
     [nth(8, 1, 1), 'Labor Day'], [f(10, 11), 'Veterans Day'], [tg, 'Thanksgiving'], [after, 'Day after Thanksgiving'], [f(11, 24), 'Christmas Eve'], [f(11, 25), 'Christmas Day'], [f(11, 31), "New Year's Eve"]];
 }
 const dtLink = n => n ? 'https://d-tools.cloud/?payload=null&tenantId=11110&RedirectToEntity=Project&RedirectToId=' + encodeURIComponent(n) : '';  // v10.9.4 other PMs' projects
-let CALAT = '', HOLIDAYS = {}, ALLEV = [], CONF = [], CREW = false, WEEK = null, PURL = {}, PIPE = {};  // v10.3.0 PURL: project name -> D-Tools link
+let CALAT = '', HOLIDAYS = {}, ALLEV = [], CONF = [], PURL = {}, PIPE = {};  // v10.3.0 PURL: project name -> D-Tools link
 let ME = null, USERS = {}, JOBS = [], EVENTS = [], VIEW = new Date(), SEL = null;
 /* v11.42.0 Request Team Scheduling: open requests (teamRequests, status 'hold') mark their date yellow until the team is scheduled.
    The request goes by Teams to the admin and the team's scheduler (LA Team: Ivan, SF Team: Eugene). */
@@ -388,7 +387,6 @@ function render() {
   const mk = y + '-' + String(m + 1).padStart(2, '0'), cm = CONF.filter(c => c.date.startsWith(mk) || (c.date >= today && c.date <= ymd(new Date(Date.now() + 14 * 864e5))));
   document.getElementById('conf').innerHTML = cm.length ? `<div class="conf"><b>⚠ Crew double-booked:</b> ${cm.map(c => esc(c.techName.split(' ')[0] + ' ' + new Date(c.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }) + ' — ' + c.a + ' + ' + c.b)).join(' · ')}</div>` : '';
   { const dc = dayConf(); if (dc.length) document.getElementById('conf').insertAdjacentHTML('beforeend', `<div class="conf"><b>⚠ Scheduled on an off / blocked day:</b> ${esc(dc.join(' · '))}</div>`); }  // v11.73.0
-  if (CREW) renderCrew();
   renderAgenda(byDay, holds);
 }
 function renderAgenda(byDay, holds) {
@@ -937,49 +935,6 @@ function infoEv(id) {
   if (e.kind !== 'event') clientMailRow({ _id: 'ev:' + pfold(e.name), _evMail: e.id, _label: e.name });  /* v11.47.3 */
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.icbg').forEach(x => x.remove()); });
-// v9.3.0 Crew week: who is booked each day (leads + installers), hours per day, double-bookings in red
-function hrsOf(e) { const a = e.start ? e.start.split(':').map(Number) : null, b = e.end ? e.end.split(':').map(Number) : null; return a && b ? Math.max(0.5, (b[0] * 60 + b[1] - a[0] * 60 - a[1]) / 60) : 8; }
-function renderCrew() {
-  const box = document.getElementById('cal'); if (!WEEK) { const d = new Date(); d.setDate(d.getDate() - d.getDay() + 1); WEEK = ymd(d); }
-  const days = [...Array(7)].map((_, i) => { const d = new Date(WEEK + 'T12:00:00'); d.setDate(d.getDate() + i); return ymd(d); });
-  const techs = Object.entries(USERS).filter(([e, u]) => ['lead', 'installer'].includes(ASBCRoles.accessOf(u, e))).map(([e, u]) => ({ e, n: u.name }))
-    .sort((a, b) => a.n.localeCompare(b.n));
-  const cell = (t, d) => { const l = ALLEV.filter(x => x.date === d && (x.techs || []).includes(t.e)); const uniq = []; l.forEach(x => { if (!uniq.some(u => u.name === x.name)) uniq.push(x); });
-    const h = uniq.reduce((a, x) => a + hrsOf(x), 0), c = CONF.some(x => x.tech === t.e && x.date === d);
-    const wk = !workday(d);
-    return `<td class="${c ? 'c' : ''}">${uniq.length ? `<span class="h">${Math.round(h * 10) / 10} h</span>` + uniq.map(x => `<span class="j">${esc(x.name)}${x.start ? ' · ' + esc(t12(x.start)) : ''}</span>`).join('') : wk ? '<span style="color:var(--tc-muted2,#6B7280)">—</span>' : '<span style="color:var(--tc-good,#0E7A4D);font-weight:700">Free</span>'}</td>`; };
-  // v10.3.0 who's free: a tech is free on a weekday with no booking; a team is free when both of its techs are
-  const busy = (e, d) => ALLEV.some(x => x.date === d && (x.techs || []).includes(e)) || JOBS.some(q => ((q.schedule || {}).dates || []).includes(d) && ((q.schedule || {}).techs || []).includes(e));
-  const HOLS = Object.assign({}, ...[-1, 0, 1].map(k => Object.fromEntries(usHolidays(new Date().getFullYear() + k))), HOLIDAYS);  // v10.3.1 US + D-Tools holidays
-  const workday = d => ![0, 6].includes(new Date(d + 'T12:00:00').getDay()) && !HOLS[d];
-  const teamFree = (k, d) => { const m = techs.filter(t => ASBCTeams.ofNames([t.n]) === k); return m.length && m.every(t => !busy(t.e, d)); };
-  const nextFree = k => { const d = new Date(); for (let i = 1; i <= 90; i++) { d.setDate(d.getDate() + 1); const s = ymd(d); if (workday(s) && teamFree(k, s)) return s; } return ''; };
-  const nf = ['SF', 'LA'].map(k => { const s = nextFree(k); return `<span style="margin-right:14px">${teamTag(k)} next fully free day: <b>${s ? esc(new Date(s + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) : 'none in 90 days'}</b>${s ? ` <a href="#" data-wk="${s}" style="color:var(--tc-accent-tx,#1F6FD1)">show</a>` : ''}</span>`; }).join('');
-  const tot = t => days.reduce((a, d) => { const l = ALLEV.filter(x => x.date === d && (x.techs || []).includes(t.e)); const u = []; l.forEach(x => { if (!u.some(y => y.name === x.name)) u.push(x); }); return a + u.reduce((s, x) => s + hrsOf(x), 0); }, 0);
-  box.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><button class="btn" id="wkPrev">‹</button><b>Week of ${esc(new Date(WEEK + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</b><button class="btn" id="wkNext">›</button><span style="color:var(--tc-muted,#4B5563);font-size:12px">Hours = D-Tools time window (all-day = 8 h). Red = double-booked.</span></div>
-    <div class="crewwrap"><table class="crew"><tr><th>Tech</th>${days.map(d => `<th>${esc(new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }))}</th>`).join('')}<th>Week</th></tr>
-    ${techs.map(t => `<tr><td><b>${esc(t.n)}</b> ${teamTag(ASBCTeams.ofNames([t.n]))}</td>${days.map(d => cell(t, d)).join('')}<td class="h">${Math.round(tot(t) * 10) / 10} h</td></tr>`).join('')}
-    <tr><td><b>Free crews</b></td>${days.map(d => `<td>${workday(d) ? (['SF', 'LA'].filter(k => teamFree(k, d)).map(k => teamTag(k)).join(' ') || '<span style="color:var(--tc-muted2,#6B7280)">none</span>') : '<span style="color:var(--tc-muted2,#6B7280)">—</span>'}</td>`).join('')}<td></td></tr></table></div>
-    <div style="margin-top:10px;font-size:13px">${nf}</div>`;
-  box.querySelector('.crewwrap').insertAdjacentHTML('beforebegin', `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:13px">Who's free on <input type="date" id="freeDate" value="${WEEK}" style="height:32px"></div>`);
-  document.getElementById('freeDate').onchange = e => { if (!e.target.value) return; const d = new Date(e.target.value + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); WEEK = ymd(d); renderCrew(); };
-  box.querySelectorAll('[data-wk]').forEach(a => a.onclick = ev => { ev.preventDefault(); const d = new Date(a.dataset.wk + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); WEEK = ymd(d); renderCrew(); });
-  // v14.19.0 capacity: the next 8 weeks from this week, booked hours against available hours (8 h a workday, minus weekends,
-  // holidays and each person's off / blocked days), per installer and per team. Green under 60%, amber to 90%, red above.
-  { const weeks = [...Array(8)].map((_, i) => { const d = new Date(WEEK + 'T12:00:00'); d.setDate(d.getDate() + 7 * i); return [...Array(7)].map((_, j) => { const x = new Date(d); x.setDate(x.getDate() + j); return ymd(x); }); });
-    const booked = (t, ds) => ds.reduce((a, d) => { const u = []; ALLEV.filter(x => x.date === d && (x.techs || []).includes(t.e)).forEach(x => { if (!u.some(y => y.name === x.name)) u.push(x); }); return a + Math.min(10, u.reduce((s2, x) => s2 + hrsOf(x), 0)); }, 0);
-    const avail = (t, ds) => ds.filter(d => workday(d) && !dayHits([t.n], [d]).length).length * 8;
-    const cellC = (b, a) => { const p = a ? b / a : (b ? 2 : 0), bg = !a && !b ? 'transparent' : p > .9 ? 'var(--tc-badbg,#FDE2E1)' : p >= .6 ? 'var(--tc-warnbg,#FEF3C7)' : 'var(--tc-goodbg,#E7F7EE)', fg = p > .9 ? 'var(--tc-bad,#B42318)' : p >= .6 ? 'var(--tc-warn,#92400E)' : 'var(--tc-good,#0E7A4D)';
-      return `<td style="background:${bg};color:${fg};font-weight:700;text-align:center;white-space:nowrap">${a || b ? Math.round(b) + ' / ' + a + ' h' + `<div style="font-size:10px;font-weight:600">${a ? Math.round(p * 100) + '%' : 'off'}</div>` : '<span style="color:var(--tc-muted2,#6B7280)">off</span>'}</td>`; };
-    const teamRows = ['SF', 'LA'].map(k => { const m = techs.filter(t => ASBCTeams.ofNames([t.n]) === k); return m.length ? `<tr><td><b>${teamTag(k)} team</b></td>${weeks.map(ds => cellC(m.reduce((a, t) => a + booked(t, ds), 0), m.reduce((a, t) => a + avail(t, ds), 0))).join('')}</tr>` : ''; }).join('');
-    box.insertAdjacentHTML('beforeend', `<h3 style="margin:18px 0 6px">Capacity, next 8 weeks</h3><div style="font-size:12px;color:var(--muted);margin-bottom:6px">Booked hours / available hours (8 h a workday, less weekends, holidays and off or blocked days). Green under 60%, amber 60–90%, red over 90%.</div>
-      <div class="crewwrap"><table class="crew"><tr><th></th>${weeks.map(ds => `<th>${esc(new Date(ds[0] + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</th>`).join('')}</tr>${teamRows}
-      ${techs.map(t => `<tr><td>${esc(t.n)}</td>${weeks.map(ds => cellC(booked(t, ds), avail(t, ds))).join('')}</tr>`).join('')}</table></div>`); }
-  document.getElementById('wkPrev').onclick = () => { const d = new Date(WEEK + 'T12:00:00'); d.setDate(d.getDate() - 7); WEEK = ymd(d); renderCrew(); };
-  document.getElementById('wkNext').onclick = () => { const d = new Date(WEEK + 'T12:00:00'); d.setDate(d.getDate() + 7); WEEK = ymd(d); renderCrew(); };
-}
-document.getElementById('crewBtn').onclick = () => { CREW = !CREW; document.getElementById('crewBtn').classList.toggle('on', CREW); document.getElementById('crewBtn').textContent = CREW ? 'Month view' : "Crew & capacity"; if (CREW) renderCrew(); else render(); };
-document.getElementById('crewBtn').textContent = "Crew & capacity";
 document.getElementById('prev').onclick = () => { VIEW.setMonth(VIEW.getMonth() - 1); SEL = null; render(); };
 document.getElementById('next').onclick = () => { VIEW.setMonth(VIEW.getMonth() + 1); SEL = null; render(); };
 document.getElementById('agenda').addEventListener('click', e => { if (e.target.closest('[data-review]') && window.asbcDtTasks) asbcDtTasks.form(ME, USERS, SEL); });  // v13.3.0
@@ -996,9 +951,8 @@ document.getElementById('agenda').addEventListener('click', e => { if (e.target.
   cal.addEventListener('touchmove', () => { clearTimeout(press); press = null; }, { passive: true }); }
 document.addEventListener('keydown', e => {  // v14.0.0 T = today, ← → = month
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.icbg') || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
-  if (e.key === 't' || e.key === 'T') document.getElementById('today').click(); else if (e.key === 'ArrowLeft') document.getElementById('prev').click(); else if (e.key === 'ArrowRight') document.getElementById('next').click();
+  if (e.key === 't' || e.key === 'T') { VIEW = new Date(); VIEW.setDate(1); SEL = ymd(new Date()); render(); } else if (e.key === 'ArrowLeft') document.getElementById('prev').click(); else if (e.key === 'ArrowRight') document.getElementById('next').click();
 });
-document.getElementById('today').onclick = () => { VIEW = new Date(); VIEW.setDate(1); SEL = ymd(new Date()); render(); };
 document.getElementById('teamF').onchange = render;
 document.getElementById('cal').addEventListener('click', e => {  // v11.73.0 tap-to-mark off / blocked days
   if (!MARK) return; const d = e.target.closest('.day'); if (!d || !d.dataset.day) return; e.preventDefault(); e.stopPropagation(); markDay(d.dataset.day);
@@ -1050,6 +1004,7 @@ firebase.auth().onAuthStateChanged(async u => {
   if (!p) { document.getElementById('cal').innerHTML = '<div class="empty">' + esc(email) + ' is not approved yet. Ask Anthony.</div>'; return; }
   ME = { email, name: p.name, role: p.role || 'rep', allQuotes: !!p.allQuotes, access: ASBCRoles.accessOf(p, email), canSchedule: !!p.canSchedule || p.role === 'tech' };  // v14.3.0; v14.37.0 every installer schedules
   if (!ASBCRoles.can(ME.access, 'calendar')) return ASBCRoles.deny('calendar', document.getElementById('cal'));
+  if (window.asbcSyncNow) asbcSyncNow.bar(document.getElementById('syncBar'));  // v14.43.0
   await loadData();  // v14.5.0 (the loading moved to loadData so live updates can re-run it)
   { let sp = null; try { sp = JSON.parse(sessionStorage.getItem('asbcReqPre') || 'null'); sessionStorage.removeItem('asbcReqPre'); } catch (e) {}  // v14.37.0 from the Clients page
     if (sp && new URLSearchParams(location.search).get('request')) setTimeout(() => reqForm(sp), 300); }
@@ -1082,6 +1037,7 @@ if (innerWidth >= 700) document.getElementById('legWrap').open = true;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 </script>
 <script src="./outlook-feed.js" defer></script>
+<script src="./sync-now.js"></script>
 <script src="./sidebar.js" defer></script>
 <script src="./push.js"></script>
 </body>

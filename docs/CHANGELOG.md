@@ -1271,3 +1271,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
 - sync-now.js: "D-Tools sync" box at the bottom of the Dashboard, admins only: last run, Sync now, and progress until the run ends
   (GitHub's public API). The relay's new /syncNow checks the caller is an admin and starts one full run of
   sync-opportunities.yml; a second tap within 3 minutes joins that run. The GitHub token stays in Cloudflare.
+
+## v14.43.0 (Dec 30, 2026): Install Calendar: Update opportunities
+- Install Calendar toolbar: Today and Crew & capacity removed (the crew week and 8-week capacity views went with the button; the T key
+  still jumps to today). New: Update opportunities with "Synced N min ago", for everyone.
+  Limits (relay /syncNow; admins exempt): one start per 10 minutes for the team, 5 a day per person, 20 a day for the team.
+- The Dashboard box and the calendar both show config/sync.lastRun, the last run that really pulled opportunities.

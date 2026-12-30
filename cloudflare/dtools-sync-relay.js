@@ -58,8 +58,11 @@ async function startSync(env, why, mode) {
   return r.status;
 }
 
-// v14.42.0 POST /syncNow: the Dashboard's "Sync now" button (admins only; config/users is read with the caller's own token, so
-// Firebase checks the sign-in). Starts one full run; a second tap within 3 minutes joins the run already started.
+// v14.42.0 POST /syncNow: the "Sync now" / "Update opportunities" buttons (config/users is read with the caller's own token, so
+// Firebase checks the sign-in). Starts one full run; a tap within 3 minutes of another joins the run already started.
+// v14.43.0 everyone on the User Roles list may start one. Limits for everyone but admins: one start every 10 minutes for the whole
+// team, SYNC_EACH a day per person and SYNC_TEAM a day together (each run costs database reads and D-Tools calls).
+const SYNC_EACH = 5, SYNC_TEAM = 20;
 async function syncNow(request, env) {
   const json = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
   if (request.headers.get('Origin') !== APP_ORIGIN) return json({ error: 'not allowed' }, 403);
@@ -68,13 +71,23 @@ async function syncNow(request, env) {
   let users = {};
   try { users = (await getDoc('config/users', token)).users || {}; } catch (e) { return json({ error: 'please sign in again' }, 403); }
   const caller = jwtEmail(token), me = users[caller] || {};
-  if (!(caller && (caller === String(env.ADMIN_EMAIL || '-').toLowerCase() || me.role === 'admin' || me.access === 'admin'))) return json({ error: 'only an admin can start a sync' }, 403);
+  const admin = !!caller && (caller === String(env.ADMIN_EMAIL || '-').toLowerCase() || me.role === 'admin' || me.access === 'admin');
+  if (!admin && !(caller && users[caller])) return json({ error: 'you are not on the ASBC Tools list' }, 403);
   const now = Date.now();
-  if (env.PHOTOS) { const last = +(await env.PHOTOS.get('syncnow:last') || 0); if (now - last < 180000) return json({ ok: true, already: true, startedAt: last }); }
+  if (env.PHOTOS) { const last = +(await env.PHOTOS.get('syncnow:last') || 0); if (now - last < 180000) return json({ ok: true, already: true, startedAt: last });
+    if (!admin && now - last < 600000) return json({ error: 'someone updated it a few minutes ago. You can update again in ' + Math.ceil((600000 - (now - last)) / 60000) + ' min', limit: true }, 429); }
+  const day = new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), kMe = 'syncnow:' + day + ':' + caller, kAll = 'syncnow:' + day + ':team';
+  let nMe = 0, nAll = 0;
+  if (!admin && env.PHOTOS) {
+    nMe = +(await env.PHOTOS.get(kMe) || 0); nAll = +(await env.PHOTOS.get(kAll) || 0);
+    if (nMe >= SYNC_EACH) return json({ error: 'you have used your ' + SYNC_EACH + ' updates for today. It still updates by itself every hour', limit: true }, 429);
+    if (nAll >= SYNC_TEAM) return json({ error: 'the team has used today\'s ' + SYNC_TEAM + ' updates. It still updates by itself every hour', limit: true }, 429);
+  }
   const st = await startSync(env, 'button', 'full');
   if (st !== 204) return json({ error: 'GitHub said ' + st }, 502);
   if (env.PHOTOS) await env.PHOTOS.put('syncnow:last', String(now), { expirationTtl: 3600 });
-  return json({ ok: true, startedAt: now });
+  if (!admin && env.PHOTOS) { await env.PHOTOS.put(kMe, String(nMe + 1), { expirationTtl: 172800 }); await env.PHOTOS.put(kAll, String(nAll + 1), { expirationTtl: 172800 }); }
+  return json({ ok: true, startedAt: now, ...(admin ? {} : { left: SYNC_EACH - nMe - 1 }) });
 }
 
 // Firestore REST value -> plain JS
