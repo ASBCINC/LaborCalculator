@@ -14,8 +14,8 @@
   const sum = c => { c = c || {}; return [['requested', 'requested'], ['ordered', 'ordered'], ['received', 'received'], ['unordered', 'not ordered']].filter(([k]) => c[k]).map(([k, t]) => `<b style="color:${COL[k]}">${c[k]}</b> ${t}`).join(' · ') || 'no products'; };
   // v14.39.0 the same rule as scripts/parts_requests.py, for a job's own parts list (quote.parts v2 items: order, install)
   const stOf = (order, install) => { const o = String(order || '').trim().toLowerCase(), i = String(install || '').trim().toLowerCase();
-    return o.includes('receiv') || ['staged', 'delivered', 'installed', 'delivered to site'].includes(i) ? 'received' : o && !o.includes('unorder') ? 'ordered' : i === 'planned' ? 'requested' : 'unordered'; };
-  const norm = items => (items || []).filter(i => i && i.name).map(i => Object.assign({}, i, { qty: Number(i.qty) || 1, st: i.st || stOf(i.order, i.install) }));
+    return o.includes('receiv') || o === 'in stock' || ['staged', 'delivered', 'installed', 'delivered to site'].includes(i) ? 'received' : o && !o.includes('unorder') ? 'ordered' : i === 'planned' ? 'requested' : 'unordered'; };
+  const norm = items => (items || []).filter(i => i && i.name).map(i => Object.assign({}, i, { qty: Number(i.qty) || 1, st: i.order || i.install ? stOf(i.order, i.install) : i.st || 'unordered' }));
   // one status line: are all the parts ordered?
   function head(items) {
     const L = norm(items); if (!L.length) return '';

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """v14.38.0 Parts requests: the request stays in D-Tools (project > Items > request), ASBC Tools reads the result.
 
-Each run, for every won project in delivery (opportunities with stageGroup "In Progress") whose D-Tools modified date changed since
+Each run, for every won project in delivery (opportunities whose stage starts with "WON") whose D-Tools modified date changed since
 the last look, read the project's line items (official API GetProject, read-only) and save projectParts/{project id}:
   {opp, number, name, client, rep, pm, modified, at, counts {total, unordered, requested, ordered, received},
    items [{id, name, qty, phase, supplier, order, install, st}], req {item id: {at, seeded, reminded}}}
 An item counts as REQUESTED when D-Tools shows install status "Planned" while its order status is still "Unordered" (what a request
 on the Items tab leaves behind; seen on MS-AZTECH-Part 2, Dec 29, 2026). ORDERED = any order status other than empty / Unordered;
-RECEIVED = order status Received, or install status Staged / Delivered / Installed.
+RECEIVED = order status Received or In Stock, or install status Staged / Delivered / Installed.
 
 Teams (relay /notify kind partsReq): by the project's D-Tools fulfillment location, LA (West Hollywood, Costa Mesa) -> Kristina,
 SF / Palo Alto -> Adam, no location -> both, with a line asking for the location. The admin is not messaged.
@@ -24,6 +24,7 @@ HEADERS = {'X-API-Key': API_KEY, 'Authorization': AUTH_BASIC, 'Accept': 'applica
 RELAY = 'https://yellow-cloud-830a.a-ward-612.workers.dev/notify'
 MAX_PROJECTS = 25
 REMIND_DAYS = 2
+QUIET_BEFORE = '2026-12-30T18:00:00'  # v14.41.0 only projects last changed before the feature settled in are saved quietly on the first look
 NOW = datetime.datetime.now(datetime.timezone.utc)
 
 def api(path, params):
@@ -61,7 +62,7 @@ def notify(tok, body):
 
 def status_of(order, install):
     o, i = str(order or '').strip().lower(), str(install or '').strip().lower()
-    if 'receiv' in o or i in ('staged', 'delivered', 'installed'): return 'received'
+    if 'receiv' in o or o == 'in stock' or i in ('staged', 'delivered', 'installed'): return 'received'
     if o and 'unorder' not in o: return 'ordered'
     if i == 'planned': return 'requested'
     return 'unordered'
@@ -101,7 +102,7 @@ def main():
     tok = token()
     opps = {fs.doc_id(d): fs.fields(d) for d in fs.list_docs('opportunities')}
     prev = {fs.doc_id(d): fs.fields(d) for d in fs.list_docs('projectParts')}
-    live = {k: o for k, o in opps.items() if o.get('stageGroup') == 'In Progress' and o.get('name')}
+    live = {k: o for k, o in opps.items() if str(o.get('stage') or '').strip().upper().startswith('WON') and o.get('name')}  # v14.41.0 won only (In Progress also holds proposals, which used up the runs)
     todo = [k for k, o in live.items() if (prev.get(k) or {}).get('modified') != (o.get('modifiedDate') or '')]
     todo.sort(key=lambda k: (k in prev, str(live[k].get('modifiedDate') or '')), reverse=False)  # never-seen projects first
     looked = new_msgs = reminders = 0
@@ -114,7 +115,7 @@ def main():
         except Exception as e:
             print(f'::warning::parts for {o.get("name")}: {e}'); continue
         looked += 1
-        items = items_of(det); first = not old or old.get('none')
+        items = items_of(det); first = (not old or old.get('none')) and str(o.get('modifiedDate') or '') < QUIET_BEFORE  # v14.41.0 a newly won project with a request already on it does send
         counts = {s: sum(i['qty'] for i in items if i['st'] == s) for s in ('unordered', 'requested', 'ordered', 'received')}; counts['total'] = sum(i['qty'] for i in items)
         oreq, req, fresh = old.get('req') or {}, {}, []
         for i in items:

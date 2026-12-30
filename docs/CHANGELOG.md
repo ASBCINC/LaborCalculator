@@ -1256,3 +1256,13 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   (opportunities, project data, parts, sign-in status, client contacts, Outlook feeds). They only ran on GitHub's own schedule,
   which fired 2 to 5 times a day (Dec 27-29). sync-opportunities.yml now decides in its first step: a calendar run that starts
   between :35 and :50 does the full pull (6 AM-8 PM Pacific, every third hour overnight); other calendar runs stay quick.
+
+## v14.41.0 (Dec 30, 2026): Add to Outlook: only my jobs, or every job
+- outlook-feed.js: "What should it show?" with Only my jobs (default, as before) or Every job on the Install Calendar. Saved as
+  icsTokens/{email}.scope; the link stays the same, so nobody has to add it again when they switch.
+- scripts/ics_feeds.py: scope 'all' adds every job (team: client (crew)), pending requests, penciled-in dates, days off and older
+  D-Tools events. Other people's jobs are marked free, so they don't make you look busy. The extra collections are read only when someone chose 'all'.
+- Fixes: jobs with a submitted report (or won with dates) no longer drop out of Outlook; a person taken off User Roles loses their feed.
+- Parts from D-Tools: reads won projects only. It was also reading open proposals (177 instead of 61), so won projects such as
+  MS-AZTECH-Part 2 had not been reached. A newly won project that already has a parts request now sends the Teams message
+  (it was saved quietly on the first look). "In Stock" counts as received, not just ordered.
