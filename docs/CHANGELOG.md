@@ -1250,3 +1250,9 @@ Install Calendar in ASBC Tools is the scheduling truth and D-Tools is updated by
   received" or "Not all parts ordered" with the counts); the part list is folded and opens on a tap. The Jobs page list keeps the
   techs' On site / Installed / S/N buttons and stays open once a tech opens it.
 - Projects page "Parts order status": the same status line, then every phase open with every part and its status.
+
+## v14.40.0 (Dec 29, 2026): The D-Tools pull really runs hourly
+- Found while checking the first parts run: every hourly start (:37) ran as a quick "calendar" run and skipped the D-Tools steps
+  (opportunities, project data, parts, sign-in status, client contacts, Outlook feeds). They only ran on GitHub's own schedule,
+  which fired 2 to 5 times a day (Dec 27-29). sync-opportunities.yml now decides in its first step: a calendar run that starts
+  between :35 and :50 does the full pull (6 AM-8 PM Pacific, every third hour overnight); other calendar runs stay quick.

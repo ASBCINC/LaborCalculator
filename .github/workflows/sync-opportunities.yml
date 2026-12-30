@@ -25,8 +25,19 @@ jobs:
     env:
       SYNC_PROBLEMS: /tmp/sync_problems.txt   # v11.50.0 fs.py notes Firestore limit errors here; the last step reports them
       FS_CACHE: /tmp/fscache   # v14.23.0 scripts in this run share one read of each collection (fs.list_docs)
-      CAL_ONLY: ${{ github.event.inputs.mode == 'calendar' }}
     steps:
+      # v14.40.0 The hourly start at :37 arrives as a quick "calendar" run, so the D-Tools pull (opportunities, project data, parts,
+      # contacts) only ran when GitHub's own schedule fired: 2 to 5 times a day. A calendar run that starts between :35 and :50 is
+      # the hourly one and now does the full pull, 6 AM-8 PM Pacific and every third hour overnight (8 PM, 11 PM, 2 AM, 5 AM).
+      # Other calendar runs (a D-Tools change) stay quick.
+      - name: Quick or full run
+        run: |
+          m=$((10#$(date -u +%M))); h=$((10#$(TZ=America/Los_Angeles date +%H)))
+          if [ "${{ github.event.inputs.mode }}" = "calendar" ] && ! { [ "$m" -ge 35 ] && [ "$m" -le 50 ] && { { [ "$h" -ge 6 ] && [ "$h" -lt 20 ]; } || [ $((h % 3)) -eq 2 ]; }; }; then
+            echo "CAL_ONLY=true" >> "$GITHUB_ENV"; echo "quick calendar run"
+          else
+            echo "CAL_ONLY=false" >> "$GITHUB_ENV"; echo "full run"
+          fi
       - uses: actions/checkout@v4
       - run: pip install --quiet google-auth requests
       - id: opps
